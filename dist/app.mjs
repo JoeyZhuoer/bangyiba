@@ -11,6 +11,9 @@ const INSTRUMENTS = { ...TRACKS, vocals: '主唱', keys: '键盘', dj: 'DJ', vio
 const LIMIT = { character: 6, song: CLIP_LENGTHS.length };
 const RESULT_NAMES = { won: '猜对了！', lost: '机会用完了', revealed: '答案揭晓' };
 const STORAGE_KEY = 'bangyiba.rounds.v1';
+const THEME_KEY = 'bangyiba.theme';
+const HINT_MARKS = { match: '✓', close: '◐', miss: '−', earlier: '↓', later: '↑' };
+const HINT_LABELS = { match: '相同', close: '接近', miss: '不同', earlier: '答案月份更早', later: '答案月份更晚' };
 const el = id => document.getElementById(id);
 const form = el('guess-form');
 const input = el('guess-input');
@@ -31,6 +34,22 @@ let activeMatch = -1;
 let audioRequest = 0;
 let frame = 0;
 let playing = false;
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const light = theme === 'light';
+  const label = light ? '切换深色主题' : '切换浅色主题';
+  el('theme-label').textContent = label;
+  el('theme-toggle').title = label;
+  document.querySelector('meta[name="theme-color"]').content = light ? '#f3efe9' : '#180f1c';
+}
+
+applyTheme(document.documentElement.dataset.theme);
+el('theme-toggle').addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch { /* Storage may be disabled. */ }
+});
 
 async function loadJson(path) {
   const response = await fetch(path);
@@ -98,6 +117,7 @@ function startRound(view, previousId = state[view]?.answerId) {
 function message(text = '') {
   el('message').textContent = text;
   el('message').hidden = !text;
+  el('input-dock').hidden = form.hidden && !text;
 }
 
 function clearSearch() {
@@ -209,12 +229,16 @@ async function playClip() {
 }
 
 function renderAttempts(round) {
-  const meter = el('attempts');
-  meter.hidden = !round;
+  el('status-bar').hidden = !round;
   if (!round) return;
   const remaining = LIMIT[mode] - round.guesses.length;
-  meter.textContent = round.status === 'playing' ? `剩余 ${remaining} 次` : `已猜 ${round.guesses.length} 次`;
-  meter.setAttribute('aria-label', meter.textContent);
+  const blocks = Array.from({ length: LIMIT[mode] }, (_, index) => {
+    const block = document.createElement('i');
+    if (index < round.guesses.length) block.className = 'used';
+    return block;
+  });
+  el('attempt-meter').replaceChildren(...blocks);
+  el('attempt-label').textContent = round.status === 'playing' ? `剩余 ${remaining} 次` : `已猜 ${round.guesses.length} 次`;
 }
 
 function renderSongStage(round) {
@@ -247,13 +271,21 @@ function birthdayText(entry) {
 
 function cell(value, status, annotate = true) {
   const td = document.createElement('td');
-  td.textContent = value;
+  const text = document.createElement('span');
+  text.textContent = value;
+  td.append(text);
   if (status) {
     td.classList.add(status);
     if (annotate) {
-      const annotation = document.createElement('small');
-      annotation.textContent = { match: '相同', close: '接近', miss: '不同', earlier: '答案月份更早', later: '答案月份更晚' }[status];
-      td.append(annotation);
+      const mark = document.createElement('span');
+      mark.className = 'cell-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = HINT_MARKS[status];
+      const label = document.createElement('span');
+      label.className = 'visually-hidden';
+      label.textContent = `，${HINT_LABELS[status]}`;
+      td.title = HINT_LABELS[status];
+      td.append(mark, label);
     }
   }
   return td;
@@ -298,7 +330,7 @@ function render() {
   const active = round?.status === 'playing';
   const finished = Boolean(round && !active);
   el('mode-title').textContent = mode === 'character' ? '猜角色' : '分轨猜曲';
-  el('character-stage').hidden = mode !== 'character' || finished;
+  el('character-stage').hidden = mode !== 'character' || !active || round.guesses.length > 0;
   el('song-stage').hidden = mode !== 'song';
   for (const link of document.querySelectorAll('[data-mode]')) {
     if (link.dataset.mode === mode) link.setAttribute('aria-current', 'page');
@@ -308,9 +340,10 @@ function render() {
   if (mode === 'song') renderSongStage(round);
 
   form.hidden = !active;
+  el('input-dock').hidden = !active && el('message').hidden;
   input.placeholder = mode === 'character' ? '输入角色名或别名' : state.pool === 'demo' ? '选择或输入曲名' : '输入曲名';
   el('guess-label').textContent = input.placeholder;
-  el('game-footer').hidden = !active;
+  el('reveal').hidden = !active;
   el('result').hidden = !finished;
   if (finished) {
     const answer = findEntry(round.answerId);
@@ -337,7 +370,7 @@ function makeGuess(id) {
   clearSearch();
   render();
   if (next.status === 'playing') {
-    input.focus();
+    input.focus({ preventScroll: true });
     if (mode === 'song') message(`已解锁 ${unlockedLength(next)} 秒片段。`);
   } else {
     el('next-round').focus();

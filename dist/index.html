@@ -1,39 +1,46 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#21182b">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#180f1c">
   <meta name="description" content="邦多利单人猜角色与分轨听歌挑战。">
   <title>邦一把</title>
+  <script>
+    try {
+      if (localStorage.getItem('bangyiba.theme') === 'light') document.documentElement.dataset.theme = 'light';
+    } catch { /* Storage may be disabled. */ }
+  </script>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#character" aria-label="邦一把首页"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>邦一把</a>
-      <nav class="mode-nav" aria-label="玩法">
-        <a href="#character" data-mode="character" aria-current="page"><span class="mode-icon character-icon" aria-hidden="true"></span>猜角色</a>
-        <a href="#song" data-mode="song"><span class="mode-icon song-icon" aria-hidden="true"></span>分轨猜曲</a>
-      </nav>
-      <div class="sidebar-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-    </aside>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#character" aria-label="邦一把首页"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>邦一把</a>
+        <nav class="mode-nav" aria-label="玩法">
+          <a href="#character" data-mode="character" aria-current="page"><span class="mode-icon character-icon" aria-hidden="true"></span>猜角色</a>
+          <a href="#song" data-mode="song"><span class="mode-icon song-icon" aria-hidden="true"></span>分轨猜曲</a>
+        </nav>
+        <button class="theme-toggle" id="theme-toggle" type="button"><span class="theme-icon" aria-hidden="true"></span><span class="visually-hidden" id="theme-label">切换浅色主题</span></button>
+      </div>
+    </header>
 
     <main class="workspace" id="workspace" aria-busy="true">
       <header class="game-header">
         <h1 id="mode-title">猜角色</h1>
-        <span class="attempts" id="attempts" aria-label="剩余机会"></span>
+        <button class="text-button" id="reveal" type="button" hidden>揭晓答案</button>
       </header>
+      <div class="status-bar" id="status-bar" hidden>
+        <span class="attempts" id="attempts" role="status"><span class="attempt-meter" id="attempt-meter" aria-hidden="true"></span><span id="attempt-label"></span></span>
+      </div>
 
       <p class="notice" id="load-error" role="alert" hidden></p>
 
       <section class="stage character-stage" id="character-stage" aria-label="角色题目">
         <div class="mystery" aria-hidden="true"><span>?</span></div>
-        <div class="stage-copy">
-          <h2>这是谁？</h2>
-          <p>每次猜测都会得到乐队、担当和生日线索。</p>
-        </div>
+        <p>输入角色名，按乐队、担当和生日逐步锁定答案。</p>
       </section>
 
       <section class="stage sound-stage" id="song-stage" aria-label="听歌题目" hidden>
@@ -59,26 +66,27 @@
         <p class="source-note" id="song-source-note" hidden></p>
       </section>
 
-      <form class="guess-form" id="guess-form" autocomplete="off" hidden>
-        <div class="search-field">
-          <label for="guess-input" id="guess-label" class="visually-hidden">输入角色名</label>
-          <input id="guess-input" type="text" maxlength="100" spellcheck="false" placeholder="输入角色名或别名" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="suggestions">
-          <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
-        </div>
-        <button class="primary" type="submit" id="submit">猜一下</button>
-      </form>
-      <p class="message" id="message" role="status" hidden></p>
-
       <section class="result" id="result" aria-live="polite" hidden>
         <div><p class="result-status" id="result-status"></p><h2 id="answer-name"></h2><p class="answer-details" id="answer-details"></p></div>
         <button class="primary" id="next-round" type="button">下一题</button>
       </section>
 
       <div class="history" id="history" hidden></div>
-      <footer class="game-footer" id="game-footer" hidden>
-        <button class="text-button" id="reveal" type="button">揭晓答案</button>
-      </footer>
     </main>
+
+    <div class="input-dock" id="input-dock" hidden>
+      <div class="dock-inner">
+        <p class="message" id="message" role="status" hidden></p>
+        <form class="guess-form" id="guess-form" autocomplete="off" hidden>
+          <div class="search-field">
+            <label for="guess-input" id="guess-label" class="visually-hidden">输入角色名</label>
+            <input id="guess-input" type="text" maxlength="100" spellcheck="false" placeholder="输入角色名或别名" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="suggestions">
+            <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
+          </div>
+          <button class="primary" type="submit" id="submit">猜一下</button>
+        </form>
+      </div>
+    </div>
   </div>
 
   <noscript>请启用 JavaScript 继续。</noscript>
