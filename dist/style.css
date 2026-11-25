@@ -157,6 +157,8 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .character-icon::after { inset: 11px 3px 0; border: 2px solid; border-radius: 9px 9px 1px 1px; }
 .song-icon::before { inset: 1px 11px; border-radius: 2px; background: currentColor; }
 .song-icon::after { inset: 6px 3px; border-inline: 3px solid; border-radius: 1px; }
+.daily-icon::before { inset: 4px 1px 0; border: 2px solid; border-radius: 3px; }
+.daily-icon::after { inset: 0 6px 13px; border-inline: 2px solid; }
 .online-icon::before { inset: 2px 7px 8px 0; border: 2px solid; }
 .online-icon::after { inset: 9px 0 1px 9px; border: 2px solid; background: var(--surface); }
 
@@ -234,7 +236,8 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   transform: skewX(-5deg);
   text-shadow: 3px 4px 0 var(--accent-soft);
 }
-.home-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.home-rules { position: absolute; inset: auto 15px 14px auto; }
+.home-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .home-mode {
   position: relative;
   display: grid;
@@ -251,6 +254,8 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 .home-mode:hover { background: var(--panel); border-color: var(--card-mark); }
 .home-character { --card-mark: var(--accent); }
+.home-daily { --card-mark: var(--close-ink); }
+:root[data-theme="dark"] .home-daily { --card-mark: var(--close); }
 .home-song { --card-mark: var(--brand-mark); }
 .home-online { --card-mark: var(--direction-ink); }
 :root[data-theme="dark"] .home-online { --card-mark: var(--direction); }
@@ -261,9 +266,26 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 13px;
 }
+.game-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-inline-start: auto; }
+.band-select {
+  max-width: min(42vw, 205px);
+  min-height: 44px;
+  appearance: none;
+  padding: 7px 25px 7px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: 4px;
+  background: linear-gradient(45deg, transparent 50%, var(--quiet) 50%) right 14px center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--quiet) 50%, transparent 50%) right 9px center / 5px 5px no-repeat, var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+}
+.band-select:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .game-header h1 {
   font-size: clamp(1.8rem, 5vw, 3rem);
   line-height: 1.12;
@@ -294,6 +316,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   border-inline-start: 3px solid var(--accent);
   background: var(--surface);
 }
+.daily-date { color: var(--quiet); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .attempts {
   display: flex;
   align-items: center;
@@ -488,6 +511,22 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .history-table td.earlier, .history-table td.later { background: var(--direction); color: var(--direction-ink); }
 .cell-mark { margin-inline-start: 5px; font-weight: 850; white-space: nowrap; }
 
+.guess-enter td { animation: clue-arrival .28s cubic-bezier(.2, .65, .35, 1) both; }
+.guess-enter td:nth-child(2) { animation-delay: .05s; }
+.guess-enter td:nth-child(3) { animation-delay: .1s; }
+.guess-enter td:nth-child(4) { animation-delay: .15s; }
+.result-enter { animation: result-arrival .35s cubic-bezier(.2, .65, .35, 1) both; }
+.result[data-outcome="won"] { border-inline-start-color: var(--match); }
+
+@keyframes clue-arrival {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes result-arrival {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .input-dock {
   position: sticky;
   z-index: 2;
@@ -567,7 +606,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   .home-mode small { grid-column: 2; }
 }
 
-@media (max-width: 390px) {
+@media (max-width: 540px) {
   .topbar-inner { padding-block: 7px; grid-template-columns: 1fr auto; }
   .mode-nav { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; }
   .mode-nav a { flex: 1; }

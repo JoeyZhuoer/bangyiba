@@ -90,7 +90,7 @@ function endRound(duel, winnerId, reason, endedAt) {
     status: finished ? 'finished' : 'between',
     winnerId: seriesWinner,
     reason: finished ? seriesReason : null,
-    history: [...duel.history, { number, winnerId, reason, answerId, track }],
+    history: [...duel.history, { number, winnerId, reason, answerId, track, guesses: round.guesses }],
   };
 }
 
@@ -201,6 +201,13 @@ export function duelView(duel, { playerId }) {
     mode, bestOf, status, winnerId, reason,
     players: players.map(player => ({ ...player })),
     round: view,
-    history: duel.history.map(result => ({ ...result })),
+    history: duel.history.map(({ guesses, ...result }) => {
+      if (!guesses) return result;
+      return {
+        ...result,
+        myGuesses: publicGuesses(guesses[playerId] ?? []),
+        opponentGuesses: publicGuesses(guesses[opponent.id] ?? []),
+      };
+    }),
   };
 }

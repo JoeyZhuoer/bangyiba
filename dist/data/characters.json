@@ -728,5 +728,233 @@
     ],
     "birthday": "02-14",
     "source": "https://bang-dream-on.bushimo.jp/character/avemujica/togawa-sakiko/"
+  },
+  {
+    "id": "arale",
+    "band": "yumemita",
+    "zh": "仲町阿拉蕾",
+    "jp": "仲町 あられ",
+    "aliases": [
+      "Arale Nakamachi",
+      "仲町阿拉雷"
+    ],
+    "instruments": [
+      "vocals"
+    ],
+    "birthday": "08-16",
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/nakamachi-arale/"
+  },
+  {
+    "id": "nonoka",
+    "band": "yumemita",
+    "zh": "宫永野乃花",
+    "jp": "宮永 ののか",
+    "aliases": [
+      "Nonoka Miyanaga",
+      "宮永野乃花"
+    ],
+    "instruments": [
+      "guitar"
+    ],
+    "birthday": "04-17",
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/miyanaga-nonoka/"
+  },
+  {
+    "id": "ritsu",
+    "band": "yumemita",
+    "zh": "峰月律",
+    "jp": "峰月 律",
+    "aliases": [
+      "Ritsu Minetsuki"
+    ],
+    "instruments": [
+      "guitar"
+    ],
+    "birthday": "02-07",
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/minetsuki-ritsu/"
+  },
+  {
+    "id": "miyako",
+    "band": "yumemita",
+    "zh": "藤都子",
+    "jp": "藤 都子",
+    "aliases": [
+      "Miyako Fuji"
+    ],
+    "instruments": [
+      "keys"
+    ],
+    "birthday": "09-19",
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/fuji-miyako/"
+  },
+  {
+    "id": "yuno",
+    "band": "yumemita",
+    "zh": "千石由乃",
+    "jp": "千石 ユノ",
+    "aliases": [
+      "Yuno Sengoku"
+    ],
+    "instruments": [
+      "dj",
+      "manipulator"
+    ],
+    "birthday": "11-04",
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/sengoku-yuno/"
+  },
+  {
+    "id": "hotaru",
+    "band": "millsage",
+    "zh": "汐见萤",
+    "jp": "汐見 蛍",
+    "aliases": [
+      "Hotaru Shiomi",
+      "汐見螢"
+    ],
+    "instruments": [
+      "keys",
+      "vocals"
+    ],
+    "birthday": "03-12",
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/shiomi-hotaru/"
+  },
+  {
+    "id": "natsume",
+    "band": "millsage",
+    "zh": "伊泽枣",
+    "jp": "伊沢 なつめ",
+    "aliases": [
+      "Natsume Izawa",
+      "伊沢枣",
+      "伊澤棗"
+    ],
+    "instruments": [
+      "guitar"
+    ],
+    "birthday": "03-30",
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/izawa-natsume/"
+  },
+  {
+    "id": "nagi",
+    "band": "millsage",
+    "zh": "琴平凪",
+    "jp": "琴平 凪",
+    "aliases": [
+      "Nagi Kotohira"
+    ],
+    "instruments": [
+      "guitar"
+    ],
+    "birthday": "12-10",
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/kotohira-nagi/"
+  },
+  {
+    "id": "mahoro",
+    "band": "millsage",
+    "zh": "滨崎茉幌",
+    "jp": "浜崎 まほろ",
+    "aliases": [
+      "Mahoro Hamasaki",
+      "浜崎茉幌",
+      "濱崎茉幌"
+    ],
+    "instruments": [
+      "bass"
+    ],
+    "birthday": "07-16",
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/hamasaki-mahoro/"
+  },
+  {
+    "id": "houka",
+    "band": "millsage",
+    "zh": "和泉朋花",
+    "jp": "和泉 朋花",
+    "aliases": [
+      "Houka Izumi",
+      "Hōka Izumi"
+    ],
+    "instruments": [
+      "drums"
+    ],
+    "birthday": "10-24",
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/izumi-houka/"
+  },
+  {
+    "id": "raika",
+    "band": "ikka-dumb-rock",
+    "zh": "须贺蕾叶",
+    "jp": "須賀 蕾叶",
+    "aliases": [
+      "Raika Suga",
+      "須賀蕾叶",
+      "須賀蕾葉"
+    ],
+    "instruments": [
+      "guitar",
+      "vocals"
+    ],
+    "birthday": "07-28",
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/suga-raika/"
+  },
+  {
+    "id": "miku",
+    "band": "ikka-dumb-rock",
+    "zh": "马桥心玖",
+    "jp": "馬橋 心玖",
+    "aliases": [
+      "Miku Mahashi",
+      "馬橋心玖"
+    ],
+    "instruments": [
+      "guitar",
+      "vocals"
+    ],
+    "birthday": "10-04",
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/mahashi-miku/"
+  },
+  {
+    "id": "yomogi",
+    "band": "ikka-dumb-rock",
+    "zh": "矢仓蓬咲",
+    "jp": "矢倉 蓬咲",
+    "aliases": [
+      "Yomogi Yakura",
+      "矢倉蓬咲"
+    ],
+    "instruments": [
+      "bass"
+    ],
+    "birthday": "05-06",
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/yakura-yomogi/"
+  },
+  {
+    "id": "chieri",
+    "band": "ikka-dumb-rock",
+    "zh": "梅里千樱梨",
+    "jp": "梅里 ちえり",
+    "aliases": [
+      "Chieri Umezato",
+      "梅里千櫻梨"
+    ],
+    "instruments": [
+      "drums"
+    ],
+    "birthday": "04-02",
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/umezato-chieri/"
+  },
+  {
+    "id": "shizuku",
+    "band": "ikka-dumb-rock",
+    "zh": "四宫宁月",
+    "jp": "四宮 寧月",
+    "aliases": [
+      "Shizuku Shinomiya",
+      "四宮寧月"
+    ],
+    "instruments": [
+      "keys"
+    ],
+    "birthday": "03-05",
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/shinomiya-shizuku/"
   }
 ]

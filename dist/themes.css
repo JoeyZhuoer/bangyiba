@@ -1,0 +1,149 @@
+:root[data-band]:not([data-band="blast"]) {
+  --brand-mark: var(--accent);
+  --pattern: color-mix(in srgb, var(--accent) 14%, transparent);
+  --pattern-secondary: color-mix(in srgb, var(--band-secondary, var(--accent)) 16%, transparent);
+}
+
+:root[data-theme="dark"][data-band]:not([data-band="blast"]) {
+  --accent: var(--band-bright);
+  --accent-hover: color-mix(in srgb, var(--accent) 65%, white);
+  --accent-ink: #11151b;
+  --page: color-mix(in srgb, var(--band-shade) 21%, #080913);
+  --surface: color-mix(in srgb, var(--band-shade) 26%, #14131e);
+  --panel: color-mix(in srgb, var(--band-shade) 36%, #1b1825);
+  --field: color-mix(in srgb, var(--band-shade) 20%, #13121b);
+  --stroke: color-mix(in srgb, var(--accent) 29%, #342a3a);
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--page));
+  --focus: var(--accent-hover);
+}
+
+:root[data-theme="light"][data-band]:not([data-band="blast"]) {
+  --accent: var(--band-shade);
+  --accent-hover: color-mix(in srgb, var(--accent) 78%, #17131c);
+  --accent-ink: #fff;
+  --page: color-mix(in srgb, var(--band-bright) 25%, #fffaf6);
+  --surface: color-mix(in srgb, var(--band-bright) 12%, #fffdfb);
+  --panel: color-mix(in srgb, var(--band-bright) 35%, #fffdfb);
+  --field: color-mix(in srgb, var(--band-bright) 9%, #fffdfb);
+  --stroke: color-mix(in srgb, var(--accent) 31%, #e1d9dc);
+  --accent-soft: color-mix(in srgb, var(--band-bright) 55%, white);
+  --focus: var(--accent);
+}
+
+:root[data-band="poppin-party"] {
+  --band-motif: radial-gradient(circle at 15px 15px, var(--pattern) 0 2px, transparent 3px),
+    conic-gradient(from 45deg at 41px 40px, transparent 0 24%, var(--pattern-secondary) 25% 26%, transparent 27% 49%, var(--pattern) 50% 51%, transparent 52% 74%, var(--pattern) 75% 76%, transparent 77%);
+  --band-repeat: 72px 72px;
+}
+:root[data-band="afterglow"] {
+  --band-secondary: #f9a265;
+  --band-motif: repeating-linear-gradient(121deg, transparent 0 39px, var(--pattern) 40px 42px, transparent 43px 74px, var(--pattern-secondary) 75px 76px, transparent 78px 106px);
+}
+:root[data-band="pastel-palettes"] {
+  --band-secondary: #f291be;
+  --band-motif: radial-gradient(circle at 15px 13px, var(--pattern) 0 3px, transparent 4px),
+    radial-gradient(circle at 44px 39px, var(--pattern-secondary) 0 2px, transparent 3px);
+  --band-repeat: 62px 56px;
+}
+:root[data-band="roselia"] {
+  --band-secondary: #c7669b;
+  --band-motif: repeating-radial-gradient(ellipse at 50% 100%, transparent 0 17px, var(--pattern) 18px 19px, transparent 20px 30px),
+    radial-gradient(ellipse at 40% 90%, var(--pattern-secondary) 0 3px, transparent 24px);
+  --band-repeat: 126px 68px;
+}
+:root[data-band="hello-happy-world"] {
+  --band-secondary: #f48847;
+  --band-motif: conic-gradient(from 25deg at 50% 50%, var(--pattern) 0 12.5%, transparent 13% 37.5%, var(--pattern-secondary) 38% 50%, transparent 51% 75%, var(--pattern) 76% 87%, transparent 88%);
+  --band-repeat: 62px 62px;
+}
+:root[data-band="morfonica"] {
+  --band-motif: radial-gradient(ellipse 22px 9px at 13px 21px, transparent 80%, var(--pattern) 85% 94%, transparent 100%),
+    radial-gradient(ellipse 22px 9px at 56px 21px, transparent 80%, var(--pattern) 85% 94%, transparent 100%);
+  --band-repeat: 70px 46px;
+}
+:root[data-band="raise-a-suilen"] {
+  --band-secondary: #a682fb;
+  --band-motif: repeating-linear-gradient(139deg, var(--pattern) 0 2px, transparent 3px 32px, var(--pattern-secondary) 33px 34px, transparent 35px 62px),
+    repeating-linear-gradient(45deg, transparent 0 72px, var(--pattern-secondary) 73px 74px, transparent 75px 92px);
+}
+:root[data-band="mygo"] {
+  --band-motif: repeating-linear-gradient(161deg, transparent 0 36px, var(--pattern) 37px, transparent 41px 80px),
+    repeating-linear-gradient(105deg, transparent 0 79px, var(--pattern-secondary) 80px 81px, transparent 82px 145px);
+}
+:root[data-band="ave-mujica"] {
+  --band-secondary: #a154bc;
+  --band-motif: repeating-radial-gradient(ellipse at 50% 72%, transparent 0 11px, var(--pattern) 12px 13px, transparent 14px 26px, var(--pattern-secondary) 27px 28px, transparent 29px 37px);
+  --band-repeat: 124px 110px;
+}
+:root[data-band="yumemita"] {
+  --band-secondary: #63dcfa;
+  --band-motif: repeating-linear-gradient(0deg, transparent 0 27px, var(--pattern) 28px 29px, transparent 30px 54px),
+    repeating-linear-gradient(90deg, transparent 0 44px, var(--pattern-secondary) 45px 46px, transparent 47px 66px),
+    radial-gradient(circle at 16px 10px, var(--pattern-secondary) 1px 3px, transparent 4px);
+  --band-repeat: auto, auto, 66px 54px;
+}
+:root[data-band="millsage"] {
+  --band-motif: radial-gradient(ellipse 6px 17px at 28px 27px, var(--pattern) 0 76%, transparent 85%),
+    radial-gradient(ellipse 17px 6px at 28px 27px, var(--pattern) 0 76%, transparent 85%);
+  --band-repeat: 76px 76px;
+}
+:root[data-band="ikka-dumb-rock"] {
+  --band-secondary: #fc963c;
+  --band-motif: repeating-conic-gradient(from 45deg, transparent 0 150deg, var(--pattern) 151deg 158deg, transparent 159deg 279deg, var(--pattern-secondary) 280deg 291deg, transparent 292deg);
+  --band-repeat: 110px 80px;
+}
+
+:root[data-band]:not([data-band="blast"]) .app-shell,
+:root[data-band]:not([data-band="blast"]) .home-hero::before {
+  background-image: var(--band-motif);
+  background-size: var(--band-repeat, auto);
+}
+
+.settings-dialog {
+  width: min(650px, calc(100% - 28px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: clamp(14px, 3vw, 25px);
+  border: 1px solid var(--stroke);
+  border-top: 3px solid var(--accent);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.settings-dialog::backdrop { background: #100d18b8; }
+.settings-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.settings-dialog h2 { font-size: 1.4rem; }
+.settings-dialog form { margin: 0; }
+.tone-options { display: flex; gap: 7px; margin-block: 14px; }
+.tone-options button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.band-theme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.band-theme-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 7px 9px;
+  border: 1px solid var(--stroke);
+  border-radius: 3px;
+  background: var(--field);
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.band-theme-option:hover { background: var(--panel); }
+.band-theme-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.band-theme-swatch {
+  flex: 0 0 24px;
+  height: 18px;
+  border: 1px solid var(--stroke);
+  border-radius: 3px;
+  background: linear-gradient(120deg, var(--swatch-bright) 0 49%, var(--swatch-shade) 50%);
+}
+.rules-list { display: grid; gap: 13px; margin: 15px 0 0; }
+.rules-list dt { color: var(--accent); font-weight: 800; }
+.rules-list dd { margin-inline: 0; color: var(--quiet); }
+
+@media (max-width: 360px) {
+  .band-theme-grid { grid-template-columns: 1fr; }
+}

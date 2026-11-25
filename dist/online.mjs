@@ -1,14 +1,9 @@
 import { normalizeSearch, searchEntries } from './game.mjs';
 import { ClipPlayer, publishedTrackPath, TRACKS } from './audio.mjs';
+import { BAND_NAMES, INSTRUMENT_NAMES } from './bands.mjs';
 
 const STORAGE_KEY = 'bangyiba.online.v1';
 const MODES = { character: '猜角色', song: '分轨猜曲' };
-const INSTRUMENTS = { ...TRACKS, vocals: '主唱', keys: '键盘', dj: 'DJ', violin: '小提琴' };
-const BANDS = {
-  'poppin-party': 'Poppin’Party', afterglow: 'Afterglow', 'pastel-palettes': 'Pastel＊Palettes',
-  roselia: 'Roselia', 'hello-happy-world': 'Hello, Happy World!', morfonica: 'Morfonica',
-  'raise-a-suilen': 'RAISE A SUILEN', mygo: 'MyGO!!!!!', 'ave-mujica': 'Ave Mujica',
-};
 const MARKS = {
   match: ['✓', '相同'], close: ['◐', '接近'], miss: ['−', '不同'],
   earlier: ['↓', '答案月份更早'], later: ['↑', '答案月份更晚'],
@@ -74,6 +69,7 @@ export function mountOnline({ root, characters, songs, published }) {
       <button data-online="leave" class="text-button online-leave" type="button" hidden>离开房间</button>
     </header>
     <p data-online="notice" class="notice online-notice" role="status" hidden></p>
+    <p data-online="announcement" class="visually-hidden" role="status"></p>
     <div data-online="lobby" class="online-lobby">
       <section class="stage online-panel" aria-label="创建对局">
         <fieldset data-online="settings" class="online-settings">
@@ -96,10 +92,14 @@ export function mountOnline({ root, characters, songs, published }) {
             <label class="online-option"><input type="radio" name="online-track" value="drums"><span>鼓</span></label>
           </div>
         </fieldset>
-        <div class="online-actions">
+        <div data-online="lobby-actions" class="online-actions">
           <button data-online="create" class="primary" type="button">创建房间</button>
           <button data-online="queue" class="text-button" type="button">随机匹配</button>
-          <button data-online="cancel" class="text-button" type="button" hidden>取消匹配</button>
+        </div>
+        <div data-online="queue-state" class="online-queue" hidden>
+          <span class="online-queue-status" role="status"><i aria-hidden="true"></i>正在匹配对手…</span>
+          <time data-online="queue-time" aria-label="已等待" class="online-queue-time">0:00</time>
+          <button data-online="cancel" class="text-button" type="button">取消匹配</button>
         </div>
       </section>
       <form data-online="join-form" class="stage online-panel online-join">
@@ -113,20 +113,24 @@ export function mountOnline({ root, characters, songs, published }) {
       <section data-online="waiting" class="stage online-panel online-waiting" hidden>
         <div>
           <p data-online="room-settings" class="online-secondary"></p>
-          <p data-online="room-code" class="online-room-code" aria-label="房间码"></p>
+          <p data-online="room-code" class="online-room-code" aria-label="房间码" tabindex="-1"></p>
         </div>
         <div class="online-actions">
           <button data-online="copy-code" class="text-button" type="button">复制房间码</button>
           <button data-online="copy-link" class="text-button" type="button">复制邀请链接</button>
         </div>
-        <p data-online="room-state" role="status"></p>
+        <div class="online-seats" aria-label="房间成员">
+          <div class="online-seat" data-occupied="true"><strong>你</strong><span data-online="self-seat"></span></div>
+          <div class="online-seat" data-online="opponent-seat" data-occupied="false"><strong data-online="opponent-seat-label">等待对手</strong><span data-online="opponent-seat-role"></span></div>
+        </div>
+        <p data-online="room-state" class="visually-hidden" role="status"></p>
         <button data-online="start" class="primary" type="button" hidden>开始对局</button>
       </section>
       <section data-online="match" class="online-match" hidden>
         <div class="stage online-score" aria-label="比分">
-          <div><span>你</span><strong data-online="self-score">0</strong></div>
-          <div class="online-round"><span data-online="series"></span><span data-online="round-label"></span></div>
-          <div><span>对手</span><strong data-online="opponent-score">0</strong></div>
+          <div><span>你</span><strong data-online="self-score">0</strong><span data-online="self-ready" class="online-ready-status" hidden></span></div>
+          <div class="online-round"><span data-online="series"></span><span data-online="round-label" tabindex="-1"></span></div>
+          <div><span>对手</span><strong data-online="opponent-score">0</strong><span data-online="opponent-ready" class="online-ready-status" hidden></span></div>
         </div>
         <div data-online="progress" class="status-bar online-progress" hidden>
           <span data-online="attempts"></span>
@@ -140,15 +144,16 @@ export function mountOnline({ root, characters, songs, published }) {
             <div class="player-caption"><span data-online="real-track"></span><span data-online="clip-length"></span></div>
           </div>
         </section>
-        <section data-online="result" class="stage online-panel online-result" aria-live="polite" hidden>
+        <section data-online="result" class="stage online-panel online-result" hidden>
           <div>
-            <p data-online="outcome" class="result-status"></p>
+            <p data-online="outcome" class="result-status" tabindex="-1"></p>
             <h2 data-online="answer"></h2>
             <p data-online="next-status" class="online-secondary"></p>
           </div>
           <button data-online="ready" class="primary" type="button" hidden>准备下一局</button>
         </section>
         <div data-online="history" class="history" hidden></div>
+        <ol data-online="series-results" class="online-series-results" aria-label="各局结果" hidden></ol>
         <form data-online="guess-form" class="guess-form online-guess-form" autocomplete="off" hidden>
           <div class="search-field">
             <label class="visually-hidden" for="online-guess">输入猜测</label>
@@ -186,13 +191,16 @@ export function mountOnline({ root, characters, songs, published }) {
   let room;
   let sessionCode = CODE_PATTERN.test(saved.code) ? saved.code : '';
   let queued = saved.queue?.mode === 'song' && !tracks.length ? null : saved.queue ?? null;
+  let queueStarted = queued && Number.isFinite(saved.queueStarted) ? saved.queueStarted : Date.now();
   let busy = false;
+  let actionHadFocus = false;
   let timeout;
   let clock;
   let polling;
   let epoch = 0;
   let lastHistory;
-  let offset = 0;
+  let lastSeries;
+  let clockAnchor;
   let playing = false;
   let audioEpoch = 0;
   let frame;
@@ -201,7 +209,9 @@ export function mountOnline({ root, characters, songs, published }) {
   let pollFailure = false;
 
   function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ token, code: sessionCode, queue: queued })); } catch { /* Storage may be disabled. */ }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      token, code: sessionCode, queue: queued, queueStarted: queued ? queueStarted : null,
+    })); } catch { /* Storage may be disabled. */ }
   }
   save();
 
@@ -213,6 +223,10 @@ export function mountOnline({ root, characters, songs, published }) {
   function message(value = '') {
     text('notice', value);
     find('notice').hidden = !value;
+  }
+
+  function serverTime() {
+    return clockAnchor ? clockAnchor.value + performance.now() - clockAnchor.receivedAt : Date.now();
   }
 
   function selection() {
@@ -236,14 +250,15 @@ export function mountOnline({ root, characters, songs, published }) {
     if (room) return;
     const locked = busy || Boolean(queued) || Boolean(sessionCode);
     find('settings').disabled = locked;
+    find('lobby-actions').hidden = Boolean(queued);
     find('create').disabled = locked;
-    find('queue').hidden = Boolean(queued);
     find('queue').disabled = locked;
-    find('cancel').hidden = !queued;
+    find('queue-state').hidden = !queued;
     find('cancel').disabled = busy;
     find('code-input').disabled = locked;
     find('join').disabled = locked;
     find('track-options').hidden = selection().mode !== 'song';
+    renderClock();
   }
 
   function stopAudio() {
@@ -251,8 +266,10 @@ export function mountOnline({ root, characters, songs, published }) {
     playing = false;
     player.stop();
     cancelAnimationFrame(frame);
-    find('play').classList.remove('playing');
+    find('play').classList.remove('playing', 'loading');
     find('play').setAttribute('aria-label', '播放片段');
+    waveform.classList.remove('playing');
+    waveform.style.setProperty('--progress', 0);
     for (const bar of bars) bar.classList.remove('heard');
   }
 
@@ -272,15 +289,19 @@ export function mountOnline({ root, characters, songs, published }) {
     const query = new URLSearchParams({ code: room.code, round: round.number, seconds: round.clipLength });
     const revision = ++audioEpoch;
     playing = true;
-    find('play').classList.add('playing');
-    find('play').setAttribute('aria-label', '停止片段');
+    find('play').classList.add('loading');
+    find('play').setAttribute('aria-label', '取消加载');
     try {
       await player.play(`/api/online/audio?${query}`, round.clipLength, (duration, heights) => {
+        find('play').classList.replace('loading', 'playing');
+        find('play').setAttribute('aria-label', '停止片段');
+        waveform.classList.add('playing');
         drawWave(heights);
         const started = performance.now();
         const tick = now => {
           if (revision !== audioEpoch) return;
           const fraction = Math.min(1, (now - started) / (duration * 1000));
+          waveform.style.setProperty('--progress', fraction);
           bars.forEach((bar, index) => bar.classList.toggle('heard', index / bars.length < fraction));
           if (fraction < 1) frame = requestAnimationFrame(tick);
         };
@@ -358,27 +379,63 @@ export function mountOnline({ root, characters, songs, published }) {
   }
 
   function accept(result) {
-    if (typeof result.serverNow === 'number') offset = result.serverNow - Date.now();
+    const timestamp = result.room?.serverNow ?? result.serverNow;
+    if (Number.isFinite(timestamp)) clockAnchor = { value: timestamp, receivedAt: performance.now() };
     if (result.room) {
+      const previousRoom = room;
+      const wasQueued = Boolean(queued);
+      const hadFocus = actionHadFocus || root.contains(document.activeElement);
       if (!room && sessionCode && !busy) message();
-      const previous = room?.round;
       room = result.room;
-      if (typeof room.serverNow === 'number') offset = room.serverNow - Date.now();
       sessionCode = room.code;
       queued = null;
-      if (previous?.number !== room.round?.number) {
+      const previous = previousRoom?.round;
+      const roundChanged = previousRoom?.code !== room.code || previous?.number !== room.round?.number;
+      if (roundChanged) {
         input.value = '';
         closeOptions();
       }
-      if (room.status !== 'playing' || previous?.number !== room.round?.number || previous?.clipLength !== room.round?.clipLength) {
+      if (room.status !== 'playing' || roundChanged || previous?.clipLength !== room.round?.clipLength) {
         if (playing) stopAudio();
         if (room.status === 'playing') drawWave();
       }
       save();
-      renderRoom();
-    } else if (result.queued && queued) {
-      message('正在匹配对手…');
+      const guessAdded = !roundChanged && room.round?.myGuesses?.length > previous?.myGuesses?.length;
+      renderRoom(guessAdded);
+      if (active) showTransition(previousRoom, wasQueued, hadFocus);
     }
+  }
+
+  function showTransition(previous, wasQueued, hadFocus) {
+    const newRoom = previous?.code !== room.code;
+    const newRound = newRoom || previous?.round?.number !== room.round?.number;
+    const statusChanged = previous?.status !== room.status;
+    const focus = hadFocus || (wasQueued && document.activeElement === document.body);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cue;
+    let focusTarget;
+    if (room.status === 'waiting' && newRoom && busy) {
+      cue = 'waiting';
+      focusTarget = 'room-code';
+    } else if (room.status === 'playing' && (newRound || statusChanged) && (previous || wasQueued)) {
+      cue = 'progress';
+      focusTarget = 'round-label';
+      text('announcement', `${wasQueued ? '已找到对手。' : ''}第 ${room.round.number} 局开始。`);
+    } else if ((room.status === 'between' || room.status === 'finished') && previous && statusChanged) {
+      cue = 'result';
+      focusTarget = 'outcome';
+      text('announcement', find('outcome').textContent);
+    } else if (room.status === 'between' && previous?.round?.readyPlayerIds?.length !== room.round.readyPlayerIds.length) {
+      const added = room.round.readyPlayerIds.find(id => !previous?.round?.readyPlayerIds?.includes(id));
+      if (added) text('announcement', added === room.selfId ? '你已准备。' : '对手已准备。');
+    }
+    if (cue && !reducedMotion) {
+      find(cue).animate?.([
+        { clipPath: 'inset(0 24% 0 0)', opacity: .6 },
+        { clipPath: 'inset(0 0 0 0)', opacity: 1 },
+      ], { duration: 220, easing: 'cubic-bezier(.2,.82,.25,1)' });
+    }
+    if (focusTarget && focus) find(focusTarget).focus({ preventScroll: true });
   }
 
   function resetRoom() {
@@ -394,6 +451,7 @@ export function mountOnline({ root, characters, songs, published }) {
 
   async function perform(action, data, apply = accept) {
     if (busy) return;
+    actionHadFocus = root.contains(document.activeElement);
     busy = true;
     stopPoll();
     message();
@@ -410,6 +468,7 @@ export function mountOnline({ root, characters, songs, published }) {
       }
     } finally {
       busy = false;
+      actionHadFocus = false;
       renderLobby();
       if (room) renderRoom();
       schedulePoll();
@@ -417,23 +476,29 @@ export function mountOnline({ root, characters, songs, published }) {
   }
 
   function renderClock() {
+    if (queued) {
+      const elapsed = Math.max(0, Math.floor((Date.now() - queueStarted) / 1000));
+      text('queue-time', formatTime(elapsed));
+    }
     const round = room?.round;
     if (!round) return;
-    const now = Date.now() + offset;
+    const now = serverTime();
     if (room.status === 'playing') {
       const remaining = Math.max(0, Math.ceil((round.deadlineAt - now) / 1000));
       text('seconds', formatTime(remaining));
       find('seconds').classList.toggle('online-clock-urgent', remaining <= 10);
+      const duration = (round.deadlineAt - round.startedAt) || 120000;
+      const fraction = Math.min(1, Math.max(0, (round.deadlineAt - now) / duration));
+      find('progress').style.setProperty('--time-left', fraction);
+      if (remaining === 0) find('submit').disabled = true;
     }
     if (room.status === 'between') {
-      const ready = round.readyPlayerIds ?? [];
-      const status = ready.includes(room.selfId) ? '等待对手准备' : '';
       const seconds = Number.isFinite(round.nextRoundAt) ? Math.max(0, Math.ceil((round.nextRoundAt - now) / 1000)) : null;
-      text('next-status', seconds === null ? status : `${status ? status + ' · ' : ''}${seconds} 秒后开始下一局`);
+      text('next-status', seconds === null ? '' : `${seconds} 秒后开始下一局`);
     }
   }
 
-  function renderRoom() {
+  function renderRoom(animateGuess = false) {
     renderLobby();
     const waiting = room.status === 'waiting';
     find('waiting').hidden = !waiting;
@@ -448,6 +513,10 @@ export function mountOnline({ root, characters, songs, published }) {
       text('room-code', room.code);
       const host = room.selfId === room.hostId;
       text('room-state', other ? (host ? '对手已加入' : '等待房主开始…') : '等待对手加入…');
+      text('self-seat', host ? '房主' : '已加入');
+      text('opponent-seat-label', other ? '对手' : '等待对手');
+      text('opponent-seat-role', other ? (host ? '已加入' : '房主 · 等待开始') : '');
+      find('opponent-seat').dataset.occupied = String(Boolean(other));
       find('start').hidden = !host;
       find('start').disabled = busy || !other;
       return;
@@ -459,6 +528,13 @@ export function mountOnline({ root, characters, songs, published }) {
     text('opponent-score', String(other?.score ?? 0));
     text('series', `${MODES[room.mode]} · BO${room.bestOf}`);
     text('round-label', `第 ${round.number} 局`);
+    for (const [element, participant] of [['self-ready', self], ['opponent-ready', other]]) {
+      const status = find(element);
+      const ready = round.readyPlayerIds.includes(participant?.id);
+      status.hidden = room.status !== 'between';
+      status.dataset.ready = String(ready);
+      text(element, ready ? '已准备' : '未准备');
+    }
     find('progress').hidden = !live;
     text('attempts', `剩余 ${Math.max(0, round.guessLimit - round.myGuesses.length)} 次`);
     text('opponent-attempts', `对手已猜 ${round.opponentGuessCount} 次`);
@@ -480,25 +556,31 @@ export function mountOnline({ root, characters, songs, published }) {
       text('outcome', `${finished ? '对局结束' : '本局结束'} · ${winnerText}`);
       text('answer', round.answerId ? entryLabel(indexed[room.mode].get(round.answerId)) : '');
       if (finished) text('next-status', room.reason === 'forfeit' ? '有玩家离开了对局。' : '');
-      const ready = (round.readyPlayerIds ?? []).includes(room.selfId);
+      const ready = round.readyPlayerIds.includes(room.selfId);
       find('ready').hidden = finished;
       find('ready').disabled = busy || ready;
+      text('ready', ready ? '已准备' : '准备下一局');
     }
-    renderHistory(round);
+    renderHistory(round, animateGuess);
+    renderSeries();
     renderClock();
   }
 
-  function renderHistory(round) {
+  function renderHistory(round, animateGuess) {
     const key = JSON.stringify([room.code, room.mode, round.number, round.myGuesses]);
-    if (key === lastHistory) return;
-    lastHistory = key;
     const slot = find('history');
-    slot.replaceChildren();
-    slot.hidden = round.myGuesses.length === 0;
-    if (slot.hidden) return;
+    const hasReplay = room.status === 'finished' && room.history?.some(record =>
+      record.number === round.number && Array.isArray(record.myGuesses) && Array.isArray(record.opponentGuesses));
+    slot.hidden = Boolean(hasReplay) || round.myGuesses.length === 0;
+    if (slot.hidden || key === lastHistory) return;
+    lastHistory = key;
+    slot.replaceChildren(guessTable(round.myGuesses, '我的猜测记录', animateGuess));
+  }
+
+  function guessTable(guesses, label, animateGuess = false) {
     const table = document.createElement('table');
     table.className = 'history-table';
-    table.setAttribute('aria-label', '我的猜测记录');
+    table.setAttribute('aria-label', label);
     const head = table.createTHead().insertRow();
     for (const label of room.mode === 'character' ? ['猜测', '乐队', '担当', '生日'] : ['猜测', '结果']) {
       const cell = document.createElement('th');
@@ -507,15 +589,16 @@ export function mountOnline({ root, characters, songs, published }) {
       head.append(cell);
     }
     const body = table.createTBody();
-    for (const { entryId, feedback = {} } of [...round.myGuesses].reverse()) {
+    for (const [index, { entryId, feedback = {} }] of [...guesses].reverse().entries()) {
       const entry = indexed[room.mode].get(entryId);
       const row = body.insertRow();
+      if (index === 0 && animateGuess) row.classList.add('online-guess-arrived');
       row.append(comparisonCell(entryLabel(entry)));
       if (room.mode === 'character' && entry) {
         const [month, day] = entry.birthday.split('-').map(Number);
         row.append(
-          comparisonCell(BANDS[entry.band] ?? entry.band, feedback.band),
-          comparisonCell(entry.instruments.map(value => INSTRUMENTS[value] ?? value).join('、'), feedback.instrument),
+          comparisonCell(BAND_NAMES[entry.band] ?? entry.band, feedback.band),
+          comparisonCell(entry.instruments.map(value => INSTRUMENT_NAMES[value] ?? value).join('、'), feedback.instrument),
           comparisonCell(`${month} 月 ${day} 日`, feedback.birthday),
         );
       } else if (room.mode === 'song') {
@@ -524,7 +607,54 @@ export function mountOnline({ root, characters, songs, published }) {
         row.append(result);
       }
     }
-    slot.append(table);
+    return table;
+  }
+
+  function renderSeries() {
+    const records = room.history ?? [];
+    const list = find('series-results');
+    list.hidden = room.status !== 'finished' || records.length === 0;
+    if (list.hidden) return;
+    const key = JSON.stringify([room.code, records]);
+    if (key === lastSeries) return;
+    lastSeries = key;
+    const entries = records.map(record => {
+      const item = document.createElement('li');
+      const canReplay = Array.isArray(record.myGuesses) && Array.isArray(record.opponentGuesses);
+      const row = document.createElement(canReplay ? 'summary' : 'div');
+      row.className = 'online-series-row';
+      const label = document.createElement('span');
+      label.textContent = `第 ${record.number} 局`;
+      const answer = document.createElement('strong');
+      answer.textContent = entryLabel(indexed[room.mode].get(record.answerId));
+      const outcome = document.createElement('span');
+      outcome.dataset.result = record.winnerId ? record.winnerId === room.selfId ? 'won' : 'lost' : 'draw';
+      outcome.textContent = { won: '胜', lost: '负', draw: '平' }[outcome.dataset.result];
+      row.append(label, answer, outcome);
+      if (canReplay) {
+        const expansion = document.createElement('details');
+        const replay = document.createElement('div');
+        replay.className = 'online-round-replay';
+        for (const [caption, guesses] of [['我的猜测', record.myGuesses], ['对手猜测', record.opponentGuesses]]) {
+          const column = document.createElement('div');
+          const title = document.createElement('h3');
+          title.textContent = caption;
+          column.append(title);
+          if (guesses.length) column.append(guessTable(guesses, caption));
+          else {
+            const empty = document.createElement('p');
+            empty.className = 'online-secondary';
+            empty.textContent = '无猜测记录';
+            column.append(empty);
+          }
+          replay.append(column);
+        }
+        expansion.append(row, replay);
+        item.append(expansion);
+      } else item.append(row);
+      return item;
+    });
+    list.replaceChildren(...entries);
   }
 
   function closeOptions() {
@@ -558,6 +688,7 @@ export function mountOnline({ root, characters, songs, published }) {
   function makeGuess(entry) {
     if (!entry || !room?.round || room.status !== 'playing') return;
     const { code, round } = room;
+    if (serverTime() >= round.deadlineAt) return;
     if (round.myGuesses.some(guess => guess.entryId === entry.id)) {
       message('这项已经猜过了。');
       return;
@@ -589,17 +720,26 @@ export function mountOnline({ root, characters, songs, published }) {
   find('settings').addEventListener('change', renderLobby);
   find('create').addEventListener('click', () => perform('create', selection()));
   find('queue').addEventListener('click', () => {
+    const focus = document.activeElement === find('queue');
     queued = selection();
+    queueStarted = Date.now();
     save();
-    perform('queue', queued);
+    perform('queue', queued).then(() => {
+      if (active && queued && focus) find('cancel').focus();
+    });
   });
-  find('cancel').addEventListener('click', () => perform('cancel', queued, result => {
-    if (result.room) accept(result);
-    else {
-      queued = null;
-      save();
-    }
-  }));
+  find('cancel').addEventListener('click', () => {
+    const focus = document.activeElement === find('cancel');
+    perform('cancel', queued, result => {
+      if (result.room) accept(result);
+      else {
+        queued = null;
+        save();
+      }
+    }).then(() => {
+      if (active && !room && !queued && focus) find('queue').focus();
+    });
+  });
   find('join-form').addEventListener('submit', event => {
     event.preventDefault();
     const code = find('code-input').value.trim().toUpperCase();

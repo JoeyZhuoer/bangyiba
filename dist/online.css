@@ -35,6 +35,44 @@
   align-items: center;
 }
 
+.online-queue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding-top: 11px;
+  border-top: 1px solid var(--stroke);
+}
+
+.online-queue-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-weight: 750;
+}
+
+.online-queue-status i, .online-queue-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.online-queue-time { color: var(--quiet); }
+.online-queue button { white-space: nowrap; }
+
+.online-queue-status i, .online-audio .loading span {
+  display: block;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: online-sync 850ms linear infinite;
+}
+
+@keyframes online-sync { to { transform: rotate(360deg); } }
+
 .online-option { position: relative; display: inline-flex; cursor: pointer; }
 
 .online-option input {
@@ -113,6 +151,28 @@
   user-select: all;
 }
 
+.online-seats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+}
+
+.online-seat {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  min-height: 54px;
+  gap: 2px;
+  padding: 8px;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.online-seat span { color: var(--quiet); font-size: .875rem; }
+.online-seat[data-occupied="false"] { border-color: var(--stroke); color: var(--quiet); }
+
 .online-score {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -125,9 +185,29 @@
 .online-score > div { display: grid; justify-items: center; }
 .online-score strong { font-size: clamp(1.6rem, 6vw, 2.65rem); line-height: 1.1; }
 .online-score > div:first-child strong { color: var(--accent); }
+.online-ready-status { color: var(--quiet); font-size: .8rem; }
+.online-ready-status[data-ready="true"] { color: var(--accent); }
 .online-round, .online-progress { color: var(--quiet); font-size: .875rem; }
 .online-round span + span { color: var(--ink); font-weight: 750; }
-.online-progress { display: grid; grid-template-columns: 1fr auto 1fr; gap: 5px; margin: 0; white-space: nowrap; }
+.online-progress {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 5px;
+  margin: 0;
+  white-space: nowrap;
+}
+.online-progress::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(var(--time-left, 1));
+  transform-origin: left;
+  transition: transform 280ms linear;
+  content: "";
+}
+.online-progress:has(.online-clock-urgent)::after { background: var(--alert); }
 .online-progress span:last-child { text-align: right; }
 .online-clock { color: var(--ink); font-size: 1.15rem; font-weight: 780; font-variant-numeric: tabular-nums; }
 .online-clock-urgent { color: var(--alert); }
@@ -151,6 +231,75 @@
 .online-result h2:empty, .online-result .online-secondary:empty { display: none; }
 .online-result h2:not(:empty) { margin-block: 3px; }
 .online-match .history { margin: 0; }
+
+.online-guess-arrived td {
+  animation: online-cell-reveal 250ms both cubic-bezier(.2, .82, .25, 1);
+}
+.online-guess-arrived td:nth-child(2) { animation-delay: 36ms; }
+.online-guess-arrived td:nth-child(3) { animation-delay: 72ms; }
+.online-guess-arrived td:nth-child(4) { animation-delay: 108ms; }
+@keyframes online-cell-reveal {
+  from { clip-path: inset(0 45% 0 0); opacity: .5; }
+  to { clip-path: inset(0); opacity: 1; }
+}
+
+.online-series-results {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--stroke);
+  border-radius: 4px;
+  background: var(--stroke);
+  list-style: none;
+}
+
+.online-series-results li { min-width: 0; background: var(--surface); }
+.online-series-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 43px;
+  padding: 5px 11px;
+  color: var(--quiet);
+}
+
+.online-series-results summary {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  list-style: none;
+  cursor: pointer;
+}
+.online-series-results summary::-webkit-details-marker { display: none; }
+.online-series-results summary::after {
+  width: 8px;
+  height: 8px;
+  margin-inline: 2px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  content: "";
+}
+.online-series-results details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.online-series-results summary:hover { background: var(--panel); }
+.online-series-results summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.online-series-results strong { color: var(--ink); overflow-wrap: anywhere; }
+.online-series-results [data-result] { color: var(--ink); min-width: 2rem; text-align: center; }
+.online-series-results [data-result="won"] { background: var(--match); color: var(--match-ink); }
+.online-series-results [data-result="lost"] { background: var(--miss); color: var(--miss-ink); }
+.online-series-results [data-result="draw"] { background: var(--panel); }
+
+.online-round-replay {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 15px;
+  padding: 10px;
+  border-top: 1px solid var(--stroke);
+}
+.online-round-replay h3 { margin: 0 0 3px; font-size: .9rem; }
+.online-round-replay .history-table { font-size: .875rem; }
+.online-round-replay .history-table th, .online-round-replay .history-table td { padding: 7px 5px; }
+
 .online-room:has(.online-guess-form:not([hidden])) { padding-bottom: calc(73px + env(safe-area-inset-bottom)); }
 .online-guess-form {
   position: fixed;
@@ -170,8 +319,15 @@
   .online-score { padding-block: 9px; }
   .online-option span { padding-inline: 8px; }
   .online-progress { font-size: .8rem; }
+  .online-round-replay { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 360px) {
   .online-guess-form { padding-inline: 11px; }
+  .online-queue-status { gap: 5px; font-size: .875rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .online-queue-status i, .online-audio .loading span, .online-guess-arrived td { animation: none; }
+  .online-progress::after { transition: none; }
 }

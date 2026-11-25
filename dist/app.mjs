@@ -1,17 +1,13 @@
 import { CLIP_LENGTHS, characterComparison, createRound, normalizeSearch, revealRound, searchEntries, submitGuess } from './game.mjs';
 import { ClipPlayer, publishedTrackPath, TRACKS } from './audio.mjs';
 import { mountOnline } from './online.mjs';
+import { mountAppearance } from './appearance.mjs';
+import { BAND_NAMES, INSTRUMENT_NAMES } from './bands.mjs';
+import { dailyKey, newDailyRound } from './daily.mjs';
 
-const BAND_NAMES = {
-  'poppin-party': "Poppin’Party", afterglow: 'Afterglow', 'pastel-palettes': 'Pastel＊Palettes',
-  roselia: 'Roselia', 'hello-happy-world': 'Hello, Happy World!', morfonica: 'Morfonica',
-  'raise-a-suilen': 'RAISE A SUILEN', mygo: 'MyGO!!!!!', 'ave-mujica': 'Ave Mujica',
-};
-const INSTRUMENTS = { ...TRACKS, vocals: '主唱', keys: '键盘', dj: 'DJ', violin: '小提琴' };
 const LIMIT = { character: 6, song: CLIP_LENGTHS.length };
 const RESULT_NAMES = { won: '猜对了！', lost: '机会用完了', revealed: '答案揭晓' };
 const STORAGE_KEY = 'bangyiba.rounds.v1';
-const THEME_KEY = 'bangyiba.theme';
 const HINT_MARKS = { match: '✓', close: '◐', miss: '−', earlier: '↓', later: '↑' };
 const HINT_LABELS = { match: '相同', close: '接近', miss: '不同', earlier: '答案月份更早', later: '答案月份更晚' };
 const el = id => document.getElementById(id);
@@ -37,21 +33,8 @@ let audioRequest = 0;
 let frame = 0;
 let playing = false;
 
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  const light = theme === 'light';
-  const label = light ? '切换深色主题' : '切换浅色主题';
-  el('theme-label').textContent = label;
-  el('theme-toggle').title = label;
-  document.querySelector('meta[name="theme-color"]').content = light ? '#f3efe9' : '#180f1c';
-}
-
-applyTheme(document.documentElement.dataset.theme);
-el('theme-toggle').addEventListener('click', () => {
-  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-  applyTheme(next);
-  try { localStorage.setItem(THEME_KEY, next); } catch { /* Storage may be disabled. */ }
-});
+mountAppearance();
+el('show-rules').addEventListener('click', () => el('rules-dialog').showModal());
 
 async function loadJson(path) {
   const response = await fetch(path);
@@ -83,6 +66,18 @@ function findEntry(id, view = mode) {
   return entryList(view).find(entry => entry.id === id);
 }
 
+function roundSlot() {
+  return currentView === 'daily' ? 'daily' : mode;
+}
+
+function syncDaily() {
+  const date = dailyKey();
+  if (state.dailyDate === date && roundIsValid(state.daily, 'character')) return;
+  state.dailyDate = date;
+  state.daily = newDailyRound(characters, date);
+  saveState();
+}
+
 function roundIsValid(round, view) {
   if (!round || !findEntry(round.answerId, view) || !Array.isArray(round.guesses)) return false;
   if (![...Object.keys(RESULT_NAMES), 'playing'].includes(round.status)) return false;
@@ -103,7 +98,9 @@ function playableTracks(songId) {
 
 function startRound(view, previousId = state[view]?.answerId) {
   let list = entryList(view);
-  if (view === 'song') {
+  if (view === 'character' && state.characterBand !== 'all') {
+    list = list.filter(character => character.band === state.characterBand);
+  } else if (view === 'song') {
     list = list.filter(song => state.track === 'random' ? playableTracks(song.id).length : songPath(song.id, state.track));
   }
   const round = createRound(list, previousId);
@@ -138,8 +135,9 @@ function closeSuggestions() {
 
 function updateSuggestions() {
   closeSuggestions();
-  if (state[mode]?.status !== 'playing') return;
-  const used = state[mode].guesses;
+  const round = state[roundSlot()];
+  if (round?.status !== 'playing') return;
+  const used = round.guesses;
   const options = searchEntries(entryList(), input.value);
   matches = options.filter(entry => !used.includes(entry.id)).slice(0, 7);
   if (!matches.length) return;
@@ -254,7 +252,7 @@ function renderSongStage(round) {
 }
 
 function instrumentText(entry) {
-  return entry.instruments.map(role => INSTRUMENTS[role]).join('、');
+  return entry.instruments.map(role => INSTRUMENT_NAMES[role]).join('、');
 }
 
 function birthdayText(entry) {
@@ -284,7 +282,7 @@ function cell(value, status, annotate = true) {
   return td;
 }
 
-function renderHistory(round) {
+function renderHistory(round, animateLatest) {
   const history = el('history');
   history.replaceChildren();
   history.hidden = !round?.guesses.length;
@@ -306,6 +304,7 @@ function renderHistory(round) {
   for (const id of [...round.guesses].reverse()) {
     const guess = findEntry(id);
     const row = body.insertRow();
+    if (animateLatest && body.rows.length === 1) row.classList.add('guess-enter');
     row.append(cell(nameOf(guess)));
     if (mode === 'character') {
       const result = characterComparison(guess, answer);
@@ -318,13 +317,19 @@ function renderHistory(round) {
   history.append(table);
 }
 
-function render() {
-  const round = state[mode];
+function render({ animateLatest = false, animateResult = false } = {}) {
+  const round = state[roundSlot()];
+  const daily = currentView === 'daily';
   const active = round?.status === 'playing';
   const finished = Boolean(round && !active);
-  el('mode-title').textContent = mode === 'character' ? '猜角色' : '分轨猜曲';
+  el('mode-title').textContent = daily ? '每日挑战' : mode === 'character' ? '猜角色' : '分轨猜曲';
   el('character-stage').hidden = mode !== 'character' || !active || round.guesses.length > 0;
   el('song-stage').hidden = mode !== 'song';
+  el('character-band').hidden = mode !== 'character' || daily;
+  const date = el('daily-date');
+  date.hidden = !daily;
+  date.dateTime = daily ? state.dailyDate : '';
+  date.textContent = date.dateTime;
   renderAttempts(round);
   if (mode === 'song') renderSongStage(round);
 
@@ -334,6 +339,8 @@ function render() {
   el('guess-label').textContent = input.placeholder;
   el('reveal').hidden = !active;
   el('result').hidden = !finished;
+  el('result').classList.toggle('result-enter', finished && animateResult);
+  el('result').dataset.outcome = round?.status ?? '';
   if (finished) {
     const answer = findEntry(round.answerId);
     el('result-status').textContent = RESULT_NAMES[round.status];
@@ -341,14 +348,15 @@ function render() {
     el('answer-details').textContent = mode === 'character'
       ? [BAND_NAMES[answer.band], instrumentText(answer), birthdayText(answer)].join(' · ')
       : BAND_NAMES[answer.band];
+    el('next-round').textContent = daily ? '返回首页' : '下一题';
   }
-  renderHistory(round);
+  renderHistory(round, animateLatest);
 }
 
 function showView() {
   const route = location.hash.slice(1);
-  const view = ['character', 'song', 'online'].includes(route) ? route : 'home';
-  const singlePlayer = view === 'character' || view === 'song';
+  const view = ['character', 'daily', 'song', 'online'].includes(route) ? route : 'home';
+  const singlePlayer = ['character', 'daily', 'song'].includes(view);
   if (currentView === 'online' && view !== 'online') online.leaveView();
   stopAudio();
   clearSearch();
@@ -362,7 +370,8 @@ function showView() {
     else link.removeAttribute('aria-current');
   }
   if (singlePlayer) {
-    mode = view;
+    mode = view === 'song' ? 'song' : 'character';
+    if (view === 'daily') syncDaily();
     render();
   } else {
     el('input-dock').hidden = true;
@@ -371,7 +380,8 @@ function showView() {
 }
 
 function makeGuess(id) {
-  const round = state[mode];
+  const slot = roundSlot();
+  const round = state[slot];
   if (!findEntry(id)) return;
   const next = submitGuess(round, id, LIMIT[mode]);
   if (next === round) {
@@ -379,10 +389,10 @@ function makeGuess(id) {
     return;
   }
   if (mode === 'song') stopAudio();
-  state[mode] = next;
+  state[slot] = next;
   saveState();
   clearSearch();
-  render();
+  render({ animateLatest: true, animateResult: next.status !== 'playing' });
   if (next.status === 'playing') {
     input.focus({ preventScroll: true });
     if (mode === 'song') message(`已解锁 ${unlockedLength(next)} 秒片段。`);
@@ -435,18 +445,29 @@ function bindEvents() {
   el('play').addEventListener('click', playClip);
   el('reveal').addEventListener('click', () => {
     stopAudio();
-    state[mode] = revealRound(state[mode]);
+    const slot = roundSlot();
+    state[slot] = revealRound(state[slot]);
     saveState();
     clearSearch();
-    render();
+    render({ animateResult: true });
     el('next-round').focus();
   });
   el('next-round').addEventListener('click', () => {
+    if (currentView === 'daily') {
+      location.hash = 'home';
+      return;
+    }
     stopAudio();
     startRound(mode);
     clearSearch();
     render();
     (mode === 'song' ? el('play') : input).focus();
+  });
+  el('character-band').addEventListener('change', event => {
+    state.characterBand = event.target.value;
+    startRound('character');
+    clearSearch();
+    render();
   });
   for (const button of document.querySelectorAll('[data-track]')) {
     button.addEventListener('click', () => {
@@ -468,12 +489,21 @@ async function initialize() {
   const saved = readSavedState();
   state = {
     character: saved.character,
+    characterBand: Object.hasOwn(BAND_NAMES, saved.characterBand) ? saved.characterBand : 'all',
+    daily: saved.daily,
+    dailyDate: saved.dailyDate,
     song: saved.song,
     track: Object.hasOwn(TRACKS, saved.track) ? saved.track : 'random',
   };
   if (state.track !== 'random' && !entryList('song').some(song => songPath(song.id, state.track))) state.track = 'random';
-  if (!roundIsValid(state.character, 'character')) startRound('character');
+  const selectedBand = state.characterBand;
+  if (!roundIsValid(state.character, 'character') || (selectedBand !== 'all' && findEntry(state.character.answerId, 'character').band !== selectedBand)) {
+    startRound('character');
+  }
   if (!roundIsValid(state.song, 'song')) startRound('song');
+  const bandSelect = el('character-band');
+  for (const [id, name] of Object.entries(BAND_NAMES)) bandSelect.add(new Option(name, id));
+  bandSelect.value = selectedBand;
   online = mountOnline({ root: el('online-view'), characters, songs, published });
   bindEvents();
   showView();

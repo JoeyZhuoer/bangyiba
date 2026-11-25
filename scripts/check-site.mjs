@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { publishedTrackPath, TRACKS } from '../dist/audio.mjs';
+import { BAND_NAMES, INSTRUMENT_NAMES } from '../dist/bands.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
 const json = async file => JSON.parse(await readFile(new URL(file, dist), 'utf8'));
@@ -27,7 +28,10 @@ async function validateFile(path) {
 
 entryIds(characters);
 const catalogIds = entryIds(catalog);
+const catalogBands = new Set(characters.map(entry => entry.band));
+assert.deepEqual([...catalogBands].sort(), Object.keys(BAND_NAMES).sort(), 'Band themes and character roster differ');
 for (const entry of characters) {
+  assert.ok(entry.instruments.every(instrument => Object.hasOwn(INSTRUMENT_NAMES, instrument)), 'Unlabelled instrument for ' + entry.id);
   assert.ok(entry.zh && entry.jp && entry.band && entry.instruments.length && entry.source, `Incomplete character ${entry.id}`);
   assert.match(entry.birthday, /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
   assert.equal(new Date(`2000-${entry.birthday}T00:00:00Z`).toISOString().slice(5, 10), entry.birthday);
