@@ -1,0 +1,187 @@
+{
+  "catalog": [
+    {
+      "id": "kizuna-music",
+      "title": "キズナミュージック♪",
+      "band": "poppin-party",
+      "aliases": ["Kizuna Music", "キズナミュージック"],
+      "source": "https://bang-dream.com/discographies/3884/"
+    },
+    {
+      "id": "tokimeki-experience",
+      "title": "ときめきエクスペリエンス！",
+      "band": "poppin-party",
+      "aliases": ["Tokimeki Experience", "ときめきエクスペリエンス"],
+      "source": "https://bang-dream.com/discographies/90/"
+    },
+    {
+      "id": "that-is-how-i-roll",
+      "title": "That Is How I Roll!",
+      "band": "afterglow",
+      "aliases": ["That Is How I Roll"],
+      "source": "https://bang-dream.com/discographies/3001/"
+    },
+    {
+      "id": "scarlet-sky",
+      "title": "Scarlet Sky",
+      "band": "afterglow",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3001/"
+    },
+    {
+      "id": "shuwarin-dreaming",
+      "title": "しゅわりん☆どり～みん",
+      "band": "pastel-palettes",
+      "aliases": ["Shuwarin Dreaming", "しゅわりん☆どり〜みん", "しゅわりんどりーみん"],
+      "source": "https://bang-dream.com/discographies/2512/"
+    },
+    {
+      "id": "mou-ichido-luminous",
+      "title": "もういちど ルミナス",
+      "band": "pastel-palettes",
+      "aliases": ["Mou Ichido Luminous", "もういちどルミナス"],
+      "source": "https://bang-dream.com/discographies/391/"
+    },
+    {
+      "id": "black-shout",
+      "title": "BLACK SHOUT",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3003/"
+    },
+    {
+      "id": "fire-bird",
+      "title": "FIRE BIRD",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3003/"
+    },
+    {
+      "id": "egao-orchestra",
+      "title": "えがおのオーケストラっ！",
+      "band": "hello-happy-world",
+      "aliases": ["Egao no Orchestra", "えがおのオーケストラっ"],
+      "source": "https://bang-dream.com/discographies/2513/"
+    },
+    {
+      "id": "phantom-thief",
+      "title": "ゴーカ！ごーかい！？ファントムシーフ！",
+      "band": "hello-happy-world",
+      "aliases": ["Phantom Thief", "ゴーカごーかいファントムシーフ"],
+      "source": "https://bang-dream.com/discographies/2513/"
+    },
+    {
+      "id": "daylight",
+      "title": "Daylight -デイライト-",
+      "band": "morfonica",
+      "aliases": ["Daylight", "デイライト"],
+      "source": "https://bang-dream.com/discographies/3889/"
+    },
+    {
+      "id": "flame-of-hope",
+      "title": "flame of hope",
+      "band": "morfonica",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3889/"
+    },
+    {
+      "id": "riot",
+      "title": "R･I･O･T",
+      "band": "raise-a-suilen",
+      "aliases": ["RIOT", "R.I.O.T", "R・I・O・T", "R·I·O·T"],
+      "source": "https://bang-dream.com/discographies/1693/"
+    },
+    {
+      "id": "expose-burn-out",
+      "title": "EXPOSE ‘Burn out!!!’",
+      "band": "raise-a-suilen",
+      "aliases": ["EXPOSE", "EXPOSE Burn out", "Burn out"],
+      "source": "https://bang-dream.com/discographies/1693/"
+    },
+    {
+      "id": "mayoiuta",
+      "title": "迷星叫",
+      "band": "mygo",
+      "aliases": ["Mayoiuta", "まよいうた"],
+      "source": "https://bang-dream.com/mygo_inst/"
+    },
+    {
+      "id": "hitoshizuku",
+      "title": "壱雫空",
+      "band": "mygo",
+      "aliases": ["Hitoshizuku", "ひとしずく", "一雫空"],
+      "source": "https://bang-dream.com/mygo_inst/"
+    },
+    {
+      "id": "symbol-i",
+      "title": "Symbol I : △",
+      "band": "ave-mujica",
+      "aliases": ["Symbol I", "Symbol I: △", "Symbol 1"],
+      "source": "https://bang-dream.com/discographies/4192/"
+    },
+    {
+      "id": "killkiss",
+      "title": "KiLLKiSS",
+      "band": "ave-mujica",
+      "aliases": ["Kill Kiss"],
+      "source": "https://bang-dream.com/discographies/3885/"
+    }
+  ],
+  "demo": [
+    {
+      "id": "return-signal",
+      "title": "折返信号",
+      "band": "demo",
+      "aliases": ["折返信號"],
+      "tracks": {
+        "guitar": "./audio/demo/return-signal-guitar.mp3",
+        "drums": "./audio/demo/return-signal-drums.mp3",
+        "bass": "./audio/demo/return-signal-bass.mp3"
+      }
+    },
+    {
+      "id": "headwind",
+      "title": "逆风检票口",
+      "band": "demo",
+      "aliases": ["逆風檢票口"],
+      "tracks": {
+        "guitar": "./audio/demo/headwind-guitar.mp3",
+        "drums": "./audio/demo/headwind-drums.mp3",
+        "bass": "./audio/demo/headwind-bass.mp3"
+      }
+    },
+    {
+      "id": "blue-tail",
+      "title": "蓝色余响",
+      "band": "demo",
+      "aliases": ["藍色餘響"],
+      "tracks": {
+        "guitar": "./audio/demo/blue-tail-guitar.mp3",
+        "drums": "./audio/demo/blue-tail-drums.mp3",
+        "bass": "./audio/demo/blue-tail-bass.mp3"
+      }
+    },
+    {
+      "id": "midnight-platform",
+      "title": "零点站台广播",
+      "band": "demo",
+      "aliases": ["零點站台廣播"],
+      "tracks": {
+        "guitar": "./audio/demo/midnight-platform-guitar.mp3",
+        "drums": "./audio/demo/midnight-platform-drums.mp3",
+        "bass": "./audio/demo/midnight-platform-bass.mp3"
+      }
+    },
+    {
+      "id": "after-nightfall",
+      "title": "夜航之外",
+      "band": "demo",
+      "aliases": [],
+      "tracks": {
+        "guitar": "./audio/demo/after-nightfall-guitar.mp3",
+        "drums": "./audio/demo/after-nightfall-drums.mp3",
+        "bass": "./audio/demo/after-nightfall-bass.mp3"
+      }
+    }
+  ]
+}
