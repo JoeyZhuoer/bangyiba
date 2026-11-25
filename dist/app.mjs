@@ -1,11 +1,11 @@
 import { CLIP_LENGTHS, characterComparison, createRound, normalizeSearch, revealRound, searchEntries, submitGuess } from './game.mjs';
 import { ClipPlayer, publishedTrackPath, TRACKS } from './audio.mjs';
+import { mountOnline } from './online.mjs';
 
 const BAND_NAMES = {
   'poppin-party': "Poppin’Party", afterglow: 'Afterglow', 'pastel-palettes': 'Pastel＊Palettes',
   roselia: 'Roselia', 'hello-happy-world': 'Hello, Happy World!', morfonica: 'Morfonica',
   'raise-a-suilen': 'RAISE A SUILEN', mygo: 'MyGO!!!!!', 'ave-mujica': 'Ave Mujica',
-  demo: '原创练习',
 };
 const INSTRUMENTS = { ...TRACKS, vocals: '主唱', keys: '键盘', dj: 'DJ', violin: '小提琴' };
 const LIMIT = { character: 6, song: CLIP_LENGTHS.length };
@@ -23,11 +23,13 @@ const wave = el('waveform');
 const bars = Array.from({ length: 52 }, () => document.createElement('i'));
 wave.append(...bars);
 
-let mode = location.hash === '#song' ? 'song' : 'character';
+let mode = 'character';
+let currentView;
+let online;
 let characters;
 let songs;
 let published;
-let hasCatalog;
+let hasSongTracks;
 let state;
 let matches = [];
 let activeMatch = -1;
@@ -74,7 +76,7 @@ function nameOf(entry) {
 }
 
 function entryList(view = mode) {
-  return view === 'character' ? characters : songs[state.pool];
+  return view === 'character' ? characters : songs.catalog;
 }
 
 function findEntry(id, view = mode) {
@@ -92,8 +94,7 @@ function roundIsValid(round, view) {
 
 function songPath(songId, track) {
   if (!Object.hasOwn(TRACKS, track)) return null;
-  if (state.pool === 'catalog') return publishedTrackPath(published, songId, track);
-  return songs.demo.find(song => song.id === songId)?.tracks[track] ?? null;
+  return publishedTrackPath(published, songId, track);
 }
 
 function playableTracks(songId) {
@@ -139,8 +140,7 @@ function updateSuggestions() {
   closeSuggestions();
   if (state[mode]?.status !== 'playing') return;
   const used = state[mode].guesses;
-  const demoChoices = mode === 'song' && state.pool === 'demo' && !input.value.trim();
-  const options = demoChoices ? entryList() : searchEntries(entryList(), input.value);
+  const options = searchEntries(entryList(), input.value);
   matches = options.filter(entry => !used.includes(entry.id)).slice(0, 7);
   if (!matches.length) return;
   suggestions.append(...matches.map((entry, index) => {
@@ -242,20 +242,13 @@ function renderAttempts(round) {
 }
 
 function renderSongStage(round) {
-  el('pool-controls').hidden = !hasCatalog;
-  for (const button of document.querySelectorAll('[data-pool]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.pool === state.pool));
-  }
   for (const button of document.querySelectorAll('[data-track]')) {
     button.setAttribute('aria-pressed', String(button.dataset.track === state.track));
-    button.disabled = button.dataset.track !== 'random' && !entryList('song').some(song => songPath(song.id, button.dataset.track));
+    button.disabled = !hasSongTracks || (button.dataset.track !== 'random' && !entryList('song').some(song => songPath(song.id, button.dataset.track)));
   }
   el('play').disabled = !round;
   el('clip-length').textContent = round ? `${unlockedLength(round)} 秒` : '';
   el('track-label').textContent = round ? TRACKS[round.track] : '暂无可播放的音轨';
-  const note = el('song-source-note');
-  note.hidden = state.pool !== 'demo';
-  note.textContent = hasCatalog ? '原创练习曲' : '原创练习曲 · 邦多利音轨准备中';
   const previewWave = bars.map((_, i) => 13 + Math.round(73 * Math.abs(Math.sin(i * 0.62) * Math.cos(i * 0.17))));
   setWaveform(previewWave);
 }
@@ -332,16 +325,12 @@ function render() {
   el('mode-title').textContent = mode === 'character' ? '猜角色' : '分轨猜曲';
   el('character-stage').hidden = mode !== 'character' || !active || round.guesses.length > 0;
   el('song-stage').hidden = mode !== 'song';
-  for (const link of document.querySelectorAll('[data-mode]')) {
-    if (link.dataset.mode === mode) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
   renderAttempts(round);
   if (mode === 'song') renderSongStage(round);
 
   form.hidden = !active;
   el('input-dock').hidden = !active && el('message').hidden;
-  input.placeholder = mode === 'character' ? '输入角色名或别名' : state.pool === 'demo' ? '选择或输入曲名' : '输入曲名';
+  input.placeholder = mode === 'character' ? '输入角色名或别名' : '输入曲名';
   el('guess-label').textContent = input.placeholder;
   el('reveal').hidden = !active;
   el('result').hidden = !finished;
@@ -354,6 +343,31 @@ function render() {
       : BAND_NAMES[answer.band];
   }
   renderHistory(round);
+}
+
+function showView() {
+  const route = location.hash.slice(1);
+  const view = ['character', 'song', 'online'].includes(route) ? route : 'home';
+  const singlePlayer = view === 'character' || view === 'song';
+  if (currentView === 'online' && view !== 'online') online.leaveView();
+  stopAudio();
+  clearSearch();
+  currentView = view;
+  el('home-view').hidden = view !== 'home';
+  el('online-view').hidden = view !== 'online';
+  el('game-view').hidden = !singlePlayer;
+  el('home-audio-status').hidden = hasSongTracks;
+  for (const link of document.querySelectorAll('[data-view]')) {
+    if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  if (singlePlayer) {
+    mode = view;
+    render();
+  } else {
+    el('input-dock').hidden = true;
+    if (view === 'online') online.enter(new URLSearchParams(location.search).get('room'));
+  }
 }
 
 function makeGuess(id) {
@@ -378,12 +392,7 @@ function makeGuess(id) {
 }
 
 function bindEvents() {
-  window.addEventListener('hashchange', () => {
-    stopAudio();
-    mode = location.hash === '#song' ? 'song' : 'character';
-    clearSearch();
-    render();
-  });
+  window.addEventListener('hashchange', showView);
   input.addEventListener('input', event => {
     if (event.isComposing) return;
     message();
@@ -414,7 +423,7 @@ function bindEvents() {
     const query = normalizeSearch(input.value);
     if (!query) {
       input.focus();
-      if (mode !== 'song' || state.pool !== 'demo') message('先输入名字。');
+      message('先输入名字。');
       return;
     }
     const results = searchEntries(entryList(), input.value);
@@ -449,36 +458,25 @@ function bindEvents() {
       render();
     });
   }
-  for (const button of document.querySelectorAll('[data-pool]')) {
-    button.addEventListener('click', () => {
-      if (state.pool === button.dataset.pool) return;
-      stopAudio();
-      state.pool = button.dataset.pool;
-      if (state.track !== 'random' && !entryList('song').some(song => songPath(song.id, state.track))) state.track = 'random';
-      startRound('song');
-      clearSearch();
-      render();
-    });
-  }
 }
 
 async function initialize() {
   [characters, songs, published] = await Promise.all([
     loadJson('./data/characters.json'), loadJson('./data/songs.json'), loadJson('./data/published-tracks.json'),
   ]);
-  hasCatalog = songs.catalog.some(song => Object.keys(TRACKS).some(track => publishedTrackPath(published, song.id, track)));
+  hasSongTracks = songs.catalog.some(song => Object.keys(TRACKS).some(track => publishedTrackPath(published, song.id, track)));
   const saved = readSavedState();
   state = {
     character: saved.character,
     song: saved.song,
     track: Object.hasOwn(TRACKS, saved.track) ? saved.track : 'random',
-    pool: hasCatalog && saved.pool !== 'demo' ? 'catalog' : 'demo',
   };
   if (state.track !== 'random' && !entryList('song').some(song => songPath(song.id, state.track))) state.track = 'random';
   if (!roundIsValid(state.character, 'character')) startRound('character');
   if (!roundIsValid(state.song, 'song')) startRound('song');
+  online = mountOnline({ root: el('online-view'), characters, songs, published });
   bindEvents();
-  render();
+  showView();
 }
 
 initialize().catch(error => {

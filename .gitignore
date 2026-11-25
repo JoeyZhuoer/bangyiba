@@ -1,0 +1,6 @@
+/.worker-build-*/
+/dist/.openai/
+/dist/client/
+/dist/server/
+/local-media/
+/.local-db/

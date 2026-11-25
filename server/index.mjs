@@ -1,0 +1,316 @@
+import { TRACKS, publishedTrackPath } from '../dist/audio.mjs';
+import {
+  advanceDuel, BEST_OF_OPTIONS, createDuel, duelView, forfeitDuel, readyDuel, submitDuelGuess,
+} from './duel.mjs';
+import { OnlineStore } from './rooms.mjs';
+
+const PREFIX = '/api/online/';
+const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const MAX_BODY_BYTES = 4096;
+const MAX_ATTEMPTS = 6;
+const catalogCache = new WeakMap();
+
+class ApiError extends Error {
+  constructor(code, status = 400) {
+    super(code);
+    this.status = status;
+  }
+}
+
+function json(data, status = 200) {
+  return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+async function readBody(request) {
+  if (!request.body) return {};
+  if (!request.headers.get('content-type')?.startsWith('application/json')) throw new ApiError('invalid_request');
+  const reader = request.body.getReader();
+  const buffer = new Uint8Array(MAX_BODY_BYTES);
+  let size = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (size + value.length > buffer.length) {
+      await reader.cancel();
+      throw new ApiError('body_too_large', 413);
+    }
+    buffer.set(value, size);
+    size += value.length;
+  }
+  try {
+    const payload = JSON.parse(new TextDecoder().decode(buffer.subarray(0, size)));
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error();
+    return payload;
+  } catch {
+    throw new ApiError('invalid_request');
+  }
+}
+
+async function authenticate(request) {
+  const token = request.headers.get('authorization')?.match(/^Bearer ([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i)?.[1];
+  if (!token) throw new ApiError('unauthorized', 401);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token.toLowerCase()));
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function roomCode() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), value => CODE_ALPHABET[value % CODE_ALPHABET.length]).join('');
+}
+
+function parseCode(input) {
+  if (typeof input !== 'string') throw new ApiError('invalid_room_code');
+  const code = input.trim().toUpperCase();
+  if (code.length !== 6 || [...code].some(letter => !CODE_ALPHABET.includes(letter))) throw new ApiError('invalid_room_code');
+  return code;
+}
+
+function random() {
+  return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+}
+
+async function readCatalog(assets, origin) {
+  const data = await Promise.all(['characters', 'songs', 'published-tracks'].map(async key => {
+    const response = await assets.fetch(new Request(new URL('/data/' + key + '.json', origin)));
+    if (!response.ok) throw new Error('Cannot load quiz catalog');
+    return response.json();
+  }));
+  return { character: data[0], song: data[1].catalog, published: data[2] };
+}
+
+function catalogFor(env, url) {
+  if (!catalogCache.has(env.ASSETS)) {
+    const promise = readCatalog(env.ASSETS, url.origin).catch(error => {
+      catalogCache.delete(env.ASSETS);
+      throw error;
+    });
+    catalogCache.set(env.ASSETS, promise);
+  }
+  return catalogCache.get(env.ASSETS);
+}
+
+function playEntries(catalog, mode, track) {
+  if (mode === 'character') return catalog.character;
+  const candidates = track === 'random' ? Object.keys(TRACKS) : [track];
+  return catalog.song.map(song => {
+    const tracks = {};
+    for (const choice of candidates) {
+      const path = publishedTrackPath(catalog.published, song.id, choice);
+      if (path) tracks[choice] = path;
+    }
+    return { ...song, tracks };
+  });
+}
+
+function settings(body, catalog) {
+  const { mode, bestOf } = body;
+  if (!['character', 'song'].includes(mode) || !BEST_OF_OPTIONS.includes(bestOf)) throw new ApiError('invalid_settings');
+  const track = mode === 'song' ? (body.track ?? 'random') : 'random';
+  if (track !== 'random' && !Object.hasOwn(TRACKS, track)) throw new ApiError('invalid_settings');
+  const entries = playEntries(catalog, mode, track);
+  if (mode === 'song' && !entries.some(song => Object.keys(song.tracks).length)) throw new ApiError('no_song_tracks', 409);
+  return { mode, bestOf, track, entries };
+}
+
+function newPlayer(id, index) {
+  return { id, name: '玩家 ' + index };
+}
+
+function newRoom(options, players) {
+  return {
+    code: roomCode(), mode: options.mode, bestOf: options.bestOf, track: options.track,
+    hostId: players[0].id, players, duel: null,
+  };
+}
+
+function present(room, playerId, now) {
+  const view = room.duel ? duelView(room.duel, { playerId }) : {
+    mode: room.mode, status: 'waiting', bestOf: room.bestOf, winnerId: null, round: null,
+    history: [], players: room.players.map(player => ({ ...player, score: 0 })),
+  };
+  return { room: { ...view, code: room.code, selfId: playerId, hostId: room.hostId, track: room.track, serverNow: now } };
+}
+
+function uniqueConflict(error) {
+  return /unique constraint failed|constraint_unique|constraint_primarykey/i.test(String(error.message));
+}
+
+async function create(store, playerId, body, catalog, now) {
+  const active = await store.active(playerId, now);
+  if (active) return present(active.room, playerId, now);
+  const options = settings(body, catalog);
+  await store.releaseExpiredMembership(playerId, now);
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const room = newRoom(options, [newPlayer(playerId, 1)]);
+    try {
+      await store.create(room, playerId, now);
+      return present(room, playerId, now);
+    } catch (error) {
+      if (!uniqueConflict(error)) throw error;
+      const concurrent = await store.active(playerId, now);
+      if (concurrent) return present(concurrent.room, playerId, now);
+    }
+  }
+  throw new ApiError('please_retry', 409);
+}
+
+async function join(store, playerId, code, now) {
+  await store.releaseExpiredMembership(playerId, now);
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const result = await store.read(code, now);
+    if (!result) throw new ApiError('room_not_found', 404);
+    const { room } = result;
+    if (room.players.some(player => player.id === playerId)) return present(room, playerId, now);
+    if (room.duel || room.players.length !== 1) throw new ApiError('room_full', 409);
+    const active = await store.active(playerId, now);
+    if (active) throw new ApiError('active_room', 409);
+    const next = { ...room, players: [...room.players, newPlayer(playerId, 2)] };
+    try {
+      if (await store.save(result, next, now, { add: playerId })) return present(next, playerId, now);
+    } catch (error) {
+      if (!uniqueConflict(error)) throw error;
+    }
+  }
+  throw new ApiError('please_retry', 409);
+}
+
+async function match(store, playerId, body, catalog, now) {
+  const active = await store.active(playerId, now);
+  if (active) return present(active.room, playerId, now);
+  const options = settings(body, catalog);
+  const key = [options.mode, options.bestOf, options.track].join('/');
+  await store.releaseExpiredMembership(playerId, now);
+  await store.enqueue(playerId, key, now);
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const opponent = await store.opponent(playerId, key, now);
+    if (!opponent) break;
+    const players = [newPlayer(opponent, 1), newPlayer(playerId, 2)];
+    const room = newRoom(options, players);
+    room.duel = createDuel({ ...options, players, now, random });
+    try {
+      if (await store.claimPair(room, playerId, opponent, key, now)) return present(room, playerId, now);
+    } catch (error) {
+      if (!uniqueConflict(error)) throw error;
+    }
+    const assigned = await store.active(playerId, now);
+    if (assigned) return present(assigned.room, playerId, now);
+  }
+  const assigned = await store.active(playerId, now);
+  return assigned ? present(assigned.room, playerId, now) : { queued: true };
+}
+
+function setWaitingAction(action, room, playerId, opts) {
+  if (action === 'room') return room;
+  if (action !== 'start') throw new ApiError('room_waiting', 409);
+  if (playerId !== room.hostId) throw new ApiError('not_host', 403);
+  if (room.players.length !== 2) throw new ApiError('waiting_for_player', 409);
+  if (!opts.entries.some(entry => room.mode === 'character' || Object.keys(entry.tracks).length)) {
+    throw new ApiError('no_song_tracks', 409);
+  }
+  return { ...room, duel: createDuel({ ...opts, mode: room.mode, bestOf: room.bestOf, players: room.players }) };
+}
+
+function setDuelAction(action, duel, body, opts) {
+  if (action === 'leave') return forfeitDuel(duel, opts);
+  const next = advanceDuel(duel, opts);
+  if (action === 'guess') {
+    if (!Number.isInteger(body.roundNumber) || typeof body.guessId !== 'string' || !opts.entries.some(entry => entry.id === body.guessId)) {
+      throw new ApiError('invalid_guess');
+    }
+    return submitDuelGuess(next, { ...opts, entryId: body.guessId, roundNumber: body.roundNumber });
+  }
+  if (action === 'ready') {
+    if (!Number.isInteger(body.roundNumber)) throw new ApiError('invalid_request');
+    return readyDuel(next, { ...opts, roundNumber: body.roundNumber });
+  }
+  return next;
+}
+
+async function roomAction(store, action, body, playerId, catalog) {
+  const code = parseCode(body.code);
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const now = Date.now();
+    const previous = await store.read(code, now);
+    if (!previous) throw new ApiError('room_not_found', 404);
+    const { room } = previous;
+    if (!room.players.some(player => player.id === playerId)) throw new ApiError('not_in_room', 403);
+    const opts = { playerId, now, random, entries: playEntries(catalog, room.mode, room.track) };
+    if (action === 'leave' && !room.duel) {
+      if (playerId === room.hostId) {
+        if (await store.close(previous)) return { left: true };
+      } else {
+        const next = { ...room, players: room.players.filter(player => player.id !== playerId) };
+        if (await store.save(previous, next, now, { remove: playerId })) return { left: true };
+      }
+      continue;
+    }
+    if (!room.duel) {
+      const next = setWaitingAction(action, room, playerId, opts);
+      if (next === room || await store.save(previous, next, now)) return present(next, playerId, now);
+      continue;
+    }
+    const duel = setDuelAction(action, room.duel, body, opts);
+    const next = duel === room.duel ? room : { ...room, duel };
+    if (next !== room && !(await store.save(previous, next, now))) continue;
+    return action === 'leave' ? { left: true } : present(next, playerId, now);
+  }
+  throw new ApiError('please_retry', 409);
+}
+
+async function streamAudio(env, store, playerId, url, catalog) {
+  const code = parseCode(url.searchParams.get('code'));
+  const roomState = await store.read(code, Date.now());
+  const { room } = roomState ?? {};
+  if (!room) throw new ApiError('room_not_found', 404);
+  if (!room.players.some(player => player.id === playerId)) throw new ApiError('not_in_room', 403);
+  const round = room.duel?.round;
+  if (room.mode !== 'song' || !round || String(round.number) !== url.searchParams.get('round')) {
+    throw new ApiError('audio_unavailable', 404);
+  }
+  const path = publishedTrackPath(catalog.published, round.answerId, round.track);
+  if (!path) throw new ApiError('audio_unavailable', 404);
+  const response = await env.ASSETS.fetch(new Request(new URL(path, url.origin)));
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) throw new ApiError('audio_unavailable', 404);
+  return new Response(response.body, {
+    headers: { 'Content-Type': response.headers.get('content-type'), 'Cache-Control': 'no-store' },
+  });
+}
+
+const ROOM_ACTIONS = new Set(['room', 'start', 'guess', 'ready', 'leave']);
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
+    const action = url.pathname.slice(PREFIX.length);
+    try {
+      if (action === 'health' && request.method === 'GET') {
+        await env.DB.prepare('SELECT code FROM online_rooms LIMIT 1').first();
+        return json({ online: true });
+      }
+      if (request.method !== (action === 'audio' ? 'GET' : 'POST')) throw new ApiError('invalid_method', 405);
+      const playerId = await authenticate(request);
+      const store = new OnlineStore(env.DB);
+      const now = Date.now();
+      const catalog = await catalogFor(env, url);
+      if (action === 'audio') return await streamAudio(env, store, playerId, url, catalog);
+      const body = await readBody(request);
+      if (['create', 'join', 'queue'].includes(action) && random() < .03) {
+        ctx?.waitUntil(store.cleanup(now).catch(error => console.error('Online cleanup error:', error)));
+      }
+      if (action === 'create') return json(await create(store, playerId, body, catalog, now));
+      if (action === 'join') return json(await join(store, playerId, parseCode(body.code), now));
+      if (action === 'queue') return json(await match(store, playerId, body, catalog, now));
+      if (action === 'cancel') {
+        await store.cancel(playerId);
+        const active = await store.active(playerId, now);
+        return json(active ? present(active.room, playerId, now) : { queued: false });
+      }
+      if (ROOM_ACTIONS.has(action)) return json(await roomAction(store, action, body, playerId, catalog));
+      throw new ApiError('not_found', 404);
+    } catch (error) {
+      if (error instanceof ApiError) return json({ error: error.message }, error.status);
+      console.error('Online API error:', error);
+      return json({ error: 'server_error' }, 500);
+    }
+  },
+};

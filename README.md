@@ -1,16 +1,18 @@
 # 邦一把
 
-邦多利单人猜谜网页。猜角色支持中文、日文及别名，提交后显示乐队、担当和生日线索。分轨猜曲支持吉他、贝斯、鼓，随猜测解锁更长的片段。
+邦多利猜谜网页，提供单人猜角色、分轨猜曲和双人对战。角色题库收录 9 支乐队、45 名角色。联机可随机匹配，也可用六位房间码邀请朋友，支持 BO1、BO3、BO5 和 BO7。
 
 [原作架构调研与完成计划](docs/PLAN.md)
 
 ## 本地预览
 
+使用 Node.js 22.13 或更新版本启动。默认在内存中保存联机对局，可传 `--db .local-db/online.sqlite` 保留重启前的对局。
+
 ```sh
-python3 -m http.server 8787 --bind 127.0.0.1 --directory dist
+node scripts/dev-server.mjs --port 8787
 ```
 
-打开 `http://127.0.0.1:8787`。题库与音频通过 HTTP 加载，部署目录为 `dist/`。
+打开 `http://127.0.0.1:8787`。本地双人联机请用两个独立的浏览器配置或会话，每个浏览器身份各自保存在本机。
 
 ## 维护音轨与部署
 
@@ -18,11 +20,11 @@ python3 -m http.server 8787 --bind 127.0.0.1 --directory dist
 2. 在已安装 Python 3 和 FFmpeg 的 macOS 或 Linux 上运行下列命令。脚本从所选时间点裁切音频，写入 `dist/audio/catalog/`，更新 `dist/data/published-tracks.json`。
 
    ```sh
-   python3 scripts/prepare-track.py mayoiuta guitar /path/to/guitar.wav --start 14.5
+   python3 scripts/prepare-track.py funeuta guitar /path/to/guitar.wav --start 14.5
    ```
 
-3. 运行 `node --test tests/game.test.mjs` 和 `node scripts/check-site.mjs`，然后将整个 `dist/` 发布为同一个 HTTPS 站点版本。播放器从服务器读取片段。只有清单中已有对应音轨的曲目会成为答案。
-4. 在部署地址验证首页、分轨模式和试听。空的正式音轨清单只会显示 5 首原创练习曲。
+3. 运行 `node --test tests/*.test.mjs`、`node scripts/check-site.mjs` 和 `node scripts/build-worker.mjs`。构建产物为 `dist/server/` 和 `dist/client/`，`drizzle/` 随包发布并应用到 D1。
+4. 发布后验证 `/api/online/health` 和双浏览器对局。播放器从服务器读取已入库分轨。`published-tracks.json` 为空时，分轨猜曲显示待准备。
 
 ## 资料
 

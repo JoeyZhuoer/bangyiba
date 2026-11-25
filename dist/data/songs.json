@@ -113,6 +113,13 @@
       "source": "https://bang-dream.com/mygo_inst/"
     },
     {
+      "id": "funeuta",
+      "title": "焚音打",
+      "band": "mygo",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3368/"
+    },
+    {
       "id": "symbol-i",
       "title": "Symbol I : △",
       "band": "ave-mujica",
@@ -125,63 +132,6 @@
       "band": "ave-mujica",
       "aliases": ["Kill Kiss"],
       "source": "https://bang-dream.com/discographies/3885/"
-    }
-  ],
-  "demo": [
-    {
-      "id": "return-signal",
-      "title": "折返信号",
-      "band": "demo",
-      "aliases": ["折返信號"],
-      "tracks": {
-        "guitar": "./audio/demo/return-signal-guitar.mp3",
-        "drums": "./audio/demo/return-signal-drums.mp3",
-        "bass": "./audio/demo/return-signal-bass.mp3"
-      }
-    },
-    {
-      "id": "headwind",
-      "title": "逆风检票口",
-      "band": "demo",
-      "aliases": ["逆風檢票口"],
-      "tracks": {
-        "guitar": "./audio/demo/headwind-guitar.mp3",
-        "drums": "./audio/demo/headwind-drums.mp3",
-        "bass": "./audio/demo/headwind-bass.mp3"
-      }
-    },
-    {
-      "id": "blue-tail",
-      "title": "蓝色余响",
-      "band": "demo",
-      "aliases": ["藍色餘響"],
-      "tracks": {
-        "guitar": "./audio/demo/blue-tail-guitar.mp3",
-        "drums": "./audio/demo/blue-tail-drums.mp3",
-        "bass": "./audio/demo/blue-tail-bass.mp3"
-      }
-    },
-    {
-      "id": "midnight-platform",
-      "title": "零点站台广播",
-      "band": "demo",
-      "aliases": ["零點站台廣播"],
-      "tracks": {
-        "guitar": "./audio/demo/midnight-platform-guitar.mp3",
-        "drums": "./audio/demo/midnight-platform-drums.mp3",
-        "bass": "./audio/demo/midnight-platform-bass.mp3"
-      }
-    },
-    {
-      "id": "after-nightfall",
-      "title": "夜航之外",
-      "band": "demo",
-      "aliases": [],
-      "tracks": {
-        "guitar": "./audio/demo/after-nightfall-guitar.mp3",
-        "drums": "./audio/demo/after-nightfall-drums.mp3",
-        "bass": "./audio/demo/after-nightfall-bass.mp3"
-      }
     }
   ]
 }

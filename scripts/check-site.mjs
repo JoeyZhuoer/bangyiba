@@ -4,7 +4,7 @@ import { publishedTrackPath, TRACKS } from '../dist/audio.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
 const json = async file => JSON.parse(await readFile(new URL(file, dist), 'utf8'));
-const [characters, { catalog, demo }, published] = await Promise.all([
+const [characters, { catalog }, published] = await Promise.all([
   json('data/characters.json'), json('data/songs.json'), json('data/published-tracks.json'),
 ]);
 
@@ -27,21 +27,10 @@ async function validateFile(path) {
 
 entryIds(characters);
 const catalogIds = entryIds(catalog);
-entryIds(demo);
 for (const entry of characters) {
   assert.ok(entry.zh && entry.jp && entry.band && entry.instruments.length && entry.source, `Incomplete character ${entry.id}`);
   assert.match(entry.birthday, /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
   assert.equal(new Date(`2000-${entry.birthday}T00:00:00Z`).toISOString().slice(5, 10), entry.birthday);
-}
-
-let demoCount = 0;
-for (const song of demo) {
-  for (const track of Object.keys(TRACKS)) {
-    const path = song.tracks[track];
-    assert.match(path, /^\.\/audio\/demo\/[a-z0-9-]+\.mp3$/);
-    await validateFile(path);
-    demoCount += 1;
-  }
 }
 
 assert.ok(published && typeof published === 'object' && !Array.isArray(published), 'Invalid track manifest');
@@ -62,4 +51,4 @@ const catalogFiles = await readdir(new URL('audio/catalog/', dist)).catch(error 
 });
 assert.deepEqual(catalogFiles.sort(), [...publishedFiles].sort(), 'Published audio directory and track manifest differ');
 
-console.log(`${characters.length} characters, ${catalog.length} catalog songs, ${demoCount} practice clips, ${publishedFiles.size} published catalog clips`);
+console.log(characters.length + ' characters, ' + catalog.length + ' catalog songs, ' + publishedFiles.size + ' published catalog clips');

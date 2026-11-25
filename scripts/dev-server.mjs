@@ -1,0 +1,144 @@
+import { createReadStream } from 'node:fs';
+import { mkdir, realpath, stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { dirname, extname, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import worker from '../server/index.mjs';
+import { openLocalD1 } from './dev-d1.mjs';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+};
+const excludedDirectories = new Set(['client', 'server', 'local-media']);
+
+function byteRange(header, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!match || (!match[1] && !match[2]) || size === 0) return null;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) return null;
+  return { start, end };
+}
+
+export function localAssetBinding(root) {
+  return {
+    async fetch(resource, init) {
+      const request = resource instanceof Request && !init ? resource : new Request(resource, init);
+      if (!['GET', 'HEAD'].includes(request.method)) {
+        return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+
+      let pathname;
+      try {
+        pathname = decodeURIComponent(new URL(request.url).pathname);
+      } catch {
+        return new Response('Bad path', { status: 400 });
+      }
+      const parts = (pathname === '/' ? '/index.html' : pathname).split('/').filter(Boolean);
+      const type = MIME[extname(parts.at(-1) ?? '')];
+      if (!type || excludedDirectories.has(parts[0]) || parts.some(part => part.startsWith('.'))) {
+        return new Response('Not found', { status: 404 });
+      }
+      const filename = await realpath(resolve(root, ...parts)).catch(() => null);
+      if (!filename?.startsWith(root + sep)) return new Response('Not found', { status: 404 });
+      const file = await stat(filename).catch(() => null);
+      if (!file?.isFile()) return new Response('Not found', { status: 404 });
+
+      const headers = new Headers({
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'no-store',
+        'Content-Type': type,
+        'Content-Length': file.size,
+      });
+      const rangeHeader = request.headers.get('Range');
+      const range = byteRange(rangeHeader, file.size);
+      if (rangeHeader && !range) {
+        return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${file.size}` } });
+      }
+      if (range) {
+        headers.set('Content-Range', `bytes ${range.start}-${range.end}/${file.size}`);
+        headers.set('Content-Length', String(range.end - range.start + 1));
+      }
+      const body = request.method === 'HEAD' ? null : Readable.toWeb(createReadStream(filename, range ?? {}));
+      return new Response(body, { status: range ? 206 : 200, headers });
+    },
+  };
+}
+
+async function main() {
+  const { values } = parseArgs({
+    options: { port: { type: 'string', default: '8787' }, db: { type: 'string', default: ':memory:' } },
+  });
+  const port = Number(values.port);
+  if (!Number.isInteger(port) || port < 0 || port > 65535 || values.port.trim() === '') {
+    throw new RangeError('Expected --port to be an integer from 0 to 65535');
+  }
+
+  const databasePath = values.db === ':memory:' ? values.db : resolve(values.db);
+  if (databasePath !== ':memory:') await mkdir(dirname(databasePath), { recursive: true });
+  const DB = await openLocalD1(databasePath);
+  const ASSETS = localAssetBinding(await realpath(fileURLToPath(new URL('../dist/', import.meta.url))));
+  const host = '127.0.0.1';
+  const server = createServer(async (incoming, outgoing) => {
+    try {
+      const url = new URL(incoming.url, `http://${host}:${server.address().port}`);
+      const body = ['GET', 'HEAD'].includes(incoming.method) ? null : Readable.toWeb(incoming);
+      const request = new Request(url, {
+        method: incoming.method,
+        headers: incoming.headers,
+        body,
+        duplex: 'half',
+      });
+      const response = await worker.fetch(request, { ASSETS, DB }, {
+        waitUntil(promise) {
+          Promise.resolve(promise).catch(error => console.error(error));
+        },
+      });
+      for (const [name, value] of response.headers) {
+        if (name !== 'set-cookie') outgoing.setHeader(name, value);
+      }
+      const cookies = response.headers.getSetCookie();
+      if (cookies.length) outgoing.setHeader('Set-Cookie', cookies);
+      outgoing.writeHead(response.status);
+      if (response.body && incoming.method !== 'HEAD') {
+        await pipeline(Readable.fromWeb(response.body), outgoing);
+      } else {
+        await response.body?.cancel();
+        outgoing.end();
+      }
+    } catch (error) {
+      console.error(error);
+      if (!outgoing.headersSent) outgoing.writeHead(500);
+      if (!outgoing.destroyed) outgoing.end();
+    }
+  });
+
+  server.on('close', () => DB.close());
+  server.on('error', error => {
+    console.error(`Cannot listen on ${host}:${port} (${error.message})`);
+    DB.close();
+    process.exitCode = 1;
+  });
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());
+  server.listen(port, host, () => console.log(`Local Worker ready at http://${host}:${server.address().port}/`));
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

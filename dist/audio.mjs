@@ -6,11 +6,16 @@ export function publishedTrackPath(mapping, songId, track) {
 }
 
 export class ClipPlayer {
+  #fetchClip;
   #context;
   #source;
   #revision = 0;
   #lastInput;
   #lastBuffer;
+
+  constructor(fetchClip = fetch) {
+    this.#fetchClip = fetchClip;
+  }
 
   #audioContext() {
     this.#context ??= new AudioContext();
@@ -19,7 +24,7 @@ export class ClipPlayer {
 
   async #decode(input) {
     if (input === this.#lastInput) return this.#lastBuffer;
-    const response = await fetch(input);
+    const response = await this.#fetchClip(input);
     if (!response.ok) throw new Error('Could not load the clip');
     const buffer = await this.#audioContext().decodeAudioData(await response.arrayBuffer());
     this.#lastInput = input;
