@@ -191,7 +191,8 @@
 }
 
 /* ---------- 方块选择卡：乐队与曲池 ---------- */
-.tile-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr)); gap: var(--sp-3); }
+/* 所有方块同宽同高：每行都取最高一行的高度，长队名换行时不会只撑高那一行。 */
+.tile-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr)); grid-auto-rows: 1fr; gap: var(--sp-3); }
 .choice[data-layout='tile'] {
   flex-direction: column;
   align-items: stretch;
