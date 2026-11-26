@@ -27,7 +27,6 @@
 }
 .bo-switch { display: grid; width: 100%; }
 .bo-switch > label { min-height: 3.25rem; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
-.picker-hint { margin-top: var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); }
 
 @media (max-width: 760px) {
   .online-rules { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }

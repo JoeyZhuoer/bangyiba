@@ -331,8 +331,6 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       <div ref={boardEnd} className="guess-board-end" aria-hidden="true" />
     </div> : !gameOver && <div className="game-empty">
       <Icon size={36} strokeWidth={1.5} aria-hidden="true" />
-      <p>{view === 'song' ? '先听鼓点，再输入曲名。猜错一次加入贝斯，再错加入吉他。'
-        : '输入角色名，按乐队、担当和生日逐步锁定答案。'}</p>
       {view !== 'song' && <ClueLegend />}
     </div>}
     {gameOver && answer && round && <AnswerOverlay open={overlay}

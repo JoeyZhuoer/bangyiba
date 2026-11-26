@@ -615,7 +615,6 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
                   </label>
                 ))}
               </div>
-              <p className="picker-hint">先赢 {Math.ceil(bestOf / 2)} 局获胜</p>
             </fieldset>
           </div>
           <fieldset className="picker-section" disabled={busy}>
@@ -665,7 +664,7 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
             <div className="seat" data-filled={Boolean(opponent)}>
               <span className="seat-avatar" aria-hidden="true">{opponent ? '对' : <span className="spinner" />}</span>
               <div><strong>{opponent ? '对手' : '等待对手'}</strong>
-                <span className="muted">{opponent ? (isHost ? '已加入' : '房主') : '分享房间码或邀请链接'}</span></div>
+                <span className="muted">{opponent ? (isHost ? '已加入' : '房主') : '未加入'}</span></div>
             </div>
           </div>
           <p className="sr-only" role="status">{opponent ? '对手已加入' : '等待对手加入'}</p>
@@ -734,7 +733,6 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
           )}
           {playing && guesses.length === 0 && <div className="game-empty">
             {room.mode === 'song' ? <Disc3 size={36} strokeWidth={1.5} aria-hidden="true" /> : <UsersRound size={36} strokeWidth={1.5} aria-hidden="true" />}
-            <p>{room.mode === 'song' ? '播放片段后输入曲名，猜错会解锁下一条音轨。' : '先猜中角色的一方赢下这一局。'}</p>
             {room.mode === 'character' && <ClueLegend />}
           </div>}
           <AnswerOverlay open={phase === 'finished' && resultOpen} title={outcome} name={titleFor(answer)} eyebrow="最后一局答案"

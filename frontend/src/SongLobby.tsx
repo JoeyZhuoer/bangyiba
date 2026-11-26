@@ -47,8 +47,7 @@ export default function PoolLobby({ mode, countEntries, initialPool, characters,
   const action = (
     <div className="dock-actions">
       <span className="dock-hint" data-warn={!selectedPool}>
-        {selectedPool ? (isCharacter ? '答案和候选都来自所选乐队' : '每题 15 秒，最多三次机会')
-          : isCharacter ? '至少选择一支乐队' : '暂无可用曲池'}
+        {selectedPool ? '' : isCharacter ? '至少选择一支乐队' : '暂无可用曲池'}
       </span>
       <button type="button" className="btn btn-lg btn-primary" onClick={start} disabled={!selectedPool}>
         <Play size={18} aria-hidden="true" fill="currentColor" />
