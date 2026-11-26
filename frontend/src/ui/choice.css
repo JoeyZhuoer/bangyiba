@@ -162,7 +162,7 @@
 .pool-summary strong { color: var(--text); font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
 .pool-summary[data-empty='true'] [role='status'] { color: var(--warn); font-weight: 650; }
 
-.pool-picker { display: grid; gap: var(--sp-4); min-width: 0; }
+.pool-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); min-width: 0; }
 
 /* 开始按钮区 */
 .dock-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); }
@@ -188,4 +188,109 @@
 }
 @media (max-width: 360px) {
   .choice-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- 方块选择卡：乐队与曲池 ---------- */
+.tile-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr)); gap: var(--sp-3); }
+.choice[data-layout='tile'] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-2);
+  min-height: 9.25rem;
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+}
+.choice[data-layout='tile']::before {
+  inset: 0 0 auto;
+  width: auto;
+  height: 4px;
+}
+.choice[data-layout='tile']:has(.choice-input:checked)::before { width: auto; height: 5px; }
+.choice[data-layout='tile'] .choice-mark { top: var(--sp-3); margin-top: 0; inset-inline-end: var(--sp-3); }
+.choice[data-layout='tile'] .choice-media {
+  justify-items: start;
+  justify-content: start;
+  height: 3rem;
+  min-width: 0;
+  margin-inline-end: 1.75rem;
+}
+.choice[data-layout='tile'] .choice-media .logo-chip { width: 100%; max-width: 8rem; height: 3rem; padding: 0; justify-items: start; }
+.choice[data-layout='tile'] .choice-media .logo-chip img { object-position: left center; }
+.choice[data-layout='tile'] .choice-media img.pool-logo { width: auto; max-width: min(8rem, 100%); height: 3rem; object-fit: contain; object-position: left center; }
+.choice[data-layout='tile'] .choice-body { margin-top: auto; gap: var(--sp-1); }
+.choice[data-layout='tile'] .choice-title { font-size: var(--fs-md); line-height: 1.25; }
+.choice[data-layout='tile'] .choice-meta { justify-content: space-between; white-space: nowrap; }
+.choice[data-layout='tile'] .choice-avatars { order: -1; padding-inline-start: 6px; }
+.choice[data-layout='tile'] .choice-avatars .avatar { --avatar-size: 1.5rem; margin-inline-start: -6px; font-size: 0.65rem; }
+
+/* 未选中的方块去色，选中后恢复乐队原色并铺上乐队底色，一眼能看出哪些在题库里。 */
+.choice[data-layout='tile'] :is(.choice-media, .choice-avatars) {
+  transition: filter var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.choice[data-layout='tile']:not(:has(.choice-input:checked)) :is(.choice-media, .choice-avatars) {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+}
+.choice[data-layout='tile']:not(:has(.choice-input:checked)) .choice-title { color: var(--text-2); }
+.choice[data-layout='tile']:not(:has(.choice-input:checked)):hover :is(.choice-media, .choice-avatars) {
+  filter: grayscale(0.3);
+  opacity: 0.85;
+}
+.choice[data-layout='tile']:has(.choice-input:checked) {
+  background:
+    radial-gradient(14rem 8rem at 100% 0%, color-mix(in oklab, var(--item-bright) 26%, transparent), transparent 70%),
+    color-mix(in oklab, var(--item-bright) 10%, var(--surface));
+}
+
+/* 已选人数与清空：滚动长列表时停在顶部。 */
+.pool-toolbar {
+  position: sticky;
+  /* 粘性偏移从滚动容器的内边距算起，负值让工具栏贴住可视区顶边。 */
+  top: calc(clamp(var(--sp-4), 3vw, var(--sp-8)) * -1);
+  z-index: 5;
+  margin-block: calc(var(--sp-2) * -1);
+  padding-block: var(--sp-2);
+  background: color-mix(in oklab, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+/* 暂无分轨的曲池：一行说明，不占选择位。 */
+.pool-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px dashed var(--line);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.pool-empty-label { font-weight: 700; }
+.pool-empty ul { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.pool-empty li { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.pool-empty .logo-chip { width: 1.75rem; height: 1.1rem; padding: 0; filter: grayscale(1); opacity: 0.6; }
+
+@media (max-width: 560px) {
+  .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  .choice[data-layout='tile'] { min-height: 7.75rem; padding: var(--sp-3); }
+  .choice[data-layout='tile'] .choice-media { height: 2.25rem; }
+  .choice[data-layout='tile'] .choice-media .logo-chip,
+  .choice[data-layout='tile'] .choice-media img.pool-logo { height: 2.25rem; }
+  .choice[data-layout='tile'] .choice-title { font-size: var(--fs-sm); }
+  .choice[data-layout='tile'] .choice-avatars .avatar { --avatar-size: 1.25rem; margin-inline-start: -5px; }
+  .pool-toolbar { top: calc(var(--sp-4) * -1); gap: var(--sp-1); }
+  .pool-presets {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin-inline-end: calc(var(--page-inline) * -1);
+    padding-inline-end: var(--page-inline);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .pool-presets::-webkit-scrollbar { display: none; }
+  .preset-chip { flex-shrink: 0; }
+}
+@media (max-width: 360px) {
+  .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

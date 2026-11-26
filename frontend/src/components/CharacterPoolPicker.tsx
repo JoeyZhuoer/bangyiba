@@ -12,6 +12,8 @@ import ChoiceCard from './ChoiceCard';
 const PRESETS = SONG_POOLS.filter(option => !option.band);
 const BANDS = SONG_POOLS.filter(option => option.band);
 export const PRESET_LOGOS: Partial<Record<string, string>> = { bangdream: bangdreamLogo, 'our-notes': ourNotesLogo };
+// Our Notes 标志是浅色字，浅色主题下需要深色底板。
+export const PRESET_INK: Partial<Record<string, 'light' | 'dark'>> = { 'our-notes': 'light' };
 
 export default function CharacterPoolPicker({ pool, onChange, countEntries, characters = [], disabled }: {
   pool: string | null;
@@ -40,7 +42,7 @@ export default function CharacterPoolPicker({ pool, onChange, countEntries, char
             return (
               <button key={preset.id} type="button" className="preset-chip" aria-pressed={pool === preset.id}
                 disabled={disabled || count === 0} onClick={() => onChange(preset.id)}>
-                {logo ? <img src={logo} alt="" decoding="async" /> : <Layers3 size={16} aria-hidden="true" />}
+                {logo ? <img src={logo} alt="" decoding="async" data-logo-ink={PRESET_INK[preset.id] ?? 'dark'} /> : <Layers3 size={16} aria-hidden="true" />}
                 <span>{preset.id === 'all' ? '全部角色' : preset.name}</span>
                 <span className="preset-count">{count}</span>
               </button>
@@ -52,14 +54,14 @@ export default function CharacterPoolPicker({ pool, onChange, countEntries, char
           <button type="button" className="btn btn-ghost btn-sm" disabled={disabled || !pool} onClick={() => onChange(null)}>清空</button>
         </div>
       </div>
-      <fieldset className="choice-grid" disabled={disabled}>
+      <fieldset className="choice-grid tile-grid" disabled={disabled}>
         <legend className="sr-only">乐队</legend>
         {BANDS.map(option => {
           const band = option.id as Exclude<BandTheme, 'blast'>;
           const count = countEntries(band);
           const members = characters.filter(entry => entry.band === band);
           return (
-            <ChoiceCard key={band} type="checkbox" name={name} value={band} checked={selected.has(band)}
+            <ChoiceCard key={band} type="checkbox" layout="tile" name={name} value={band} checked={selected.has(band)}
               disabled={count === 0} onChange={checked => toggleBand(band, checked)}
               style={bandColors(band)} media={<BandGlyph band={band} />}
               title={BAND_THEMES[band].name} meta={count + ' 人'}

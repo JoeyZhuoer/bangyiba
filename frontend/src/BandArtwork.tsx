@@ -61,7 +61,7 @@ export function BandGlyph({ band }: { band: BandTheme }) {
   if (!logo) return null;
   return (
     <span className="logo-chip" data-logo-ink={logo.ink} aria-hidden="true">
-      <img src={logo.url} loading="lazy" decoding="async" alt="" />
+      <img src={logo.url} decoding="async" alt="" />
     </span>
   );
 }

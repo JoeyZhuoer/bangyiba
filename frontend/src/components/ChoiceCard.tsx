@@ -14,14 +14,16 @@ interface Props {
   extra?: ReactNode;
   disabled?: boolean;
   size?: 'md' | 'sm';
+  /** row：图标在左的横条；tile：标志在上的方块，用于乐队和曲池。 */
+  layout?: 'row' | 'tile';
   style?: CSSProperties;
 }
 
 /** 选择卡：内部是真实的复选框或单选框，键盘、读屏和表单语义都由原生控件提供。 */
-export default function ChoiceCard({ type, name, value, checked, onChange, title, meta, media, extra, disabled, size = 'md', style }: Props) {
+export default function ChoiceCard({ type, name, value, checked, onChange, title, meta, media, extra, disabled, size = 'md', layout = 'row', style }: Props) {
   const id = useId();
   return (
-    <label className="choice" data-size={size} data-type={type} style={style}>
+    <label className="choice" data-size={size} data-type={type} data-layout={layout} style={style}>
       <input className="choice-input" type={type} name={name} value={value} checked={checked} disabled={disabled}
         aria-labelledby={id + '-title'} aria-describedby={meta ? id + '-meta' : undefined}
         onChange={event => onChange(event.target.checked)} />
