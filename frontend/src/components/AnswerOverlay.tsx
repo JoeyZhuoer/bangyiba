@@ -1,11 +1,14 @@
 // Adapted from csgofriberg client/src/components/AnswerOverlay.tsx at 4ef158e (AGPL-3.0).
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { X } from 'lucide-react';
 import ModalPortal from './ModalPortal';
 
 interface Props {
   open: boolean;
   title: string;
   name: string;
+  media?: ReactNode;
+  eyebrow?: string;
   details?: readonly { label: string; value: ReactNode }[];
   actions?: ReactNode;
   onClose?: () => void;
@@ -14,7 +17,7 @@ interface Props {
 
 const focusableSelector = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]';
 
-export default function AnswerOverlay({ open, title, name, details, actions, onClose, tone }: Props) {
+export default function AnswerOverlay({ open, title, name, media, eyebrow = '答案', details, actions, onClose, tone }: Props) {
   const card = useRef<HTMLDivElement>(null);
   const heading = useId();
   const close = useRef(onClose);
@@ -57,33 +60,31 @@ export default function AnswerOverlay({ open, title, name, details, actions, onC
   }, [open]);
 
   if (!open) return null;
-  const style = tone === 'success' || tone === 'win' ? 'win' : 'lose';
+  const style = tone === 'success' || tone === 'win' ? 'win' : tone === 'neutral' ? 'neutral' : 'lose';
 
   return (
     <ModalPortal>
       <div className="overlay" onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose?.();
       }}>
-        <div
-          className={`overlay-card overlay-card-${style}`}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={heading}
-          tabIndex={-1}
-          ref={card}
-        >
-          <h2 id={heading}>{title}</h2>
-          {name && <p className="answer-name">{name}</p>}
+        <div className="overlay-card" data-tone={style} role="dialog" aria-modal="true" aria-labelledby={heading}
+          tabIndex={-1} ref={card}>
+          {onClose && <button type="button" className="btn btn-ghost btn-sm btn-icon overlay-close" aria-label="关闭" onClick={onClose}>
+            <X size={18} aria-hidden="true" />
+          </button>}
+          <h2 id={heading} className="overlay-title">{title}</h2>
+          {name && <div className="overlay-answer">
+            {media}
+            <div><span className="overlay-eyebrow">{eyebrow}</span><p className="answer-name">{name}</p></div>
+          </div>}
           {!!details?.length && (
-            <table className="player-info-table">
-              <tbody>
-                {details.map(({ label, value }) => (
-                  <tr key={label}><td className="label">{label}</td><td className="value">{value}</td></tr>
-                ))}
-              </tbody>
-            </table>
+            <dl className="overlay-details">
+              {details.map(({ label, value }) => (
+                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+              ))}
+            </dl>
           )}
-          <div className="btns">{actions}</div>
+          <div className="overlay-actions">{actions}</div>
         </div>
       </div>
     </ModalPortal>

@@ -1,6 +1,6 @@
 // Adapted from csgofriberg client/src/components/GuessBoard.tsx at 4ef158e (AGPL-3.0).
-import { ArrowDown, ArrowUp } from 'lucide-react';
-import { memo, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Check, X } from 'lucide-react';
+import { type CSSProperties, memo, type ReactNode } from 'react';
 
 export type GuessLevel = 'correct' | 'close' | 'wrong' | 'higher' | 'lower';
 
@@ -8,12 +8,15 @@ export interface GuessCell {
   key: string;
   text: ReactNode;
   level?: GuessLevel;
+  /** 覆盖线索标签的短文字，例如分轨题的“猜对”“猜错”。 */
+  tag?: string;
   detail?: string;
 }
 
 export interface GuessRow {
   id: string;
   name: ReactNode;
+  avatar?: ReactNode;
   cells: readonly GuessCell[];
   correct?: boolean;
 }
@@ -23,41 +26,59 @@ export interface GuessColumn {
   label: string;
 }
 
-const feedback = {
-  correct: '相同', close: '接近', wrong: '不同', higher: '答案月份更晚', lower: '答案月份更早',
+/** 颜色之外的短文字与符号，色弱和读屏都能分辨线索。 */
+export const CLUE_LABELS: Record<GuessLevel, string> = {
+  correct: '相同', close: '接近', wrong: '不同', higher: '更晚', lower: '更早',
 };
+const CLUE_SPOKEN: Record<GuessLevel, string> = {
+  correct: '相同', close: '部分接近', wrong: '不同', higher: '答案更晚', lower: '答案更早',
+};
+
+export function ClueMark({ level, text }: { level: GuessLevel; text?: string }) {
+  const icon = level === 'correct' ? <Check size={12} strokeWidth={3} />
+    : level === 'wrong' ? <X size={12} strokeWidth={3} />
+      : level === 'higher' ? <ArrowUp size={12} strokeWidth={3} />
+        : level === 'lower' ? <ArrowDown size={12} strokeWidth={3} />
+          : <span className="clue-approx">≈</span>;
+  return <span className="clue-tag" data-level={level} aria-hidden="true">{icon}{text ?? CLUE_LABELS[level]}</span>;
+}
+
+export function ClueLegend({ levels = ['correct', 'close', 'wrong', 'higher', 'lower'] }: { levels?: readonly GuessLevel[] }) {
+  return (
+    <p className="clue-legend">
+      <span className="sr-only">线索说明：</span>
+      {levels.map(level => <span key={level} data-level={level}><ClueMark level={level} /></span>)}
+    </p>
+  );
+}
 
 function Cell({ attr, label }: { attr?: GuessCell; label: string }) {
   const level = attr?.level;
-  const direction = level === 'higher' || level === 'lower';
-  const className = direction ? `wrong ${level}` : level;
   return (
-    <td className={className} data-label={label} title={level ? feedback[level] : undefined}>
-      {attr?.text}
-      {direction && (
-        <span className="dir" role="img" aria-label={feedback[level]}>
-          {level === 'higher' ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />}
-        </span>
-      )}
-      {level && !direction && <span className="sr-only">，{feedback[level]}</span>}
+    <td className="guess-cell" data-level={level} data-label={label}>
+      <span className="guess-cell-label" aria-hidden="true">{label}</span>
+      <span className="guess-cell-value">{attr?.text}</span>
+      {level && <><ClueMark level={level} text={attr?.tag} />{!attr?.tag && <span className="sr-only">，{CLUE_SPOKEN[level]}</span>}</>}
       {attr?.detail && <span className="guess-cell-detail">{attr.detail}</span>}
     </td>
   );
 }
 
-function GuessBoard({ columns, guesses, animateLatest = false }: {
+function GuessBoard({ columns, guesses, animateLatest = false, label = '猜测记录' }: {
   columns: readonly GuessColumn[];
   guesses: readonly GuessRow[];
   animateLatest?: boolean;
+  label?: string;
 }) {
   const nameColumn = columns.find(column => column.key === 'name' || column.key === 'guess');
   const details = columns.filter(column => column !== nameColumn);
   const nameLabel = nameColumn?.label ?? '猜测';
   return (
-    <div className="game-table-wrap">
-      <table className="game-table" aria-label="猜测记录">
+    <div className="guess-board" style={{ '--clue-cols': details.length } as CSSProperties}>
+      <table className="guess-table" aria-label={label}>
         <thead>
           <tr>
+            <th scope="col"><span className="sr-only">第几次</span></th>
             <th scope="col">{nameLabel}</th>
             {details.map(column => <th key={column.key} scope="col">{column.label}</th>)}
           </tr>
@@ -66,12 +87,13 @@ function GuessBoard({ columns, guesses, animateLatest = false }: {
           {guesses.map((guess, index) => {
             const latest = animateLatest && index === guesses.length - 1;
             return (
-              <tr
-                key={guess.id}
-                className={`${latest ? 'row-latest' : ''} ${guess.correct && latest ? 'row-correct' : ''}`}
-                style={latest ? undefined : { animation: 'none' }}
-              >
-                <td className={`name${guess.correct ? ' correct' : ''}`} data-label={nameLabel}>{guess.name}</td>
+              <tr key={guess.id} className="guess-row" data-latest={latest || undefined} data-correct={guess.correct || undefined}>
+                <td className="guess-index" aria-label={`第 ${index + 1} 次`}>{index + 1}</td>
+                <th scope="row" className="guess-name">
+                  {guess.avatar}
+                  <span>{guess.name}</span>
+                  {guess.correct && <span className="guess-hit"><Check size={14} strokeWidth={3} aria-hidden="true" />答案</span>}
+                </th>
                 {details.map(column => (
                   <Cell key={column.key} attr={guess.cells.find(cell => cell.key === column.key)} label={column.label} />
                 ))}

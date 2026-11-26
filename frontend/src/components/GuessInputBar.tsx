@@ -1,5 +1,6 @@
 // Adapted from csgofriberg client/src/components/GuessInputBar.tsx at 4ef158e (AGPL-3.0).
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Search, SendHorizontal } from 'lucide-react';
 import { searchEntries } from '../../../dist/game.mjs';
 
 export interface GuessEntry {
@@ -19,6 +20,7 @@ interface Props<T extends GuessEntry> {
   placeholder?: string;
   buttonText?: string;
   usedIds?: ReadonlySet<string> | readonly string[];
+  renderOption?: (entry: T) => ReactNode;
 }
 
 function displayName(entry: GuessEntry) {
@@ -32,8 +34,9 @@ export default function GuessInputBar<T extends GuessEntry>({
   statusText,
   disabled,
   placeholder = '输入名字或别名',
-  buttonText = '提交猜测',
+  buttonText = '提交',
   usedIds,
+  renderOption,
 }: Props<T>) {
   const [text, setText] = useState('');
   const [items, setItems] = useState<T[]>([]);
@@ -152,15 +155,17 @@ export default function GuessInputBar<T extends GuessEntry>({
               onMouseDown={event => event.preventDefault()}
               onClick={() => void pick(item)}
             >
-              {displayName(item)}
+              {renderOption ? renderOption(item) : <span className="option-name">{displayName(item)}</span>}
             </li>
           ))}
         </ul>
       )}
-      <form className="input-bar" onSubmit={submit}>
+      <form className="guess-form" onSubmit={submit}>
+        <span className="guess-field">
+        <Search className="guess-field-icon" size={18} aria-hidden="true" />
         <input
           ref={input}
-          className="input"
+          className="input guess-input"
           value={text}
           disabled={disabled}
           placeholder={placeholder}
@@ -218,14 +223,17 @@ export default function GuessInputBar<T extends GuessEntry>({
               setText(completed);
             }
           }}
+          enterKeyHint="send"
         />
+        </span>
         <button
-          className="btn"
+          className="btn btn-primary guess-submit"
           type="submit"
           disabled={disabled || submitting || !text.trim()}
           onMouseDown={event => event.preventDefault()}
         >
-          {submitting ? '提交中…' : buttonText}
+          {submitting ? <span className="spinner" aria-hidden="true" /> : <SendHorizontal size={18} aria-hidden="true" />}
+          <span className="guess-submit-text">{submitting ? '提交中…' : buttonText}</span>
         </button>
       </form>
       {message && <div className="guess-input-feedback" role="status" aria-live="polite">{message}</div>}

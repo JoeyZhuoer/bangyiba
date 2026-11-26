@@ -1,4 +1,4 @@
-import { AudioLines, Layers3, Lightbulb, Play, RotateCcw, Square, Target } from 'lucide-react';
+import { AudioLines, CalendarDays, Layers3, Lightbulb, Play, RotateCcw, Square, Target } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   characterComparison, createRound, revealRound, submitGuess,
@@ -7,10 +7,12 @@ import { ClipPlayer, songTrackPaths, SONG_CLIP_SECONDS, SONG_STAGES, TRACKS } fr
 import { BAND_NAMES, INSTRUMENT_NAMES } from '../../dist/bands.mjs';
 import { dailyKey, newDailyRound } from '../../dist/daily.mjs';
 import { characterPoolEntries, songPoolEntries } from '../../dist/song-pools.mjs';
+import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import { characterClueDetails } from './characterClues';
 import AnswerOverlay from './components/AnswerOverlay';
-import GuessBoard from './components/GuessBoard';
+import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import GuessInputBar from './components/GuessInputBar';
+import TrackLadder from './components/TrackLadder';
 import Page from './components/Page';
 import type { Entry, QuizCatalog, Track } from './types';
 
@@ -25,9 +27,10 @@ type SoloState = { round: Round | null; date: string };
 const STORAGE_KEY = 'bangyiba.rounds.v1';
 const LEGACY_SONG_ATTEMPTS = 4;
 const CHAR_COLUMNS = [{ key: 'band', label: '乐队' }, { key: 'instrument', label: '担当' }, { key: 'birthday', label: '生日' }];
-const SONG_COLUMNS = [{ key: 'outcome', label: '结果' }];
+const SONG_COLUMNS = [{ key: 'stage', label: '音轨' }, { key: 'outcome', label: '结果' }];
 const LEVELS = { match: 'correct', close: 'close', miss: 'wrong', earlier: 'lower', later: 'higher' } as const;
 const RESULTS = { won: '猜对了！', lost: '机会用完了', revealed: '答案揭晓' };
+const VIEW_ICONS = { character: Target, daily: CalendarDays, song: AudioLines };
 const PREVIEW = Array.from({ length: 52 }, (_, i) => 14 + 70 * Math.abs(Math.sin(i * .62) * Math.cos(i * .17)));
 
 function readState() {
@@ -155,17 +158,18 @@ function SongClip({ paths, tracks, settled }: { paths: string[] | null; tracks: 
     }
   }
 
-  return <div className="bang-audio">
-    <button type="button" className="btn" disabled={!paths}
+  const stage = SONG_STAGES.findIndex(item => item.length === tracks.length);
+  return <div className="song-player" data-playing={playing || undefined}>
+    <button type="button" className="song-play" disabled={!paths}
       onPointerDown={event => { if (event.button === 0) event.preventDefault(); }} onClick={togglePlay}
       aria-label={playing ? '停止片段' : '播放片段'}>
-      {playing ? <Square size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+      {playing ? <Square size={22} fill="currentColor" aria-hidden="true" /> : <Play size={24} fill="currentColor" aria-hidden="true" />}
     </button>
-    <div className="bang-audio-signal">
-      <div className={'bang-waveform' + (playing ? ' playing' : '')} aria-hidden="true">
+    <div className="song-signal">
+      <div className="waveform" aria-hidden="true">
         {wave.map((height, index) => <i key={index} style={{ height: height + '%' }} />)}
       </div>
-      <p>{paths ? tracks.map(track => TRACKS[track]).join(' + ') + ' · ' + SONG_CLIP_SECONDS + ' 秒' : '音轨准备中'}</p>
+      <TrackLadder stage={stage} ready={Boolean(paths)} />
       {message && <p className="field-error" role="status">{message}</p>}
     </div>
   </div>;
@@ -241,17 +245,24 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     setOverlay(true);
   }
 
-  const board = (round?.guesses ?? []).map(id => {
+  const board = (round?.guesses ?? []).map((id, index) => {
     const entry = entries.find(item => item.id === id)!;
     const correct = id === answer?.id;
-    if (view === 'song') return {
-      id, name: entryName(entry), correct,
-      cells: [{ key: 'outcome', text: correct ? '猜对了' : '猜错了', level: correct ? 'correct' as const : 'wrong' as const }],
-    };
+    if (view === 'song') {
+      const heard = SONG_STAGES[Math.min(index, SONG_STAGES.length - 1)] as readonly Track[];
+      return {
+        id, name: entryName(entry), correct,
+        avatar: <BandGlyph band={entry.band as BandTheme} />,
+        cells: [
+          { key: 'stage', text: heard.map(track => TRACKS[track]).join(' + ') },
+          { key: 'outcome', text: '', tag: correct ? '猜对了' : '猜错了', level: correct ? 'correct' as const : 'wrong' as const },
+        ],
+      };
+    }
     const result = characterComparison(entry, answer!);
     const details = characterClueDetails(result);
     return {
-      id, name: entryName(entry), correct,
+      id, name: entryName(entry), correct, avatar: <CharacterAvatar entry={entry} size="sm" />,
       cells: [
         { key: 'band', text: BAND_NAMES[entry.band], level: LEVELS[result.band] },
         { key: 'instrument', text: instruments(entry), detail: details.instrument, level: LEVELS[result.instrument] },
@@ -266,46 +277,67 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
 
   const actions = <>
     {view !== 'daily' && <a href={'#' + view} className="btn btn-ghost btn-sm"
-      aria-label={view === 'song' ? '返回曲库选择' : '返回角色题库选择'}>
-      <Layers3 size={16} aria-hidden="true" /><span className="btn-text">{view === 'song' ? '曲库' : '题库'}</span>
+      aria-label={view === 'song' ? '返回曲池选择' : '返回角色题库选择'} title={view === 'song' ? '曲池' : '题库'}>
+      <Layers3 size={16} aria-hidden="true" /><span className="btn-text">{view === 'song' ? '曲池' : '题库'}</span>
     </a>}
-    {round && !gameOver && <button className="btn btn-warning btn-sm" type="button" aria-label="揭晓答案" onClick={reveal}>
+    {round && !gameOver && <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label="揭晓答案" title="揭晓答案" onClick={reveal}>
       <Lightbulb size={16} aria-hidden="true" /><span className="btn-text">揭晓答案</span>
     </button>}
   </>;
 
   const statusBar = round && <>
-    <span className="guess-progress" aria-hidden="true">
-      {Array.from({ length: limit }, (_, index) => <i key={index} className={index < round.guesses.length ? 'used' : ''} />)}
+    <span className="guess-pips" aria-hidden="true">
+      {Array.from({ length: limit }, (_, index) => {
+        const id = round.guesses[index];
+        return <i key={index} data-state={id === undefined ? 'open' : id === round.answerId ? 'hit' : 'miss'} />;
+      })}
     </span>
-    <span role="status">{gameOver ? '已猜 ' + round.guesses.length + ' 次' : '剩余 ' + remaining + ' 次'}</span>
-    {view === 'daily' && <time dateTime={state.date} className="bang-date">{state.date}</time>}
+    <span role="status" className="guess-count">{gameOver ? '已猜 ' + round.guesses.length + ' 次' : <>剩余 <strong>{remaining}</strong> 次</>}</span>
+    {view === 'daily' && <time dateTime={state.date} className="status-date">{state.date}</time>}
   </>;
 
   const next = view === 'daily' ? '返回首页' : '下一题';
   const dock = round && (gameOver
-    ? <div className="input-bar bang-solo-actions"><button className="btn" type="button" onClick={() => restart()}>
-      <RotateCcw size={16} aria-hidden="true" />{next}
-    </button></div>
+    ? <div className="dock-actions dock-actions-center">
+      {view !== 'daily' && <a className="btn btn-lg btn-secondary" href={'#' + view}><Layers3 size={18} aria-hidden="true" />{view === 'song' ? '换曲池' : '换题库'}</a>}
+      <button className="btn btn-lg btn-primary" type="button" onClick={() => restart()}>
+        <RotateCcw size={18} aria-hidden="true" />{next}
+      </button>
+    </div>
     : <GuessInputBar entries={entries} onPick={guess} usedIds={round.guesses}
-        placeholder={view === 'song' ? '输入曲名' : '输入角色名或别名'} onFocusChange={setKeyboard} />);
+        placeholder={view === 'song' ? '输入曲名' : '输入角色名或别名'} onFocusChange={setKeyboard}
+        renderOption={entry => <>
+          {view === 'song' ? <BandGlyph band={entry.band as BandTheme} /> : <CharacterAvatar entry={entry} size="sm" />}
+          <span className="option-name">{entryName(entry)}</span>
+          <span className="option-meta">{view === 'song' ? BAND_NAMES[entry.band] : entry.jp}</span>
+        </>} />);
+  const Icon = VIEW_ICONS[view];
+  const result = gameOver && round ? RESULTS[round.status as Exclude<Round['status'], 'playing'>] : '';
 
-  return <Page title={title} className={'game-page single-game-page' + (keyboard ? ' keyboard-active' : '')}
-    icon={view === 'song' ? <AudioLines size={17} aria-hidden="true" /> : <Target size={17} aria-hidden="true" />}
+  return <Page title={title} className={'game-page' + (keyboard ? ' keyboard-active' : '')}
+    icon={<Icon size={18} aria-hidden="true" />}
     nav={nav} actions={actions} statusBar={statusBar} dock={dock}>
-    {view === 'song' && <section className="bang-song" aria-label="听歌题目">
+    {view === 'song' && <section className="song-stage" aria-label="听歌题目">
       <SongClip key={round?.answerId} paths={paths} tracks={tracks} settled={gameOver} />
     </section>}
-    {gameOver && answer && <div className="bang-result" aria-live="polite"><strong>{RESULTS[round!.status as Exclude<Round['status'], 'playing'>]}</strong><span>{entryName(answer)}</span></div>}
-    {board.length ? <div className="single-game-board">
+    {gameOver && answer && <div className="result-banner" data-tone={round!.status === 'won' ? 'win' : 'lose'} aria-live="polite">
+      {view === 'song' ? <BandGlyph band={answer.band as BandTheme} /> : <CharacterAvatar entry={answer} />}
+      <div><strong>{result}</strong><span>答案：{entryName(answer)}</span></div>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOverlay(true)}>详情</button>
+    </div>}
+    {board.length ? <div className="game-board">
       <GuessBoard columns={view === 'song' ? SONG_COLUMNS : CHAR_COLUMNS} guesses={board} animateLatest={animate} />
+      {view !== 'song' && <ClueLegend />}
       <div ref={boardEnd} className="guess-board-end" aria-hidden="true" />
-    </div> : view !== 'song' && !gameOver && <div className="game-empty">
-      <Target size={32} strokeWidth={1.5} aria-hidden="true" />
-      <p>输入角色名，按乐队、担当和生日逐步锁定答案。</p>
+    </div> : !gameOver && <div className="game-empty">
+      <Icon size={36} strokeWidth={1.5} aria-hidden="true" />
+      <p>{view === 'song' ? '先听鼓点，再输入曲名。猜错一次加入贝斯，再错加入吉他。'
+        : '输入角色名，按乐队、担当和生日逐步锁定答案。'}</p>
+      {view !== 'song' && <ClueLegend />}
     </div>}
     {gameOver && answer && round && <AnswerOverlay open={overlay}
-      title={RESULTS[round.status as Exclude<Round['status'], 'playing'>]} name={entryName(answer)}
+      title={result} name={entryName(answer)}
+      media={view === 'song' ? <BandGlyph band={answer.band as BandTheme} /> : <CharacterAvatar entry={answer} size="lg" />}
       tone={round.status === 'won' ? 'success' : 'warning'}
       details={view === 'song' ? [{ label: '乐队', value: BAND_NAMES[answer.band] }] : [
         { label: '乐队', value: BAND_NAMES[answer.band] },
@@ -313,6 +345,6 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
         { label: '生日', value: birthday(answer) },
       ]}
       onClose={() => setOverlay(false)}
-      actions={<button className="btn" type="button" onClick={() => restart()}>{next}</button>} />}
+      actions={<button className="btn btn-primary btn-block" type="button" onClick={() => restart()}>{next}</button>} />}
   </Page>;
 }

@@ -1,0 +1,356 @@
+/* ---------- 状态栏：次数格 ---------- */
+.guess-pips { display: inline-flex; gap: 4px; }
+.guess-pips i {
+  display: block;
+  width: 1.375rem;
+  height: 0.5rem;
+  border-radius: var(--r-pill);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  transform: skewX(-14deg);
+}
+.guess-pips i[data-state='miss'] { background: var(--text-2); box-shadow: none; }
+.guess-pips i[data-state='hit'] { background: var(--clue-correct); box-shadow: none; }
+.guess-count strong { color: var(--text); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.status-date { margin-inline-start: auto; font-variant-numeric: tabular-nums; color: var(--text-3); }
+.status-spacer { margin-inline-start: auto; }
+
+/* ---------- 线索标签 ---------- */
+.clue-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 4px;
+  border-radius: var(--r-pill);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: color-mix(in oklab, currentColor 14%, transparent);
+}
+.clue-approx { display: inline-block; width: 12px; text-align: center; font-weight: 900; }
+.clue-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  justify-content: center;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.clue-legend > span { display: inline-flex; padding: 2px; border-radius: var(--r-pill); }
+.clue-legend [data-level='correct'] { color: var(--clue-correct-fg); background: var(--clue-correct-bg); }
+.clue-legend [data-level='close'] { color: var(--clue-close-fg); background: var(--clue-close-bg); }
+.clue-legend [data-level='wrong'],
+.clue-legend [data-level='higher'],
+.clue-legend [data-level='lower'] { color: var(--clue-wrong-fg); background: var(--clue-wrong-bg); }
+
+/* ---------- 线索表 ---------- */
+.game-board { display: grid; gap: var(--sp-3); min-width: 0; }
+.guess-board-end { height: 1px; }
+.guess-board { min-width: 0; }
+.guess-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--sp-2);
+  margin-block: calc(var(--sp-2) * -1);
+  table-layout: fixed;
+}
+.guess-table thead th {
+  padding: 0 var(--sp-3) var(--sp-1);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: start;
+  letter-spacing: 0.04em;
+}
+.guess-table thead th:first-child { width: 2.5rem; }
+.guess-table thead th:nth-child(2) { width: 30%; }
+.guess-table td,
+.guess-table tbody th {
+  padding: var(--sp-3);
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+  vertical-align: middle;
+  text-align: start;
+  font-weight: 500;
+}
+.guess-table tbody tr > :first-child { border-inline-start: 1px solid var(--line); border-radius: var(--r-md) 0 0 var(--r-md); }
+.guess-table tbody tr > :last-child { border-inline-end: 1px solid var(--line); border-radius: 0 var(--r-md) var(--r-md) 0; }
+.guess-index {
+  color: var(--text-3);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center !important;
+}
+.guess-name { font-weight: 700 !important; }
+.guess-name { display: table-cell; }
+.guess-name > * { vertical-align: middle; }
+.guess-name .avatar,
+.guess-name .logo-chip { margin-inline-end: var(--sp-2); }
+.guess-hit {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: var(--sp-2);
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--clue-correct);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1.6;
+}
+.guess-row[data-correct] > * { border-color: color-mix(in oklab, var(--clue-correct) 55%, var(--line)) !important; }
+
+.guess-cell { position: relative; }
+.guess-cell-label { display: none; }
+.guess-cell-value { display: block; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.guess-cell .clue-tag { margin-top: 4px; }
+.guess-cell-detail { display: block; margin-top: 2px; font-size: var(--fs-xs); opacity: 0.85; }
+.guess-cell[data-level='correct'] { background: var(--clue-correct-bg) !important; color: var(--clue-correct-fg); }
+.guess-cell[data-level='close'] { background: var(--clue-close-bg) !important; color: var(--clue-close-fg); }
+.guess-cell[data-level='wrong'],
+.guess-cell[data-level='higher'],
+.guess-cell[data-level='lower'] { background: var(--clue-wrong-bg) !important; color: var(--clue-wrong-fg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .guess-row[data-latest] > * { animation: clue-flip 420ms var(--ease-out) both; }
+  .guess-row[data-latest] > :nth-child(3) { animation-delay: 80ms; }
+  .guess-row[data-latest] > :nth-child(4) { animation-delay: 160ms; }
+  .guess-row[data-latest] > :nth-child(5) { animation-delay: 240ms; }
+  @keyframes clue-flip {
+    from { opacity: 0; transform: perspective(400px) rotateX(-70deg); }
+  }
+}
+
+/* 窄屏：每次猜测变成一张卡，线索按列排成格子。 */
+@media (max-width: 640px) {
+  .guess-table,
+  .guess-table tbody { display: block; margin: 0; }
+  .guess-table thead { display: none; }
+  .guess-table tbody { display: grid; gap: var(--sp-2); }
+  .guess-table tr {
+    display: grid;
+    grid-template-columns: 1.75rem repeat(var(--clue-cols), minmax(0, 1fr));
+    gap: 4px;
+    padding: var(--sp-2);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+  .guess-table tbody tr > * { border: 0 !important; border-radius: var(--r-sm) !important; }
+  .guess-table td,
+  .guess-table tbody th { padding: var(--sp-2); }
+  .guess-index { grid-row: 1; display: grid; place-items: center; padding: 0 !important; background: transparent !important; }
+  .guess-name { grid-column: 2 / -1; display: flex; align-items: center; padding: var(--sp-1) var(--sp-1) !important; background: transparent !important; }
+  .guess-cell-label { display: block; font-size: 0.6875rem; font-weight: 600; opacity: 0.75; }
+  .guess-cell-value { font-size: var(--fs-sm); }
+  .guess-cell { grid-row: 2; }
+  .guess-cell:nth-child(3) { grid-column: 1 / span 2; }
+  .guess-row[data-correct] { border-color: var(--clue-correct); }
+}
+
+/* ---------- 空状态与结果 ---------- */
+.game-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-3);
+  margin-block: auto;
+  padding: var(--sp-10) var(--sp-4);
+  color: var(--text-2);
+  text-align: center;
+}
+.game-empty > svg { color: var(--accent-text); opacity: 0.8; }
+.game-empty p { max-width: 24rem; }
+
+.result-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--clue-correct);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.result-banner[data-tone='lose'] { border-inline-start-color: var(--warn); }
+.result-banner > div { display: grid; flex: 1; min-width: 0; }
+.result-banner strong { font-size: var(--fs-lg); }
+.result-banner span { color: var(--text-2); font-size: var(--fs-sm); }
+
+/* ---------- 分轨播放器 ---------- */
+.song-stage {
+  padding: clamp(var(--sp-4), 3vw, var(--sp-6));
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background:
+    linear-gradient(135deg, color-mix(in oklab, var(--accent) 14%, var(--surface)), var(--surface) 60%);
+  box-shadow: var(--shadow-1);
+}
+.song-player { display: flex; align-items: center; gap: clamp(var(--sp-3), 3vw, var(--sp-6)); }
+.song-play {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 4.5rem;
+  height: 4.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 10px 28px -10px var(--accent), inset 0 -3px 0 rgb(0 0 0 / 12%);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+.song-play:hover:not(:disabled) { background: var(--accent-hover); transform: scale(1.04); }
+.song-play:active:not(:disabled) { transform: scale(0.97); }
+.song-play:disabled { opacity: 0.45; cursor: not-allowed; }
+.song-play svg { margin-inline-start: 2px; }
+.song-signal { display: grid; flex: 1; gap: var(--sp-3); min-width: 0; }
+.waveform { display: flex; align-items: center; gap: clamp(1px, 0.3vw, 3px); height: 3.5rem; }
+.waveform i {
+  display: block;
+  flex: 1;
+  min-width: 1px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  transition: background-color var(--dur) var(--ease);
+}
+[data-playing] .waveform i,
+.waveform i.heard { background: var(--accent); }
+
+.track-ladder { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.track-ladder li {
+  padding: 2px var(--sp-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-pill);
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.track-ladder li[data-on] {
+  border-style: solid;
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.track-ladder-time { margin-inline-start: auto; border: 0 !important; font-variant-numeric: tabular-nums; }
+.track-ladder-note,
+.field-error { color: var(--text-3); font-size: var(--fs-sm); }
+.field-error { color: var(--warn); }
+
+/* ---------- 底部输入与候选 ---------- */
+.guess-form { display: flex; gap: var(--sp-2); min-width: 0; }
+.guess-field { position: relative; flex: 1; min-width: 0; }
+.guess-field-icon { position: absolute; top: 50%; left: var(--sp-3); margin-top: -9px; color: var(--text-3); pointer-events: none; }
+.guess-input { min-height: var(--control-h-lg); padding-inline-start: 2.5rem; border-radius: var(--r-lg); }
+.guess-submit { min-height: var(--control-h-lg); border-radius: var(--r-lg); padding-inline: var(--sp-5); }
+.guess-input-feedback { margin-top: var(--sp-1); color: var(--warn); font-size: var(--fs-xs); text-align: end; }
+
+.autocomplete-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + var(--sp-2));
+  z-index: 30;
+  max-height: min(22rem, calc(var(--visual-viewport-height, 100dvh) * 0.45));
+  margin: 0;
+  padding: var(--sp-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.autocomplete-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 2.75rem;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.autocomplete-list li:hover { background: var(--surface-2); }
+.autocomplete-list li.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.option-name { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.option-meta { margin-inline-start: auto; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.dock-actions-center { justify-content: center; }
+
+@media (max-width: 480px) {
+  .guess-submit { width: var(--control-h-lg); padding: 0; }
+  .guess-submit-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .song-play { width: 3.75rem; height: 3.75rem; }
+  .waveform { height: 2.75rem; }
+}
+@media (max-width: 760px), (max-height: 560px) {
+  .keyboard-active .autocomplete-list { max-height: calc(var(--visual-viewport-height, 100dvh) * 0.5); }
+  .keyboard-active .song-stage { padding: var(--sp-2) var(--sp-3); }
+  .keyboard-active .waveform { height: 2rem; }
+  .keyboard-active .song-play { width: 2.75rem; height: 2.75rem; }
+}
+
+/* ---------- 结算弹窗 ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  background: var(--scrim);
+  backdrop-filter: blur(4px);
+}
+.overlay-card {
+  --tone: var(--clue-correct);
+  position: relative;
+  display: grid;
+  gap: var(--sp-4);
+  width: min(26rem, 100%);
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 2rem);
+  overflow: auto;
+  padding: var(--sp-6);
+  border: 1px solid var(--line-strong);
+  border-top: 5px solid var(--tone);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.overlay-card:focus { outline: none; }
+.overlay-card[data-tone='lose'] { --tone: var(--warn); }
+.overlay-card[data-tone='neutral'] { --tone: var(--text-3); }
+.overlay-close { position: absolute; top: var(--sp-3); right: var(--sp-3); }
+.overlay-title { font-size: var(--fs-2xl); font-weight: 800; padding-inline-end: var(--sp-8); }
+.overlay-answer {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: color-mix(in oklab, var(--tone) 12%, var(--surface-2));
+}
+.overlay-answer .logo-chip { width: 4rem; height: 2.5rem; }
+.overlay-eyebrow { color: var(--text-3); font-size: var(--fs-xs); font-weight: 700; }
+.answer-name { font-size: var(--fs-xl); font-weight: 800; line-height: 1.25; }
+.overlay-details { display: grid; gap: 0; margin: 0; }
+.overlay-details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.overlay-details dt { color: var(--text-3); }
+.overlay-details dd { margin: 0; font-weight: 650; text-align: end; }
+.overlay-actions { display: flex; gap: var(--sp-2); }
+.overlay-actions > * { flex: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .overlay { animation: fade-in var(--dur) var(--ease) both; }
+  .overlay-card { animation: pop-in var(--dur-slow) var(--ease-out) both; }
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes pop-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
+}
