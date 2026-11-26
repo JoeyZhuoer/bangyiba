@@ -3,8 +3,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, isSongPool, normalizeCharacterPool, playableSongCount } from '../../dist/song-pools.mjs';
 import Appearance, { BandThemeOptions, initialBandTheme, saveBandTheme, THEME_OPTIONS } from './Appearance';
-import BandArtwork, { type BandTheme, CharacterAvatar } from './BandArtwork';
-import { BAND_NAMES, INSTRUMENT_NAMES } from '../../dist/bands.mjs';
+import BandArtwork, { type BandTheme, cardArt, CharacterAvatar } from './BandArtwork';
+import { INSTRUMENT_NAMES } from '../../dist/bands.mjs';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
 import Online from './Online';
@@ -41,22 +41,13 @@ async function loadAsset<T>(name: string): Promise<T> {
 function Home({ nav, band, onBandChange, catalog }: {
   nav: ReactNode; band: BandTheme; onBandChange: (band: BandTheme) => void; catalog: QuizCatalog;
 }) {
-  const songCount = playableSongCount(catalog.songs.catalog, catalog.published, 'all');
-  const bandCount = Object.keys(BAND_NAMES).length;
   const roster = band === 'blast' ? [] : catalog.characters.filter(entry => entry.band === band);
   const theme = THEME_OPTIONS[band];
 
   return <Page title="邦一把" isHome className="home-page" nav={nav}>
     <section className="home-hero" aria-labelledby="home-title">
       <div className="home-hero-copy">
-        <p className="eyebrow">{band === 'blast' ? 'BanG Dream! 猜谜游戏' : theme.name}</p>
         <h1 id="home-title" className="home-title">邦一把</h1>
-        <p className="home-lede">猜角色、听分轨、和朋友联机对战。</p>
-        <dl className="home-stats">
-          <div><dt>乐队</dt><dd>{bandCount}</dd></div>
-          <div><dt>角色</dt><dd>{catalog.characters.length}</dd></div>
-          <div><dt>分轨曲</dt><dd>{songCount}</dd></div>
-        </dl>
       </div>
       <div className="home-hero-art">
         <BandArtwork band={band} />
@@ -72,18 +63,12 @@ function Home({ nav, band, onBandChange, catalog }: {
       </div>
     </section>
     <nav className="home-modes" aria-label="开始游戏">
-      <MenuCard href="#character" title="猜角色" color="#5ed39b" icon={<User size={26} />}
-        description="六次机会，按乐队、担当和生日逐步锁定答案。"
-        meta={catalog.characters.length + ' 位角色'} tags={['乐队', '担当', '生日']} />
-      <MenuCard href="#song" title="分轨猜曲" color="#f48db4" icon={<Disc3 size={26} />}
-        description="同一段 15 秒，猜错一次多一条音轨。"
-        meta={songCount ? songCount + ' 首' : '音轨准备中'} tags={['鼓', '+ 贝斯', '+ 吉他']} />
-      <MenuCard href="#online" title="联机对战" color="#a993f2" icon={<Swords size={26} />}
-        description="房间码邀请好友，或按玩法和题池随机匹配。"
-        meta="双人" tags={['BO1', 'BO3', 'BO5', 'BO7']} />
+      <MenuCard href="#character" title="猜角色" color="#5ed39b" icon={<User size={26} />} art={cardArt(band, 0)} />
+      <MenuCard href="#song" title="分轨猜曲" color="#f48db4" icon={<Disc3 size={26} />} art={cardArt(band, 1)} />
+      <MenuCard href="#online" title="联机对战" color="#a993f2" icon={<Swords size={26} />} art={cardArt(band, 2)} />
     </nav>
     <section className="home-bands" aria-labelledby="home-bands-title">
-      <h2 id="home-bands-title" className="section-title">乐队主题<span className="muted">选择后整站换色</span></h2>
+      <h2 id="home-bands-title" className="section-title">乐队主题</h2>
       <BandThemeOptions band={band} onBandChange={onBandChange} className="band-strip" />
     </section>
   </Page>;

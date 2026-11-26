@@ -62,7 +62,6 @@ export default function PoolLobby({ mode, countEntries, initialPool, characters,
       icon={isCharacter ? <User size={18} aria-hidden="true" /> : <Disc3 size={18} aria-hidden="true" />}>
       <header className="picker-intro">
         <h2>{isCharacter ? '选择角色题库' : '选择曲池'}</h2>
-        <p>{isCharacter ? '可以多选乐队，不同组合分别保存进度。' : '首次只有鼓，每猜错一次加入贝斯、吉他。'}</p>
       </header>
       {isCharacter
         ? <CharacterPoolPicker pool={selected} onChange={choose} countEntries={countEntries} characters={characters} />

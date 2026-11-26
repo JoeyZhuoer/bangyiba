@@ -4,27 +4,21 @@ import { ArrowRight } from 'lucide-react';
 
 interface Props {
   title: string;
-  description: ReactNode;
   href: string;
   icon: ReactNode;
   color: string;
-  tags?: readonly string[];
-  meta?: ReactNode;
+  /** 半透明的角色立绘，铺在卡片背景右侧。 */
+  art?: string | null;
 }
 
-export default function MenuCard({ title, description, href, icon, color, tags, meta }: Props) {
+export default function MenuCard({ title, href, icon, color, art }: Props) {
   return (
     <a className="mode-card" href={href} style={{ '--mode-color': color } as CSSProperties}>
-      <span className="mode-card-watermark" aria-hidden="true">{icon}</span>
-      <span className="mode-card-top">
-        <span className="mode-card-icon" aria-hidden="true">{icon}</span>
-        {meta && <span className="mode-card-meta">{meta}</span>}
-      </span>
-      <span className="mode-card-title">{title}</span>
-      <span className="mode-card-desc">{description}</span>
+      {art && <img key={art} className="mode-card-art" src={art} alt="" aria-hidden="true" decoding="async" />}
+      <span className="mode-card-icon" aria-hidden="true">{icon}</span>
       <span className="mode-card-foot">
-        {tags && <span className="mode-card-tags">{tags.map(tag => <span key={tag}>{tag}</span>)}</span>}
-        <ArrowRight className="mode-card-arrow" size={20} aria-hidden="true" />
+        <span className="mode-card-title">{title}</span>
+        <ArrowRight className="mode-card-arrow" size={22} aria-hidden="true" />
       </span>
     </a>
   );

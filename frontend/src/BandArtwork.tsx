@@ -20,6 +20,31 @@ const portraitFiles = import.meta.glob<string>('./assets/characters/*.{webp,png,
 });
 const portraits = new Map(Object.entries(portraitFiles).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')), url]));
 
+// 首页三张入口卡背后的半透明立绘：每个主题各取三位角色，缺图时卡片不显示立绘。
+const standingFiles = import.meta.glob<string>('./assets/standing/*.webp', {
+  eager: true, import: 'default', query: '?url&no-inline',
+});
+const standing = new Map(Object.entries(standingFiles).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')), url]));
+const CARD_CAST: Record<BandTheme, readonly [string, string, string]> = {
+  blast: ['kasumi', 'yukina', 'ran'],
+  'poppin-party': ['kasumi', 'tae', 'rimi'],
+  afterglow: ['ran', 'moca', 'himari'],
+  'pastel-palettes': ['aya', 'hina', 'chisato'],
+  roselia: ['yukina', 'sayo', 'lisa'],
+  'hello-happy-world': ['kokoro', 'kaoru', 'hagumi'],
+  morfonica: ['mashiro', 'toko', 'nanami'],
+  'raise-a-suilen': ['layer', 'lock', 'masking'],
+  mygo: ['tomori', 'anon', 'rana'],
+  'ave-mujica': ['uika', 'mutsumi', 'umiri'],
+  yumemita: ['arale', 'nonoka', 'ritsu'],
+  millsage: ['hotaru', 'natsume', 'nagi'],
+  'ikka-dumb-rock': ['raika', 'miku', 'yomogi'],
+};
+
+export function cardArt(band: BandTheme, slot: 0 | 1 | 2): string | null {
+  return standing.get(CARD_CAST[band]?.[slot]) ?? null;
+}
+
 function logoFor(band: BandTheme) {
   if (band === 'blast') return { url: bangdreamLogo, name: 'BanG Dream!', ink: 'dark' };
   const url = logos.get(band);

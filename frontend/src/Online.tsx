@@ -584,7 +584,6 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
         <div className="online-lobby">
           <header className="picker-intro">
             <h2>开一局</h2>
-            <p>选好玩法、赛制和题池。随机匹配只会遇到三项都相同的对手。</p>
           </header>
           <form className="online-join" onSubmit={join}>
             <label htmlFor="online-code">有房间码？</label>
