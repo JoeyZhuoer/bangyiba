@@ -707,7 +707,7 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
                   <div className="waveform" aria-hidden="true">{barLevels.map((height, index) => (
                     <i key={index} className={index / barLevels.length < progress ? 'heard' : undefined} style={{ height: `${height}%` }} />
                   ))}</div>
-                  <TrackLadder stage={Math.max(0, activeTracks.length - 1)} seconds={activeRound.clipLength ?? undefined} />
+                  <TrackLadder activeTracks={activeTracks} seconds={activeRound.clipLength ?? undefined} staged={!room.track} />
                 </div>
               </div>
             </section>

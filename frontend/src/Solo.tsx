@@ -158,7 +158,6 @@ function SongClip({ paths, tracks, settled }: { paths: string[] | null; tracks: 
     }
   }
 
-  const stage = SONG_STAGES.findIndex(item => item.length === tracks.length);
   return <div className="song-player" data-playing={playing || undefined}>
     <button type="button" className="song-play" disabled={!paths}
       onPointerDown={event => { if (event.button === 0) event.preventDefault(); }} onClick={togglePlay}
@@ -169,7 +168,7 @@ function SongClip({ paths, tracks, settled }: { paths: string[] | null; tracks: 
       <div className="waveform" aria-hidden="true">
         {wave.map((height, index) => <i key={index} style={{ height: height + '%' }} />)}
       </div>
-      <TrackLadder stage={stage} ready={Boolean(paths)} />
+      <TrackLadder activeTracks={tracks} ready={Boolean(paths)} />
       {message && <p className="field-error" role="status">{message}</p>}
     </div>
   </div>;
