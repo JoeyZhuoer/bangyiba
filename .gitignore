@@ -1,6 +1,8 @@
 /.worker-build-*/
 /dist/.openai/
 /dist/client/
+/dist/react-ui/
 /dist/server/
+/frontend/node_modules/
 /local-media/
 /.local-db/

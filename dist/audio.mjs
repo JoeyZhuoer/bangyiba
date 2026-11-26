@@ -1,8 +1,22 @@
 export const TRACKS = { guitar: '吉他', bass: '贝斯', drums: '鼓' };
+export const SONG_CLIP_SECONDS = 15;
+export const SONG_STAGES = Object.freeze([
+  Object.freeze(['drums']),
+  Object.freeze(['drums', 'bass']),
+  Object.freeze(['drums', 'bass', 'guitar']),
+]);
+const PLAYBACK_CEILING = 10 ** (-1.5 / 20);
 
 export function publishedTrackPath(mapping, songId, track) {
   const path = mapping[songId]?.[track];
   return typeof path === 'string' && /^\.\/audio\/catalog\/[a-z0-9][a-z0-9_.-]*\.(mp3|m4a|wav|ogg|flac|webm)$/i.test(path) ? path : null;
+}
+
+export function songTrackPaths(mapping, songId) {
+  const tracks = Object.fromEntries(
+    SONG_STAGES.at(-1).map(track => [track, publishedTrackPath(mapping, songId, track)]),
+  );
+  return Object.values(tracks).every(Boolean) ? tracks : null;
 }
 
 export class ClipPlayer {
@@ -10,10 +24,9 @@ export class ClipPlayer {
   #context;
   #source;
   #revision = 0;
-  #lastInput;
-  #lastBuffer;
+  #buffers = new Map();
 
-  constructor(fetchClip = fetch) {
+  constructor(fetchClip = input => fetch(input)) {
     this.#fetchClip = fetchClip;
   }
 
@@ -22,14 +35,20 @@ export class ClipPlayer {
     return this.#context;
   }
 
-  async #decode(input) {
-    if (input === this.#lastInput) return this.#lastBuffer;
+  async #load(input, context) {
     const response = await this.#fetchClip(input);
     if (!response.ok) throw new Error('Could not load the clip');
-    const buffer = await this.#audioContext().decodeAudioData(await response.arrayBuffer());
-    this.#lastInput = input;
-    this.#lastBuffer = buffer;
-    return buffer;
+    return context.decodeAudioData(await response.arrayBuffer());
+  }
+
+  #decode(input, context) {
+    if (this.#buffers.has(input)) return this.#buffers.get(input);
+    const pending = this.#load(input, context).catch(error => {
+      if (this.#buffers.get(input) === pending) this.#buffers.delete(input);
+      throw error;
+    });
+    this.#buffers.set(input, pending);
+    return pending;
   }
 
   stop() {
@@ -42,13 +61,31 @@ export class ClipPlayer {
     }
   }
 
+  dispose() {
+    this.stop();
+    if (this.#context && this.#context.state !== 'closed') {
+      void this.#context.close().catch(() => {});
+    }
+    this.#context = undefined;
+    this.#buffers.clear();
+  }
+
   async play(input, seconds, onStart, onEnd) {
     this.stop();
+    const inputs = Array.isArray(input) ? input : [input];
+    if (!inputs.length) throw new Error('No clips to play');
+    for (const cached of this.#buffers.keys()) {
+      if (!inputs.includes(cached)) this.#buffers.delete(cached);
+    }
+
     const revision = this.#revision;
     const context = this.#audioContext();
-    const [, buffer] = await Promise.all([context.resume(), this.#decode(input)]);
+    const [, buffers] = await Promise.all([
+      context.resume(), Promise.all(inputs.map(path => this.#decode(path, context))),
+    ]);
     if (revision !== this.#revision) return;
 
+    const buffer = mixClips(buffers, seconds, context);
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(context.destination);
@@ -63,6 +100,32 @@ export class ClipPlayer {
     source.start(0, 0, duration);
     onStart(duration, waveform(buffer, duration));
   }
+}
+
+function mixClips(buffers, seconds, context) {
+  const channels = Math.max(...buffers.map(buffer => buffer.numberOfChannels));
+  const frames = Math.min(Math.ceil(seconds * context.sampleRate), ...buffers.map(buffer => buffer.length));
+  const mix = context.createBuffer(channels, frames, context.sampleRate);
+  let peak = PLAYBACK_CEILING;
+  for (let channel = 0; channel < channels; channel += 1) {
+    const output = mix.getChannelData(channel);
+    for (const buffer of buffers) {
+      const inputChannel = buffer.numberOfChannels === 1 ? 0 : channel;
+      if (inputChannel >= buffer.numberOfChannels) continue;
+      const input = buffer.getChannelData(inputChannel);
+      for (let frame = 0; frame < frames; frame += 1) output[frame] += input[frame];
+    }
+    for (const sample of output) peak = Math.max(peak, Math.abs(sample));
+  }
+  // Leave headroom for both a single stem and a sum, keeping their relative levels.
+  if (peak > PLAYBACK_CEILING) {
+    const gain = PLAYBACK_CEILING / peak;
+    for (let channel = 0; channel < channels; channel += 1) {
+      const output = mix.getChannelData(channel);
+      for (let frame = 0; frame < frames; frame += 1) output[frame] *= gain;
+    }
+  }
+  return mix;
 }
 
 function waveform(buffer, seconds) {

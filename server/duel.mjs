@@ -1,25 +1,41 @@
 import { CLIP_LENGTHS, characterComparison, createRound } from '../dist/game.mjs';
+import { SONG_CLIP_SECONDS, SONG_STAGES, TRACKS } from '../dist/audio.mjs';
 
 export const ROUND_MS = 120_000;
 export const BETWEEN_ROUNDS_MS = 8_000;
 export const BEST_OF_OPTIONS = Object.freeze([1, 3, 5, 7]);
 
-const GUESS_LIMIT = Object.freeze({ character: 6, song: CLIP_LENGTHS.length });
-const SONG_TRACKS = ['guitar', 'bass', 'drums'];
+const SONG_TRACKS = Object.keys(TRACKS);
 
-function playableTracks(entry) {
-  return SONG_TRACKS.filter(track => entry.tracks?.[track]);
+export function isPlayableSong(entry, legacySong) {
+  if (legacySong) return SONG_TRACKS.some(track => entry.tracks?.[track]);
+  return SONG_TRACKS.every(track => entry.tracks?.[track]);
 }
 
-function startRound(duel, entries, startedAt, random) {
-  const candidates = duel.mode === 'song' ? entries.filter(entry => playableTracks(entry).length) : entries;
+function guessLimitFor(duel) {
+  if (duel.mode === 'character') return 6;
+  return duel.round.track ? CLIP_LENGTHS.length : SONG_STAGES.length;
+}
+
+export function unlockedSongTracks(duel, playerId) {
+  if (duel.mode !== 'song') return [];
+  const { round } = duel;
+  const guesses = round.guesses[playerId];
+  if (!guesses) return [];
+  if (round.track) return [round.track];
+  const wrongGuesses = guesses.filter(guess => guess.feedback.correct === false).length;
+  return [...SONG_STAGES[Math.min(wrongGuesses, SONG_STAGES.length - 1)]];
+}
+
+function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.round?.track)) {
+  const candidates = duel.mode === 'song' ? entries.filter(entry => isPlayableSong(entry, legacySong)) : entries;
   const target = createRound(candidates, duel.round?.answerId, random);
   if (!target) throw new RangeError('Cannot start a duel without a playable answer');
 
   let track = null;
-  if (duel.mode === 'song') {
+  if (duel.mode === 'song' && legacySong) {
     const answer = candidates.find(entry => entry.id === target.answerId);
-    const tracks = playableTracks(answer);
+    const tracks = SONG_TRACKS.filter(track => answer.tracks[track]);
     track = tracks[Math.floor(random() * tracks.length)];
   }
 
@@ -42,8 +58,8 @@ function startRound(duel, entries, startedAt, random) {
   };
 }
 
-export function createDuel({ mode, bestOf, players, entries, now, random = Math.random }) {
-  if (!Object.hasOwn(GUESS_LIMIT, mode)) throw new RangeError('Unknown duel mode');
+export function createDuel({ mode, bestOf, players, entries, now, random = Math.random, legacySong = false }) {
+  if (!['character', 'song'].includes(mode)) throw new RangeError('Unknown duel mode');
   if (!BEST_OF_OPTIONS.includes(bestOf)) throw new RangeError('Unsupported duel series length');
   if (players.length !== 2 || players.some(player => !player.id) || players[0].id === players[1].id) {
     throw new RangeError('A duel requires two distinct players');
@@ -58,7 +74,7 @@ export function createDuel({ mode, bestOf, players, entries, now, random = Math.
     reason: null,
     history: [],
   };
-  return startRound(duel, entries, now, random);
+  return startRound(duel, entries, now, random, legacySong);
 }
 
 function endRound(duel, winnerId, reason, endedAt) {
@@ -118,7 +134,7 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
   const opponent = opponentOf(current, playerId);
   if (!opponent || current.status !== 'playing' || round.number !== roundNumber) return current;
 
-  const guessLimit = GUESS_LIMIT[current.mode];
+  const guessLimit = guessLimitFor(current);
   const previous = round.guesses[playerId];
   if (previous.length >= guessLimit || previous.some(guess => guess.entryId === entryId)) return current;
   const entry = entries.find(candidate => candidate.id === entryId);
@@ -165,7 +181,13 @@ export function forfeitDuel(duel, { playerId, entries, now, random }) {
 }
 
 function publicGuesses(guesses) {
-  return guesses.map(({ entryId, feedback }) => ({ entryId, feedback: { ...feedback } }));
+  return guesses.map(({ entryId, feedback }) => ({
+    entryId,
+    feedback: {
+      ...feedback,
+      ...(feedback.instrumentOverlap && { instrumentOverlap: [...feedback.instrumentOverlap] }),
+    },
+  }));
 }
 
 export function duelView(duel, { playerId }) {
@@ -175,8 +197,12 @@ export function duelView(duel, { playerId }) {
   const { mode, bestOf, status, winnerId, reason, players, round } = duel;
   const own = round.guesses[playerId];
   const other = round.guesses[opponent.id];
-  const guessLimit = GUESS_LIMIT[mode];
-  const clipIndex = round.status === 'ended' ? guessLimit - 1 : Math.min(own.length, guessLimit - 1);
+  const guessLimit = guessLimitFor(duel);
+  let clipLength = null;
+  if (mode === 'song') {
+    const clipIndex = round.status === 'ended' ? guessLimit - 1 : Math.min(own.length, guessLimit - 1);
+    clipLength = round.track ? CLIP_LENGTHS[clipIndex] : SONG_CLIP_SECONDS;
+  }
   const view = {
     number: round.number,
     status: round.status,
@@ -184,8 +210,9 @@ export function duelView(duel, { playerId }) {
     deadlineAt: round.deadlineAt,
     nextRoundAt: round.nextRoundAt,
     track: round.track,
+    tracks: unlockedSongTracks(duel, playerId),
     guessLimit,
-    clipLength: mode === 'song' ? CLIP_LENGTHS[clipIndex] : null,
+    clipLength,
     myGuesses: publicGuesses(own),
     opponentGuessCount: other.length,
     readyPlayerIds: [...round.readyPlayerIds],

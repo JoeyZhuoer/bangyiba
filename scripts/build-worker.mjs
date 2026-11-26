@@ -1,13 +1,34 @@
-import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { buildSourceOffer, sourceOfferRevision } from './build-source-offer.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'dist');
+const frontend = join(root, 'frontend');
 const hostingPath = join(root, '.openai', 'hosting.json');
+const { values } = parseArgs({ options: { 'source-offer': { type: 'boolean' } } });
 const hosting = JSON.parse(await readFile(hostingPath, 'utf8'));
 if (!hosting.project_id || hosting.static != null || hosting.d1 !== 'DB') {
   throw new Error('Expected a Sites Worker manifest with the DB binding');
+}
+const revision = values['source-offer'] ? await sourceOfferRevision(root) : null;
+
+function buildFrontend(destination) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('npm', ['--prefix', frontend, 'run', 'build', '--', '--outDir', destination], {
+      cwd: root,
+      env: { ...process.env, VITE_SOURCE_OFFER: revision ? '1' : '0' },
+      stdio: 'inherit',
+    });
+    child.once('error', reject);
+    child.once('close', code => {
+      if (code === 0) resolve();
+      else reject(new Error('React build failed. Install dependencies with npm --prefix frontend ci.'));
+    });
+  });
 }
 
 const output = await mkdtemp(join(root, '.worker-build-'));
@@ -17,24 +38,31 @@ try {
   const metadata = join(output, '.openai');
   await Promise.all([
     mkdir(join(worker, 'dist'), { recursive: true }),
-    mkdir(client),
     mkdir(metadata),
   ]);
+  await buildFrontend(client);
 
-  const existing = await readdir(dist, { withFileTypes: true });
-  const assets = existing.filter(({ name }) => (
-    !name.startsWith('.') && !['client', 'server', 'local-media'].includes(name)
-  ));
+  const audio = join(dist, 'audio');
+  const audioInfo = await stat(audio).catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  });
   await Promise.all([
-    ...assets.map(({ name }) => cp(join(dist, name), join(client, name), { recursive: true })),
+    cp(join(dist, 'data'), join(client, 'data'), { recursive: true }),
+    audioInfo ? cp(audio, join(client, 'audio'), { recursive: true }) : null,
     cp(join(root, 'server'), join(worker, 'server'), { recursive: true }),
     cp(join(dist, 'game.mjs'), join(worker, 'dist', 'game.mjs')),
     cp(join(dist, 'audio.mjs'), join(worker, 'dist', 'audio.mjs')),
+    cp(join(dist, 'bands.mjs'), join(worker, 'dist', 'bands.mjs')),
+    cp(join(dist, 'song-pools.mjs'), join(worker, 'dist', 'song-pools.mjs')),
     cp(hostingPath, join(metadata, 'hosting.json')),
     cp(join(root, 'drizzle'), join(metadata, 'drizzle'), { recursive: true }),
   ]);
   await readFile(join(worker, 'server', 'index.mjs'));
   await readFile(join(client, 'index.html'));
+  if (revision) {
+    await buildSourceOffer(root, revision, join(client, 'source', 'bangyiba-source.tar.gz'));
+  }
   await Promise.all([
     writeFile(join(worker, 'index.js'), "export { default } from './server/index.mjs';\n"),
     writeFile(join(worker, 'wrangler.json'), JSON.stringify({

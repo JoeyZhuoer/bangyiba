@@ -1,0 +1,696 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Lobby cards, Countdown, and round-review markup adapted from csgofriberg
+// client/src/pages/SingleLobby.tsx, MultiLobby.tsx, and MultiRoom.tsx at 4ef158e81cad607bbea1d52764a55a688a0fdc39.
+// The data, actions, and presentation below have been modified for 邦一把.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, FormEvent, ReactNode } from 'react';
+import { Check, ChevronLeft, ChevronRight, Copy, Disc3, DoorOpen, Hourglass, Layers3, Swords, Timer, UsersRound } from 'lucide-react';
+import Page from './components/Page';
+import GuessInputBar from './components/GuessInputBar';
+import GuessBoard from './components/GuessBoard';
+import AnswerOverlay from './components/AnswerOverlay';
+import CharacterPoolPicker from './components/CharacterPoolPicker';
+import { BandGlyph, type BandTheme } from './BandArtwork';
+import { characterClueDetails, type CharacterFeedback } from './characterClues';
+import bangdreamLogo from './assets/pool-logos/bangdream.png?url&no-inline';
+import ourNotesLogo from './assets/pool-logos/our-notes.webp?url&no-inline';
+import type { Entry, QuizCatalog, QuizMode as Mode, Track } from './types';
+import { ClipPlayer, TRACKS } from '../../dist/audio.mjs';
+import { BAND_NAMES, BAND_THEMES, INSTRUMENT_NAMES } from '../../dist/bands.mjs';
+import { characterPoolEntries, characterPoolName, normalizeCharacterPool, playableSongCount, SONG_POOLS, songPoolEntries } from '../../dist/song-pools.mjs';
+import './online-react.css';
+
+type Settings = { mode: Mode; bestOf: number; pool: string };
+type Session = { token: string; code: string; queue: Settings | null; queueStarted: number | null };
+type Feedback = Partial<CharacterFeedback> & { correct?: boolean };
+type Guess = { entryId: string; feedback: Feedback };
+type Person = { id: string; name: string; score: number };
+type Settled = { number: number; winnerId: string | null; answerId: string; myGuesses?: Guess[]; opponentGuesses?: Guess[] };
+type Round = {
+  number: number; deadlineAt: number; nextRoundAt: number | null; clipLength: number | null;
+  track: Track | null; tracks?: Track[]; guessLimit: number; myGuesses: Guess[]; opponentGuessCount: number;
+  readyPlayerIds: string[]; winnerId: string | null; answerId?: string;
+};
+type Room = Settings & {
+  code: string; selfId: string; hostId: string; serverNow: number; players: Person[];
+  track: Track | 'random' | null;
+  status: 'waiting' | 'playing' | 'between' | 'finished'; winnerId: string | null;
+  reason: string | null; round: Round | null; history: Settled[];
+};
+type Reply = { room?: Room; queued?: boolean; left?: boolean; error?: string };
+type CellLevel = 'correct' | 'close' | 'wrong' | 'higher' | 'lower';
+
+const STORAGE_KEY = 'bangyiba.online.v1';
+const ROOM_CODE = /^[2-9A-HJ-NP-Z]{6}$/;
+const BO_OPTIONS = [1, 3, 5, 7];
+const MODES = { character: '猜角色', song: '分轨猜曲' };
+const POOL_LOGOS: Partial<Record<string, string>> = { bangdream: bangdreamLogo, 'our-notes': ourNotesLogo };
+const ERROR_LABELS: Record<string, string> = {
+  active_room: '你已在另一个房间。',
+  invalid_guess: '这项猜测不在题库里。',
+  invalid_room_code: '请输入正确的 6 位房间码。',
+  invalid_settings: '这个题池或赛制不可用。',
+  no_characters: '这个题池没有可用角色。',
+  no_song_tracks: '音轨准备中。',
+  not_host: '由房主开始对局。',
+  not_in_room: '你已离开这个房间。',
+  room_full: '房间已满或对局已经开始。',
+  room_not_found: '找不到这个房间，可能已经关闭。',
+  room_waiting: '对局尚未开始。',
+  waiting_for_player: '等对手加入后即可开始。',
+};
+const CELL_LEVELS: Record<string, CellLevel> = {
+  match: 'correct', close: 'close', miss: 'wrong', earlier: 'lower', later: 'higher',
+};
+const CHARACTER_COLUMNS = [
+  { key: 'name', label: '猜测' }, { key: 'band', label: '乐队' },
+  { key: 'instrument', label: '担当' }, { key: 'birthday', label: '生日' },
+];
+const SONG_COLUMNS = [{ key: 'name', label: '猜测' }, { key: 'result', label: '结果' }];
+
+class OnlineError extends Error {
+  status: number;
+  constructor(code: string | undefined, status: number) {
+    super((code && ERROR_LABELS[code]) || '连接失败，请再试一次。');
+    this.status = status;
+  }
+}
+
+function createToken() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
+function storedSession(): Session {
+  let saved: Partial<Session> = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') ?? {}; } catch { /* Continue with a new session. */ }
+  const savedPool = saved.queue?.pool ?? 'all';
+  const pool = saved.queue?.mode === 'character' ? normalizeCharacterPool(savedPool) : savedPool;
+  const queue = saved.queue && pool ? { ...saved.queue, pool } : null;
+  return {
+    token: saved.token || createToken(),
+    code: saved.code && ROOM_CODE.test(saved.code) ? saved.code : '',
+    queue,
+    queueStarted: queue ? saved.queueStarted ?? Date.now() : null,
+  };
+}
+
+function persistSession(session: Session) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(session)); } catch { /* Session remains in memory. */ }
+}
+
+function formatSeconds(value: number) {
+  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}`;
+}
+
+function titleFor(entry?: Entry) { return entry?.zh ?? entry?.title ?? '—'; }
+
+function birthdayFor(entry: Entry) {
+  if (!entry.birthday) return '—';
+  const [month, day] = entry.birthday.split('-').map(Number);
+  return `${month} 月 ${day} 日`;
+}
+
+function instrumentsFor(entry: Entry) {
+  return entry.instruments?.map(role => INSTRUMENT_NAMES[role] ?? role).join('、') || '—';
+}
+
+function guessRows(guesses: Guess[], entries: Map<string, Entry>, mode: Mode) {
+  return guesses.map(({ entryId, feedback }) => {
+    const entry = entries.get(entryId);
+    const details = characterClueDetails(feedback);
+    const cells = mode === 'character' ? [
+      { key: 'band', text: entry ? BAND_NAMES[entry.band] ?? entry.band : '—', level: CELL_LEVELS[feedback.band ?? ''] },
+      { key: 'instrument', text: entry ? instrumentsFor(entry) : '—', level: CELL_LEVELS[feedback.instrument ?? ''], detail: details.instrument },
+      { key: 'birthday', text: entry ? birthdayFor(entry) : '—', level: CELL_LEVELS[feedback.birthday ?? ''], detail: details.birthday },
+    ] : [{
+      key: 'result', text: feedback.correct ? '猜对了' : '猜错了',
+      level: (feedback.correct ? 'correct' : 'wrong') as CellLevel,
+    }];
+    const correct = mode === 'song' ? feedback.correct : [feedback.band, feedback.instrument, feedback.birthday].every(level => level === 'match');
+    return { id: entryId, name: titleFor(entry), cells, correct };
+  });
+}
+
+function LobbyOption({ label, active, onClick, disabled, detail, icon, logo, color }: {
+  label: string; active: boolean; onClick: () => void; disabled?: boolean;
+  detail?: string; icon?: ReactNode; logo?: string; color?: string;
+}) {
+  return (
+    <button type="button" className={`single-difficulty-option${active ? ' active' : ''}${logo ? ' bang-online-branded' : ''}`}
+      style={color ? { '--diff-color': color } as CSSProperties : undefined}
+      aria-pressed={active} disabled={disabled} onClick={onClick}>
+      {(icon || logo) && (
+        <span className={`single-difficulty-icon${logo ? ' bang-online-pool-logo' : ''}`} aria-hidden="true">
+          {logo ? <img src={logo} alt="" decoding="async" /> : icon}
+        </span>
+      )}
+      <span className="single-difficulty-copy"><strong>{label}</strong>{detail && <small>{detail}</small>}</span>
+      <span className="single-difficulty-check" aria-hidden="true">{active && <Check size={17} />}</span>
+    </button>
+  );
+}
+
+function Countdown({ deadline, onExpire }: { deadline: number | null; onExpire?: () => void }) {
+  const [left, setLeft] = useState(() => deadline ? Math.max(0, Math.ceil((deadline - performance.now()) / 1000)) : 0);
+  const expired = useRef(false);
+  useEffect(() => {
+    expired.current = false;
+    if (!deadline) { setLeft(0); return; }
+    const tick = () => {
+      const next = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+      setLeft(next);
+      if (next === 0 && !expired.current) {
+        expired.current = true;
+        onExpire?.();
+      }
+    };
+    tick();
+    const interval = window.setInterval(tick, 250);
+    return () => window.clearInterval(interval);
+  }, [deadline, onExpire]);
+  if (!deadline) return null;
+  return <span className={`countdown ${left <= 15 ? 'urgent' : ''}`} role="timer" aria-label="剩余时间"><Timer size={15} aria-hidden="true" />{formatSeconds(left)}</span>;
+}
+
+function QueueElapsed({ startedAt }: { startedAt: number }) {
+  const secondsNow = () => Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+  const [seconds, setSeconds] = useState(secondsNow);
+  useEffect(() => {
+    const tick = () => setSeconds(secondsNow());
+    tick();
+    const interval = window.setInterval(tick, 250);
+    return () => window.clearInterval(interval);
+  }, [startedAt]);
+  return <time aria-label="匹配等待时间">{formatSeconds(seconds)}</time>;
+}
+
+function Replay({ room, entries }: { room: Room; entries: Map<string, Entry> }) {
+  const [index, setIndex] = useState(0);
+  const rounds = room.history;
+  const round = rounds[index];
+  if (!round) return null;
+  const columns = room.mode === 'character' ? CHARACTER_COLUMNS : SONG_COLUMNS;
+  const outcome = round.winnerId ? (round.winnerId === room.selfId ? '胜' : '负') : '平';
+  return (
+    <section className="card bang-online-replay" aria-label="各局记录">
+      <div className="multi-inline-replay" aria-label="回放翻页">
+        <button type="button" className="btn btn-ghost btn-icon" aria-label="上一局记录" disabled={index === 0}
+          onClick={() => setIndex(current => Math.max(0, current - 1))}><ChevronLeft size={18} aria-hidden="true" /></button>
+        <div className="multi-inline-replay-meta">
+          <strong>第 {round.number} 局 / {rounds.length}</strong>
+          <span>{titleFor(entries.get(round.answerId))}</span>
+          <span className={`badge ${outcome === '胜' ? 'green' : outcome === '负' ? 'red' : 'amber'}`}>{outcome}</span>
+        </div>
+        <button type="button" className="btn btn-ghost btn-icon" aria-label="下一局记录" disabled={index === rounds.length - 1}
+          onClick={() => setIndex(current => Math.min(rounds.length - 1, current + 1))}><ChevronRight size={18} aria-hidden="true" /></button>
+      </div>
+      {(round.myGuesses || round.opponentGuesses) && (
+        <div className="bang-replay-boards">
+          {[{ label: '我的猜测', guesses: round.myGuesses }, { label: '对手猜测', guesses: round.opponentGuesses }].map(({ label, guesses }) => (
+            <section key={label} aria-label={label}>
+              <h3>{label}</h3>
+              {guesses?.length ? (
+                <GuessBoard columns={columns} guesses={guessRows(guesses, entries, room.mode)} animateLatest={false} />
+              ) : <p className="muted">无猜测记录</p>}
+            </section>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function Online({ characters, songs, published, nav }: QuizCatalog & { nav?: ReactNode }) {
+  const songPools = useMemo(() => (
+    SONG_POOLS.map(pool => ({ ...pool, count: playableSongCount(songs.catalog, published, pool.id) }))
+  ), [published, songs.catalog]);
+  const hasSongTracks = songPools.some(pool => pool.count > 0);
+  const [session, setSession] = useState(() => {
+    const stored = storedSession();
+    if (stored.queue?.mode === 'song' && !songPools.some(pool => pool.id === stored.queue?.pool && pool.count > 0)) {
+      return { ...stored, queue: null, queueStarted: null };
+    }
+    return stored;
+  });
+  const remembered = useRef(session);
+  const [mode, setMode] = useState<Mode>(() => session.queue?.mode ?? 'character');
+  const [bestOf, setBestOf] = useState(() => session.queue?.bestOf ?? 3);
+  const [characterPool, setCharacterPool] = useState<string | null>(() => session.queue?.mode === 'character' ? session.queue.pool : 'all');
+  const [songPool, setSongPool] = useState(() => session.queue?.mode === 'song' ? session.queue.pool : 'all');
+  const [room, setRoom] = useState<Room | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [codeInput, setCodeInput] = useState('');
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
+  const [expired, setExpired] = useState(false);
+  const [resultOpen, setResultOpen] = useState(false);
+  const [audioState, setAudioState] = useState<'idle' | 'loading' | 'playing'>('idle');
+  const [waveform, setWaveform] = useState<number[] | null>(null);
+  const [progress, setProgress] = useState(0);
+  const action = useRef(false);
+  const inviteRead = useRef(false);
+  const matchButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const polling = useRef<AbortController | null>(null);
+  const revision = useRef(0);
+  const audioRevision = useRef(0);
+  const animationFrame = useRef(0);
+  const previousPhase = useRef('');
+  const latestRoom = useRef<Room | null>(null);
+  const token = session.token;
+
+  const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
+  const player = useMemo(() => new ClipPlayer((url: string) => fetch(url, { headers, cache: 'no-store' })), [headers]);
+
+  const remember = useCallback((next: Session) => {
+    remembered.current = next;
+    persistSession(next);
+    setSession(next);
+  }, []);
+  useEffect(() => { persistSession(remembered.current); }, []);
+
+  const resetRoom = useCallback(() => {
+    latestRoom.current = null;
+    setRoom(null);
+    setResultOpen(false);
+    remember({ ...remembered.current, code: '', queue: null, queueStarted: null });
+  }, [remember]);
+
+  const request = useCallback(async (name: string, data: object, signal?: AbortSignal): Promise<Reply> => {
+    const response = await fetch(`/api/online/${name}`, {
+      method: 'POST', cache: 'no-store', signal,
+      headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    });
+    const result: Reply = await response.json().catch(() => ({}));
+    if (!response.ok) throw new OnlineError(result.error, response.status);
+    return result;
+  }, [headers]);
+
+  const acceptRoom = useCallback((next: Room) => {
+    const receipt = performance.now();
+    const clockAnchor = Number.isFinite(next.serverNow) ? next.serverNow : Date.now();
+    const previous = latestRoom.current;
+    latestRoom.current = next;
+    setRoom(next);
+    const stageChanged = previous?.code !== next.code || previous?.round?.number !== next.round?.number || previous?.status !== next.status;
+    if (next.round && stageChanged) {
+      setDeadline(receipt + next.round.deadlineAt - clockAnchor);
+      setNextRoundAt(next.round.nextRoundAt ? receipt + next.round.nextRoundAt - clockAnchor : null);
+      setExpired(false);
+    }
+    const saved = remembered.current;
+    if (saved.code !== next.code || saved.queue) {
+      remember({ ...saved, code: next.code, queue: null, queueStarted: null });
+    }
+  }, [remember]);
+
+  const operate = useCallback(async (name: string, payload: object) => {
+    if (action.current) return false;
+    action.current = true;
+    revision.current += 1;
+    polling.current?.abort();
+    setBusy(true);
+    setNotice('');
+    try {
+      const result = await request(name, payload);
+      if (result.room) acceptRoom(result.room);
+      else if (name === 'leave') {
+        resetRoom();
+        const url = new URL(location.href);
+        if (url.searchParams.has('room')) {
+          url.searchParams.delete('room');
+          history.replaceState(history.state, '', url);
+        }
+        setCodeInput('');
+      } else if (name === 'cancel') {
+        remember({ ...remembered.current, queue: null, queueStarted: null });
+      }
+      return true;
+    } catch (error) {
+      if (name === 'queue') remember({ ...remembered.current, queue: null, queueStarted: null });
+      setNotice(error instanceof OnlineError ? error.message : '连接失败，请再试一次。');
+      return false;
+    } finally {
+      action.current = false;
+      setBusy(false);
+    }
+  }, [acceptRoom, remember, request, resetRoom]);
+
+  useEffect(() => {
+    if (inviteRead.current) return;
+    inviteRead.current = true;
+    const code = new URLSearchParams(location.search).get('room')?.trim().toUpperCase() ?? '';
+    const stored = remembered.current;
+    if (ROOM_CODE.test(code) && !stored.code && !stored.queue) {
+      setCodeInput(code);
+      void operate('join', { code });
+    }
+  }, [operate]);
+
+  const phase = room?.status;
+  useEffect(() => {
+    if (busy || action.current || phase === 'finished' || (!session.code && !session.queue)) return;
+    let timer = 0;
+    let closed = false;
+    const step = async () => {
+      const currentRevision = revision.current;
+      const controller = new AbortController();
+      polling.current = controller;
+      try {
+        const response = session.code
+          ? await request('room', { code: session.code }, controller.signal)
+          : await request('queue', session.queue!, controller.signal);
+        if (closed || currentRevision !== revision.current) return;
+        if (response.room) acceptRoom(response.room);
+        setNotice(message => message === '连接中断，正在重试。' ? '' : message);
+      } catch (error) {
+        if (closed || controller.signal.aborted || currentRevision !== revision.current) return;
+        if (error instanceof OnlineError && error.status >= 400 && error.status < 500) {
+          resetRoom();
+          setNotice(error.message);
+          return;
+        }
+        setNotice('连接中断，正在重试。');
+      } finally {
+        if (!closed && currentRevision === revision.current) {
+          timer = window.setTimeout(step, phase === 'playing' ? 680 : 1150);
+        }
+      }
+    };
+    timer = window.setTimeout(step, !phase && session.code ? 0 : phase === 'playing' ? 680 : 1150);
+    return () => {
+      closed = true;
+      window.clearTimeout(timer);
+      polling.current?.abort();
+    };
+  }, [acceptRoom, busy, phase, request, resetRoom, session.code, session.queue]);
+
+  const stopAudio = useCallback(() => {
+    audioRevision.current += 1;
+    player.stop();
+    cancelAnimationFrame(animationFrame.current);
+    setProgress(0);
+    setAudioState('idle');
+  }, [player]);
+  useEffect(() => () => {
+    player.dispose();
+    cancelAnimationFrame(animationFrame.current);
+    audioRevision.current += 1;
+  }, [player]);
+  const activeRound = room?.round;
+  const activeTracks = activeRound?.tracks ?? (activeRound?.track ? [activeRound.track] : []);
+  const trackStage = activeTracks.join(',');
+  useEffect(() => { stopAudio(); setWaveform(null); }, [
+    phase, activeRound?.number, activeRound?.clipLength, trackStage, expired, stopAudio,
+  ]);
+
+  useEffect(() => {
+    const current = room ? `${room.code}:${phase}:${activeRound?.number ?? 0}` : '';
+    const old = previousPhase.current;
+    previousPhase.current = current;
+    if (phase === 'finished' && current !== old && old.startsWith(`${room?.code}:`)) setResultOpen(true);
+    else if (phase !== 'finished') setResultOpen(false);
+  }, [room?.code, phase, activeRound?.number]);
+
+  const expire = useCallback(() => setExpired(true), []);
+  const opponent = room?.players.find(person => person.id !== room.selfId);
+  const self = room?.players.find(person => person.id === room.selfId);
+  const inSeries = phase === 'playing' || phase === 'between';
+  const entries = useMemo(() => (
+    room?.mode === 'song' ? songPoolEntries(songs.catalog, room.pool ?? 'all')
+      : characterPoolEntries(characters, room?.pool ?? 'all')
+  ), [characters, room?.mode, room?.pool, songs.catalog]);
+  const poolName = room && (room.mode === 'character' ? characterPoolName(room.pool ?? 'all')
+    : songPools.find(pool => pool.id === (room.pool ?? 'all'))?.name);
+  const entriesById = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries]);
+  const columns = room?.mode === 'song' ? SONG_COLUMNS : CHARACTER_COLUMNS;
+  const answer = activeRound?.answerId ? entriesById.get(activeRound.answerId) : undefined;
+  const waiting = phase === 'waiting';
+  const playing = phase === 'playing';
+  const queued = Boolean(session.queue);
+  const connecting = Boolean(session.code && !room);
+  const setup = !room && !queued && !connecting;
+  const countCharacters = (pool: string) => characterPoolEntries(characters, pool).length;
+  const pool = mode === 'character' ? (characterPool && countCharacters(characterPool) > 0 ? characterPool : null)
+    : songPools.find(option => option.id === songPool && option.count > 0)?.id;
+  const settings: Settings | null = pool ? { mode, bestOf, pool } : null;
+  const alreadyReady = Boolean(room && activeRound?.readyPlayerIds.includes(room.selfId));
+  const outcome = room && activeRound ? (
+    (phase === 'finished' ? room.winnerId : activeRound.winnerId) === room.selfId ? '你赢了' :
+      (phase === 'finished' ? room.winnerId : activeRound.winnerId) === null ? '平局' : '对手获胜'
+  ) : '';
+  const guesses = activeRound?.myGuesses ?? [];
+  const remaining = Math.max(0, (activeRound?.guessLimit ?? 0) - guesses.length);
+  const submitLive = playing && !expired && remaining > 0;
+
+  function join(event: FormEvent) {
+    event.preventDefault();
+    const code = codeInput.trim().toUpperCase();
+    if (!ROOM_CODE.test(code)) { setNotice(ERROR_LABELS.invalid_room_code); return; }
+    void operate('join', { code });
+  }
+
+  async function findMatch() {
+    if (action.current || !settings) return;
+    const keepFocus = document.activeElement === matchButton.current;
+    const now = Date.now();
+    remember({ ...remembered.current, queue: settings, queueStarted: now });
+    await operate('queue', settings);
+    if (keepFocus) requestAnimationFrame(() => cancelButton.current?.focus());
+  }
+
+  async function cancelMatch() {
+    const keepFocus = document.activeElement === cancelButton.current;
+    await operate('cancel', {});
+    if (keepFocus) requestAnimationFrame(() => matchButton.current?.focus());
+  }
+
+  async function copy(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice(label);
+    } catch { setNotice(value); }
+  }
+
+  async function playAudio() {
+    if (audioState !== 'idle') { stopAudio(); return; }
+    if (!room || !activeRound?.clipLength || !playing || expired || !activeTracks.length) return;
+    const next = ++audioRevision.current;
+    const inputs = activeTracks.map(track => {
+      const query = new URLSearchParams({ code: room.code, round: String(activeRound.number), track });
+      return `/api/online/audio?${query}`;
+    });
+    setNotice('');
+    setAudioState('loading');
+    try {
+      await player.play(inputs, activeRound.clipLength, (duration: number, heights: number[]) => {
+        if (next !== audioRevision.current) return;
+        setWaveform(heights);
+        setAudioState('playing');
+        const started = performance.now();
+        const step = (now: number) => {
+          if (next !== audioRevision.current) return;
+          const fraction = Math.min(1, (now - started) / (duration * 1000));
+          setProgress(fraction);
+          if (fraction < 1) animationFrame.current = requestAnimationFrame(step);
+        };
+        animationFrame.current = requestAnimationFrame(step);
+      }, () => { if (next === audioRevision.current) stopAudio(); });
+    } catch {
+      if (next !== audioRevision.current) return;
+      stopAudio();
+      setNotice('片段加载失败，请重试。');
+    }
+  }
+
+  const leave = () => room && void operate('leave', { code: room.code });
+  const leaveLabel = inSeries ? '认输离开' : '离开房间';
+  const selectedGuesses = useMemo(() => new Set(guesses.map(guess => guess.entryId)), [guesses]);
+  const barLevels = waveform ?? Array.from({ length: 52 }, (_item, index) =>
+    14 + 67 * Math.abs(Math.sin(index * .61) * Math.cos(index * .23)));
+  const scoreStatus = playing && activeRound ? (
+    <div className="bang-online-status">
+      <span>剩余 {remaining} 次</span>
+      <Countdown deadline={deadline} onExpire={expire} />
+      <span>对手已猜 {activeRound.opponentGuessCount} 次</span>
+    </div>
+  ) : undefined;
+  const guessDock = playing && room && activeRound ? (
+    <GuessInputBar key={`${room.code}:${activeRound.number}`} entries={entries} usedIds={selectedGuesses}
+      disabled={!submitLive} placeholder={room.mode === 'song' ? '输入曲名' : '输入角色名或别名'}
+      onPick={entry => operate('guess', { code: room.code, guessId: entry.id, roundNumber: activeRound.number })} />
+  ) : undefined;
+  const setupDock = setup && (
+    <div className="single-lobby-action bang-online-actions">
+      <button type="button" className="btn btn-lg btn-green" disabled={busy || !settings}
+        onClick={() => { if (settings) void operate('create', settings); }}>创建房间</button>
+      <button ref={matchButton} type="button" className="btn btn-lg btn-ghost" disabled={busy || !settings}
+        onClick={() => void findMatch()}>随机匹配</button>
+    </div>
+  );
+
+  return (
+    <Page title="联机对战" className="bang-online-page" icon={<Swords size={17} aria-hidden="true" />}
+      nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock}
+      actions={room && (
+        <button className="btn btn-ghost btn-sm bang-online-leave" type="button" aria-label={leaveLabel} onClick={leave} disabled={busy}>
+          <DoorOpen size={15} aria-hidden="true" /><span>{leaveLabel}</span>
+        </button>
+      )}>
+      {notice && <p className="bang-online-notice" role="status">{notice}</p>}
+      {connecting && <p role="status">正在重连…</p>}
+      {setup && (
+        <div className="bang-online-lobby">
+          <form className="bang-online-join" onSubmit={join}>
+            <label htmlFor="online-code" className="sr-only">房间码</label>
+            <input id="online-code" className="input" type="text" placeholder="6 位房间码" maxLength={6} autoComplete="off"
+              autoCapitalize="characters" spellCheck={false} value={codeInput}
+              onChange={event => setCodeInput(event.target.value.toUpperCase())} disabled={busy} />
+            <button className="btn btn-ghost" type="submit" disabled={busy}>加入房间</button>
+          </form>
+          <div className="bang-online-rules">
+            <fieldset className="bang-online-options" disabled={busy}>
+              <legend>玩法</legend>
+              <div className="single-difficulty-grid bang-online-modes">
+                <LobbyOption label={MODES.character} active={mode === 'character'}
+                  icon={<UsersRound size={20} />} onClick={() => setMode('character')} />
+                <LobbyOption label={MODES.song} active={mode === 'song'} disabled={!hasSongTracks}
+                  detail={hasSongTracks ? undefined : '音轨准备中'} icon={<Disc3 size={20} />} onClick={() => setMode('song')} />
+              </div>
+            </fieldset>
+            <fieldset className="bang-online-options" disabled={busy}>
+              <legend>赛制</legend>
+              <div className="single-difficulty-grid bang-online-formats">
+                {BO_OPTIONS.map(option => (
+                  <LobbyOption key={option} label={`BO${option}`} active={bestOf === option}
+                    onClick={() => setBestOf(option)} />
+                ))}
+              </div>
+            </fieldset>
+          </div>
+          <fieldset className="bang-online-options bang-online-pools" disabled={busy}>
+            <legend>{mode === 'character' ? '角色池' : '曲池'}</legend>
+            {mode === 'character' ? <CharacterPoolPicker pool={characterPool} onChange={setCharacterPool} countEntries={countCharacters} disabled={busy} /> : [false, true].map(bandPools => (
+              <div key={String(bandPools)} className="single-difficulty-grid" role="group" aria-label={bandPools ? '乐队' : '作品范围'}>
+                {songPools.filter(pool => Boolean(pool.band) === bandPools).map(pool => (
+                  <LobbyOption key={pool.id} label={pool.name} active={songPool === pool.id && pool.count > 0}
+                    detail={`${pool.count} 首`} disabled={pool.count === 0}
+                    logo={POOL_LOGOS[pool.id]} color={pool.band ? BAND_THEMES[pool.band].bright : undefined}
+                    icon={pool.band ? <BandGlyph band={pool.band as BandTheme} /> : <Layers3 size={20} />}
+                    onClick={() => setSongPool(pool.id)} />
+                ))}
+              </div>
+            ))}
+          </fieldset>
+        </div>
+      )}
+      {!room && session.queue && (
+        <section className="card bang-online-queue">
+          <span role="status"><span className="spinner matchmaking-spinner" aria-hidden="true" />正在匹配对手…</span>
+          <QueueElapsed startedAt={session.queueStarted ?? Date.now()} />
+          <button ref={cancelButton} type="button" className="btn btn-ghost" disabled={busy} onClick={() => void cancelMatch()}>取消匹配</button>
+        </section>
+      )}
+      {room && waiting && (
+        <section className="card room-waiting-card bang-online-waiting">
+          <div>
+            <span className="muted">
+              {MODES[room.mode]} · BO{room.bestOf}
+              {poolName && ` · ${poolName}`}
+              {room.mode === 'song' && room.track && ` · ${room.track === 'random' ? '随机音轨' : TRACKS[room.track]}`}
+            </span>
+            <p className="bang-online-code" aria-label="房间码">{room.code}</p>
+          </div>
+          <div className="btns">
+            <button className="btn btn-ghost" type="button" onClick={() => void copy(room.code, '已复制房间码。')}><Copy size={15} aria-hidden="true" />复制房间码</button>
+            <button className="btn btn-ghost" type="button" onClick={() => {
+              const url = new URL(location.href);
+              url.searchParams.set('room', room.code);
+              url.hash = 'online';
+              void copy(url.href, '已复制邀请链接。');
+            }}>复制邀请链接</button>
+          </div>
+          <div className="bang-online-seats" aria-label="房间成员">
+            <div className="card"><strong>你</strong><span className="muted">{room.hostId === room.selfId ? '房主' : '已加入'}</span></div>
+            <div className="card"><strong>{opponent ? '对手' : '等待对手'}</strong>
+              {opponent && <span className="muted">{room.hostId === room.selfId ? '已加入' : '房主'}</span>}</div>
+          </div>
+          <p className="sr-only" role="status">{opponent ? '对手已加入' : '等待对手加入'}</p>
+          {room.hostId === room.selfId ? (
+            <button className="btn btn-accent" type="button" disabled={busy || !opponent} onClick={() => void operate('start', { code: room.code })}>开始对局</button>
+          ) : <p className="muted" role="status"><Hourglass size={15} aria-hidden="true" />等待房主开始…</p>}
+        </section>
+      )}
+      {room && activeRound && !waiting && (
+        <section className="bang-online-match" aria-label="联机对局">
+          <div className="card bang-online-score" aria-label="比分" key={`${room.code}:${activeRound.number}`}>
+            {[
+              { name: '你', participant: self },
+              { name: '对手', participant: opponent },
+            ].map(({ name, participant }, index) => (
+              <div key={name} className={index === 0 ? 'bang-online-score-self' : 'bang-online-score-other'}>
+                <span>{name}</span>
+                <strong>{participant?.score ?? 0}</strong>
+                {phase === 'between' && <span className="muted">{participant && activeRound.readyPlayerIds.includes(participant.id) ? '已准备' : '未准备'}</span>}
+              </div>
+            ))}
+            <div className="bang-online-round">
+              <span className="muted">{MODES[room.mode]} · BO{room.bestOf}{poolName && ` · ${poolName}`}</span>
+              <strong>第 {activeRound.number} 局</strong>
+            </div>
+          </div>
+          {room.mode === 'song' && playing && (
+            <section className="card bang-online-audio" aria-label="听歌题目">
+              <button type="button" className="btn btn-accent" onClick={() => void playAudio()} disabled={busy || expired}
+                aria-label={audioState === 'loading' ? '取消加载' : audioState === 'playing' ? '停止片段' : '播放片段'}>
+                {audioState === 'loading' ? <span className="spinner" aria-hidden="true" /> : audioState === 'playing' ? 'Ⅱ' : '▶'}
+              </button>
+              <div className="bang-online-wave">
+                <div className="waveform" aria-hidden="true">{barLevels.map((height, index) => (
+                  <i key={index} className={index / barLevels.length < progress ? 'heard' : undefined} style={{ height: `${height}%` }} />
+                ))}</div>
+                <p className="muted"><span>{activeTracks.map(track => TRACKS[track]).join('＋')}</span><span>{activeRound.clipLength} 秒</span></p>
+              </div>
+            </section>
+          )}
+          {!playing && (
+            <section className="card bang-online-result" key={`${room.code}:${phase}:${activeRound.number}`} aria-label="本局结果">
+              <div>
+                <span role="status">{phase === 'finished' ? '对局结束' : '本局结束'} · {outcome}</span>
+                <h2>{titleFor(answer)}</h2>
+                {phase === 'finished' && room.reason === 'forfeit' && <p className="muted">有玩家离开了对局。</p>}
+                {phase === 'between' && nextRoundAt && <span className="muted">下一局 <Countdown deadline={nextRoundAt} /></span>}
+              </div>
+              {phase === 'between' && (
+                <button className="btn btn-accent" type="button" disabled={busy || alreadyReady}
+                  onClick={() => void operate('ready', { code: room.code, roundNumber: activeRound.number })}>
+                  {alreadyReady ? '已准备' : '准备下一局'}
+                </button>
+              )}
+            </section>
+          )}
+          {phase === 'finished' && room.history.length ? (
+            <Replay key={room.code} room={room} entries={entriesById} />
+          ) : guesses.length > 0 && (
+            <GuessBoard columns={columns} guesses={guessRows(guesses, entriesById, room.mode)} animateLatest={playing} />
+          )}
+          <AnswerOverlay open={phase === 'finished' && resultOpen} title={outcome} name={titleFor(answer)}
+            tone={room.winnerId === room.selfId ? 'success' : room.winnerId ? 'danger' : 'neutral'}
+            details={answer && room.mode === 'character' ? [
+              { label: '乐队', value: BAND_NAMES[answer.band] ?? answer.band },
+              { label: '担当', value: instrumentsFor(answer) },
+              { label: '生日', value: birthdayFor(answer) },
+            ] : undefined}
+            onClose={() => setResultOpen(false)}
+            actions={<button type="button" className="btn btn-accent" onClick={() => setResultOpen(false)}>查看各局记录</button>} />
+        </section>
+      )}
+    </Page>
+  );
+}

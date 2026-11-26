@@ -1,25 +1,33 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { openLocalD1 } from '../scripts/dev-d1.mjs';
 import { localAssetBinding } from '../scripts/dev-server.mjs';
 import online from '../server/index.mjs';
+import { OnlineStore } from '../server/rooms.mjs';
 
 const origin = 'https://bangyiba.test';
 const characterSettings = { mode: 'character', bestOf: 1 };
 const assetDirectory = await realpath(fileURLToPath(new URL('../dist/', import.meta.url)));
 
-async function fixture(t) {
+async function fixture(t, { characters, songs, published = {} } = {}) {
   const database = await openLocalD1(':memory:');
   t.after(() => database.close());
   const assets = localAssetBinding(assetDirectory);
+  const audioPaths = new Set(
+    Object.values(published).flatMap(tracks => Object.values(tracks).map(path => new URL(path, origin).pathname)),
+  );
   const env = {
     DB: database,
     ASSETS: {
       fetch(request) {
-        if (new URL(request.url).pathname === '/data/published-tracks.json') return Response.json({});
+        const pathname = new URL(request.url).pathname;
+        if (pathname === '/data/characters.json' && characters) return Response.json(characters);
+        if (pathname === '/data/published-tracks.json') return Response.json(published);
+        if (pathname === '/data/songs.json' && songs) return Response.json({ catalog: songs });
+        if (audioPaths.has(pathname)) return new Response('fixture audio', { headers: { 'Content-Type': 'audio/mpeg' } });
         return assets.fetch(request);
       },
     },
@@ -38,7 +46,19 @@ async function fixture(t) {
     return database.prepare(`SELECT COUNT(*) AS total FROM ${table}`).first('total');
   }
 
-  return { action, count, database, env };
+  async function audio(token, code, track, round = 1) {
+    const query = new URLSearchParams({ code, round });
+    if (track) query.set('track', track);
+    const response = await online.fetch(new Request(`${origin}/api/online/audio?${query}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }), env);
+    return {
+      status: response.status,
+      body: response.ok ? await response.text() : await response.json(),
+    };
+  }
+
+  return { action, audio, count, database, env };
 }
 
 function assertError(result, status, error) {
@@ -199,4 +219,215 @@ test('a deployment without published audio disables both song room creation and 
   assert.equal(await count('online_members'), 0);
   assert.equal(await count('online_rooms'), 0);
   assert.equal(await count('online_queue'), 0);
+});
+
+const characterRoster = [
+  { id: 'fixture-roselia', band: 'roselia', instruments: ['bass'], birthday: '01-17' },
+  { id: 'fixture-mygo', band: 'mygo', instruments: ['guitar'], birthday: '01-27' },
+  { id: 'fixture-ave', band: 'ave-mujica', instruments: ['drums'], birthday: '02-12' },
+];
+
+test('a character room uses its combined roster for the answer and valid guesses', async t => {
+  const { action, database } = await fixture(t, { characters: characterRoster });
+  const host = randomUUID();
+  const guest = randomUUID();
+  const { code, pool } = roomOf(await action('create', host, { ...characterSettings, pool: 'ave-mujica+mygo' }));
+  assert.equal(pool, 'mygo+ave-mujica');
+  assert.equal(roomOf(await action('join', guest, { code })).pool, pool);
+  assert.equal(roomOf(await action('start', host, { code })).pool, pool);
+  const { answerId } = JSON.parse(await database.prepare('SELECT payload FROM online_rooms WHERE code = ?')
+    .bind(code).first('payload')).duel.round;
+  assert.ok(['fixture-mygo', 'fixture-ave'].includes(answerId));
+  const incorrectId = answerId === 'fixture-mygo' ? 'fixture-ave' : 'fixture-mygo';
+  const makeGuess = (token, guessId) => action('guess', token, { code, roundNumber: 1, guessId });
+  assertError(await makeGuess(host, 'fixture-roselia'), 400, 'invalid_guess');
+  assert.deepEqual(roomOf(await action('room', host, { code })).round.myGuesses, []);
+  assert.deepEqual(roomOf(await makeGuess(host, incorrectId)).round.myGuesses.map(guess => guess.entryId), [incorrectId]);
+  assert.equal(roomOf(await makeGuess(guest, answerId)).round.answerId, answerId);
+});
+
+test('character matchmaking keeps chosen pools separate even when their rosters overlap', async t => {
+  const { action, count } = await fixture(t, { characters: characterRoster });
+  const mygo = randomUUID();
+  const ourNotes = randomUUID();
+  const queued = { status: 200, body: { queued: true } };
+  assertError(await action('create', mygo, { ...characterSettings, pool: 'missing' }), 400, 'invalid_settings');
+  assertError(await action('queue', mygo, { ...characterSettings, pool: 'millsage' }), 409, 'no_characters');
+  assertError(await action('create', mygo, { ...characterSettings, pool: 'millsage' }), 409, 'no_characters');
+  assert.deepEqual(await action('queue', mygo, { ...characterSettings, pool: 'mygo' }), queued);
+  assert.deepEqual(await action('queue', ourNotes, { ...characterSettings, pool: 'our-notes' }), queued);
+  assert.equal(await count('online_rooms'), 0);
+
+  const mygoMatch = roomOf(await action('queue', randomUUID(), { ...characterSettings, pool: 'mygo' }));
+  const ourNotesMatch = roomOf(await action('queue', randomUUID(), { ...characterSettings, pool: 'our-notes' }));
+  assert.equal(mygoMatch.pool, 'mygo');
+  assert.equal(ourNotesMatch.pool, 'our-notes');
+  assert.notEqual(mygoMatch.code, ourNotesMatch.code);
+  assert.equal(roomOf(await action('queue', mygo, { ...characterSettings, pool: 'mygo' })).code, mygoMatch.code);
+  assert.equal(roomOf(await action('queue', ourNotes, { ...characterSettings, pool: 'our-notes' })).code, ourNotesMatch.code);
+});
+
+test('character matchmaking canonicalizes order and exact presets while keeping different selections separate', async t => {
+  const { action, count } = await fixture(t, { characters: characterRoster });
+  const combined = randomUUID();
+  const ourNotes = randomUUID();
+  const queue = (token, pool) => action('queue', token, { ...characterSettings, pool });
+  const queued = { status: 200, body: { queued: true } };
+  for (const pool of ['', '+mygo', 'mygo+', 'mygo++roselia', 'mygo+mygo', 'mygo+unknown', 'all+mygo', ['mygo']]) {
+    assertError(await queue(randomUUID(), pool), 400, 'invalid_settings');
+  }
+  assertError(await queue(randomUUID(), 'millsage+yumemita'), 409, 'no_characters');
+  assertError(await action('create', randomUUID(), { ...characterSettings, pool: 'millsage+yumemita' }), 409, 'no_characters');
+  assertError(await action('create', randomUUID(), { mode: 'song', bestOf: 1, pool: 'mygo+roselia' }), 400, 'invalid_settings');
+  assert.equal(await count('online_queue'), 0);
+
+  assert.deepEqual(await queue(combined, 'mygo+roselia'), queued);
+  assert.deepEqual(await queue(ourNotes, 'our-notes'), queued);
+  assert.equal(await count('online_rooms'), 0);
+
+  const combinedMatch = roomOf(await queue(randomUUID(), 'roselia+mygo'));
+  const presetMatch = roomOf(await queue(randomUUID(), 'ikka-dumb-rock+ave-mujica+mygo+millsage+yumemita'));
+  assert.equal(combinedMatch.pool, 'roselia+mygo');
+  assert.equal(presetMatch.pool, 'our-notes');
+  assert.notEqual(combinedMatch.code, presetMatch.code);
+  assert.equal(roomOf(await queue(combined, 'roselia+mygo')).code, combinedMatch.code);
+  assert.equal(roomOf(await queue(ourNotes, 'our-notes')).code, presetMatch.code);
+});
+
+test('saved character rooms and older queue records retain the full roster by default', async t => {
+  const { action, database } = await fixture(t, { characters: characterRoster });
+  const store = new OnlineStore(database);
+  const host = randomUUID();
+  const guest = randomUUID();
+  const oldQueued = randomUUID();
+  const hostId = createHash('sha256').update(host).digest('hex');
+  const oldQueuedId = createHash('sha256').update(oldQueued).digest('hex');
+  const code = 'ABCDE3';
+  await store.create({
+    code, hostId, ...characterSettings, track: 'random',
+    duel: null, players: [{ id: hostId, name: '玩家 1' }],
+  }, hostId, Date.now());
+  assert.equal(roomOf(await action('join', guest, { code })).pool, 'all');
+  assert.equal(roomOf(await action('start', host, { code })).pool, 'all');
+  const guessed = roomOf(await action('guess', host, { code, roundNumber: 1, guessId: 'fixture-roselia' }));
+  assert.deepEqual(guessed.round.myGuesses.map(guess => guess.entryId), ['fixture-roselia']);
+
+  await store.enqueue(oldQueuedId, 'character/1/random', Date.now());
+  const matched = roomOf(await action('queue', randomUUID(), characterSettings));
+  assert.equal(matched.pool, 'all');
+  assert.ok(matched.players.some(player => player.id === oldQueuedId));
+});
+
+test('a saved character room exposes a stable pool ID when joined and read', async t => {
+  const { action, database } = await fixture(t, { characters: characterRoster });
+  const host = randomUUID();
+  const guest = randomUUID();
+  const hostId = createHash('sha256').update(host).digest('hex');
+  const code = 'ABCDE3';
+  await new OnlineStore(database).create({
+    code, hostId, ...characterSettings, pool: 'mygo+roselia', track: 'random',
+    duel: null, players: [{ id: hostId, name: '玩家 1' }],
+  }, hostId, Date.now());
+
+  assert.equal(roomOf(await action('join', guest, { code })).pool, 'roselia+mygo');
+  assert.equal(roomOf(await action('room', host, { code })).pool, 'roselia+mygo');
+  assert.equal(roomOf(await action('start', host, { code })).pool, 'roselia+mygo');
+  assertError(await action('guess', host, { code, roundNumber: 1, guessId: 'fixture-ave' }), 400, 'invalid_guess');
+});
+
+const songs = [
+  { id: 'mygo-partial', band: 'mygo' },
+  { id: 'mygo-complete', band: 'mygo' },
+  { id: 'mygo-other', band: 'mygo' },
+  { id: 'roselia-complete', band: 'roselia' },
+];
+
+function stems(song, tracks = ['drums', 'bass', 'guitar']) {
+  return Object.fromEntries(tracks.map(track => [track, `./audio/catalog/${song}-${track}.mp3`]));
+}
+
+const published = {
+  'mygo-partial': stems('mygo-partial', ['bass']),
+  'mygo-complete': stems('mygo-complete'),
+  'roselia-complete': stems('roselia-complete'),
+};
+
+test('audio access follows only the requesting player’s valid in-pool guesses', async t => {
+  const { action, audio } = await fixture(t, { songs, published });
+  const host = randomUUID();
+  const guest = randomUUID();
+  const outsider = randomUUID();
+  const code = roomOf(await action('create', host, { mode: 'song', bestOf: 1, pool: 'mygo', track: 'bass' })).code;
+  await action('join', guest, { code });
+  const started = roomOf(await action('start', host, { code }));
+  assert.equal(started.pool, 'mygo');
+  assert.equal(started.track, null);
+  assert.equal(started.round.clipLength, 15);
+  assert.equal(started.round.guessLimit, 3);
+  assert.deepEqual(started.round.tracks, ['drums']);
+  assert.equal(Object.hasOwn(started.round, 'answerId'), false);
+  assert.deepEqual(await audio(host, code), { status: 200, body: 'fixture audio' });
+  assertError(await audio(outsider, code, 'drums'), 403, 'not_in_room');
+  assertError(await audio(host, code, 'drums', 2), 404, 'audio_unavailable');
+  assertError(await audio(host, code, 'bass'), 404, 'audio_unavailable');
+
+  const guess = (token, guessId) => action('guess', token, { code, roundNumber: 1, guessId });
+  assertError(await guess(host, 'roselia-complete'), 400, 'invalid_guess');
+  assertError(await audio(host, code, 'bass'), 404, 'audio_unavailable');
+  assert.deepEqual(roomOf(await guess(host, 'mygo-partial')).round.tracks, ['drums', 'bass']);
+  assert.equal((await audio(host, code, 'bass')).status, 200);
+  assertError(await audio(guest, code, 'bass'), 404, 'audio_unavailable');
+  assert.deepEqual(roomOf(await guess(host, 'mygo-partial')).round.tracks, ['drums', 'bass']);
+  assertError(await audio(host, code, 'guitar'), 404, 'audio_unavailable');
+  assert.deepEqual(roomOf(await guess(host, 'mygo-other')).round.tracks, ['drums', 'bass', 'guitar']);
+  assert.equal((await audio(host, code, 'guitar')).status, 200);
+  assertError(await audio(guest, code, 'guitar'), 404, 'audio_unavailable');
+
+  const finished = roomOf(await guess(guest, 'mygo-complete'));
+  assert.equal(finished.status, 'finished');
+  assert.deepEqual(finished.round.tracks, ['drums']);
+  assertError(await audio(guest, code, 'drums'), 404, 'audio_unavailable');
+});
+
+test('song queue pairs only the same pool and refuses pools without a complete set', async t => {
+  const { action } = await fixture(t, { songs, published });
+  const options = { mode: 'song', bestOf: 3 };
+  const mygo = randomUUID();
+  const roselia = randomUUID();
+  assertError(await action('create', mygo, { ...options, pool: 'morfonica' }), 409, 'no_song_tracks');
+  assertError(await action('create', mygo, { ...options, pool: 'missing' }), 400, 'invalid_settings');
+  assert.deepEqual(await action('queue', mygo, { ...options, pool: 'mygo' }), { status: 200, body: { queued: true } });
+  assert.deepEqual(await action('queue', roselia, { ...options, pool: 'roselia' }), { status: 200, body: { queued: true } });
+  const paired = roomOf(await action('queue', randomUUID(), { ...options, pool: 'mygo' }));
+  assert.equal(paired.pool, 'mygo');
+  assert.equal(roomOf(await action('queue', mygo, { ...options, pool: 'mygo' })).code, paired.code);
+  assert.deepEqual(await action('queue', roselia, { ...options, pool: 'roselia' }), { status: 200, body: { queued: true } });
+});
+
+test('a saved legacy song room starts with its existing stem and defaults to all songs', async t => {
+  const { action, audio, database } = await fixture(t, {
+    songs,
+    published: { 'mygo-partial': published['mygo-partial'] },
+  });
+  const host = randomUUID();
+  const guest = randomUUID();
+  const hostId = createHash('sha256').update(host).digest('hex');
+  const code = 'ABCDE2';
+  await new OnlineStore(database).create({
+    code, hostId, mode: 'song', bestOf: 1, track: 'bass',
+    duel: null, players: [{ id: hostId, name: '玩家 1' }],
+  }, hostId, Date.now());
+
+  const joined = roomOf(await action('join', guest, { code }));
+  assert.equal(joined.pool, 'all');
+  assert.equal(joined.track, 'bass');
+  const started = roomOf(await action('start', host, { code }));
+  assert.equal(started.round.guessLimit, 4);
+  assert.equal(started.round.clipLength, 2);
+  assert.deepEqual(started.round.tracks, ['bass']);
+  assert.equal((await audio(host, code)).status, 200);
+  assertError(await audio(host, code, 'drums'), 404, 'audio_unavailable');
+  const next = roomOf(await action('guess', host, { code, roundNumber: 1, guessId: 'roselia-complete' }));
+  assert.equal(next.round.clipLength, 4);
+  assert.deepEqual(next.round.tracks, ['bass']);
 });

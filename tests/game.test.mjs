@@ -31,17 +31,32 @@ test('search ranks exact names or aliases ahead of prefix and substring matches'
 });
 
 test('character hints compare full instrument sets and show answer birthday direction', () => {
-  const answer = { band: 'MyGO!!!!!', instruments: ['guitar', 'vocal'], birthday: '06-27' };
+  const answer = { band: 'MyGO!!!!!', instruments: ['guitar', 'vocals'], birthday: '06-27' };
   assert.deepEqual(characterComparison({
-    ...answer, instruments: ['vocal', 'guitar', 'guitar'], birthday: '6-27',
+    ...answer, instruments: ['vocals', 'guitar', 'guitar'], birthday: '6-27',
   }, answer), { band: 'match', instrument: 'match', birthday: 'match' });
   assert.deepEqual(characterComparison({
     band: 'Poppin’Party', instruments: ['guitar'], birthday: '06-03',
-  }, answer), { band: 'miss', instrument: 'close', birthday: 'close' });
+  }, answer), {
+    band: 'miss', instrument: 'close', birthday: 'close',
+    instrumentOverlap: ['guitar'], birthdayDay: 'later',
+  });
   assert.deepEqual(characterComparison({
     ...answer, instruments: ['drums'], birthday: '12-01',
   }, answer), { band: 'match', instrument: 'miss', birthday: 'earlier' });
   assert.equal(characterComparison({ ...answer, birthday: '05-31' }, answer).birthday, 'later');
+});
+
+test('partial role hints contain only distinct shared roles, and same-month dates compare the day', () => {
+  const answer = { band: 'other', instruments: ['guitar', 'vocals', 'violin'], birthday: '07-05' };
+  const guess = { band: 'guess', instruments: ['vocals', 'drums', 'guitar', 'vocals'], birthday: '07-23' };
+  assert.deepEqual(characterComparison(guess, answer), {
+    band: 'miss', instrument: 'close', birthday: 'close',
+    instrumentOverlap: ['vocals', 'guitar'], birthdayDay: 'earlier',
+  });
+  assert.deepEqual(characterComparison({
+    ...guess, instruments: ['bass'], birthday: '07-05',
+  }, answer), { band: 'miss', instrument: 'miss', birthday: 'match' });
 });
 
 test('new rounds avoid the previous answer where an alternative exists', () => {

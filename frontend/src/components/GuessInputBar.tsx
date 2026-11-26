@@ -1,0 +1,234 @@
+// Adapted from csgofriberg client/src/components/GuessInputBar.tsx at 4ef158e (AGPL-3.0).
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { searchEntries } from '../../../dist/game.mjs';
+
+export interface GuessEntry {
+  id: string;
+  zh?: string;
+  jp?: string;
+  title?: string;
+  aliases?: readonly string[];
+}
+
+interface Props<T extends GuessEntry> {
+  entries: readonly T[];
+  onPick: (entry: T) => boolean | void | Promise<boolean | void>;
+  onFocusChange?: (focused: boolean) => void;
+  statusText?: ReactNode;
+  disabled?: boolean;
+  placeholder?: string;
+  buttonText?: string;
+  usedIds?: ReadonlySet<string> | readonly string[];
+}
+
+function displayName(entry: GuessEntry) {
+  return entry.zh ?? entry.title ?? entry.jp ?? entry.id;
+}
+
+export default function GuessInputBar<T extends GuessEntry>({
+  entries,
+  onPick,
+  onFocusChange,
+  statusText,
+  disabled,
+  placeholder = '输入名字或别名',
+  buttonText = '提交猜测',
+  usedIds,
+}: Props<T>) {
+  const [text, setText] = useState('');
+  const [items, setItems] = useState<T[]>([]);
+  const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const listId = useId();
+  const textRef = useRef('');
+  const tabCycling = useRef(false);
+  const focused = useRef(false);
+  const composing = useRef(false);
+  const pending = useRef(false);
+  const refocusAfterSubmit = useRef(false);
+  const excluded = useMemo(() => new Set(usedIds), [usedIds]);
+
+  const applyQuery = useCallback((query: string, resetActive = true) => {
+    if (resetActive) tabCycling.current = false;
+    if (!query.trim()) {
+      setItems([]);
+      setOpen(false);
+      return;
+    }
+    const next = (searchEntries(entries, query) as T[]).filter(entry => !excluded.has(entry.id)).slice(0, 8);
+    setItems(next);
+    setActive(current => resetActive ? 0 : Math.min(current, Math.max(0, next.length - 1)));
+    setOpen(wasOpen => focused.current && next.length > 0 && (resetActive || wasOpen));
+  }, [entries, excluded]);
+
+  useEffect(() => { applyQuery(textRef.current, false); }, [applyQuery]);
+
+  useEffect(() => {
+    if (!open) return;
+    list.current?.children[active]?.scrollIntoView({ block: 'nearest' });
+  }, [active, open]);
+
+  useEffect(() => {
+    if (submitting || disabled || !refocusAfterSubmit.current) return;
+    refocusAfterSubmit.current = false;
+    input.current?.focus();
+  }, [disabled, submitting]);
+
+  useEffect(() => {
+    if (!disabled) return;
+    refocusAfterSubmit.current = false;
+    focused.current = false;
+    tabCycling.current = false;
+    setOpen(false);
+    const currentInput = input.current;
+    if (document.activeElement === currentInput) currentInput?.blur();
+  }, [disabled]);
+
+  useEffect(() => {
+    const focusInputOnEnter = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || pending.current || disabled ||
+          document.querySelector('[aria-modal="true"], dialog[open]')) return;
+      const target = event.target;
+      if (target instanceof HTMLElement &&
+          target.closest('input, textarea, select, button, a, [contenteditable], [role="button"]')) return;
+      event.preventDefault();
+      input.current?.focus();
+    };
+    window.addEventListener('keydown', focusInputOnEnter);
+    return () => window.removeEventListener('keydown', focusInputOnEnter);
+  }, [disabled]);
+
+  const pick = async (item: T) => {
+    if (disabled || pending.current || excluded.has(item.id)) return;
+    const submittedText = textRef.current;
+    refocusAfterSubmit.current = true;
+    pending.current = true;
+    setSubmitting(true);
+    setFeedback('');
+    try {
+      const accepted = await onPick(item);
+      if (accepted === false || textRef.current !== submittedText) return;
+      textRef.current = '';
+      tabCycling.current = false;
+      setText('');
+      setItems([]);
+      setOpen(false);
+    } catch {
+      setFeedback('猜测未提交，请重试。');
+    } finally {
+      pending.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (disabled || composing.current || pending.current) return;
+    const item = items[active];
+    if (item) {
+      void pick(item);
+    } else if (text.trim()) {
+      setFeedback('没有可选的匹配项。');
+    }
+  };
+
+  const listOpen = open && !disabled && !submitting;
+  const message = feedback || statusText;
+  return (
+    <>
+      {listOpen && (
+        <ul className="autocomplete-list" role="listbox" id={listId} ref={list} aria-label={placeholder}>
+          {items.map((item, index) => (
+            <li
+              key={item.id}
+              id={`${listId}-opt-${index}`}
+              role="option"
+              aria-selected={index === active}
+              className={index === active ? 'active' : ''}
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => void pick(item)}
+            >
+              {displayName(item)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="input-bar" onSubmit={submit}>
+        <input
+          ref={input}
+          className="input"
+          value={text}
+          disabled={disabled}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={100}
+          role="combobox"
+          aria-expanded={listOpen}
+          aria-controls={listOpen ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={listOpen && items.length ? `${listId}-opt-${active}` : undefined}
+          onChange={event => {
+            const query = event.target.value;
+            textRef.current = query;
+            setText(query);
+            setFeedback('');
+            if (!composing.current) applyQuery(query);
+          }}
+          onCompositionStart={() => { composing.current = true; }}
+          onCompositionEnd={event => {
+            composing.current = false;
+            applyQuery(event.currentTarget.value);
+          }}
+          onFocus={() => {
+            focused.current = true;
+            if (items.length) setOpen(true);
+            onFocusChange?.(true);
+          }}
+          onBlur={() => {
+            focused.current = false;
+            tabCycling.current = false;
+            onFocusChange?.(false);
+            setOpen(false);
+          }}
+          onKeyDown={event => {
+            if (composing.current || event.nativeEvent.isComposing || event.keyCode === 229 || !items.length) return;
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault();
+              if (listOpen) {
+                const direction = event.key === 'ArrowDown' ? 1 : -1;
+                tabCycling.current = false;
+                setActive(index => (index + direction + items.length) % items.length);
+              }
+              setOpen(true);
+            } else if (event.key === 'Escape' && listOpen) {
+              event.preventDefault();
+              tabCycling.current = false;
+              setOpen(false);
+            } else if (event.key === 'Tab' && listOpen && !tabCycling.current && !event.shiftKey) {
+              event.preventDefault();
+              const completed = displayName(items[active]);
+              tabCycling.current = true;
+              textRef.current = completed;
+              setText(completed);
+            }
+          }}
+        />
+        <button
+          className="btn"
+          type="submit"
+          disabled={disabled || submitting || !text.trim()}
+          onMouseDown={event => event.preventDefault()}
+        >
+          {submitting ? '提交中…' : buttonText}
+        </button>
+      </form>
+      {message && <div className="guess-input-feedback" role="status" aria-live="polite">{message}</div>}
+    </>
+  );
+}

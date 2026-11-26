@@ -28,11 +28,20 @@ export function searchEntries(entries, query) {
     .map(({ entry }) => entry);
 }
 
+/**
+ * @returns {{
+ *   band: 'match' | 'miss',
+ *   instrument: 'match' | 'close' | 'miss',
+ *   birthday: 'match' | 'close' | 'earlier' | 'later',
+ *   instrumentOverlap?: string[],
+ *   birthdayDay?: 'earlier' | 'later',
+ * }}
+ */
 export function characterComparison(guess, answer) {
   const guessedInstruments = new Set(guess.instruments);
   const answerInstruments = new Set(answer.instruments);
-  const overlap = [...guessedInstruments].filter((item) => answerInstruments.has(item)).length;
-  const sameInstruments = overlap === guessedInstruments.size && overlap === answerInstruments.size;
+  const overlap = [...guessedInstruments].filter((item) => answerInstruments.has(item));
+  const sameInstruments = overlap.length === guessedInstruments.size && overlap.length === answerInstruments.size;
 
   const [guessMonth, guessDay] = guess.birthday.split('-').map(Number);
   const [answerMonth, answerDay] = answer.birthday.split('-').map(Number);
@@ -45,8 +54,10 @@ export function characterComparison(guess, answer) {
 
   return {
     band: guess.band === answer.band ? 'match' : 'miss',
-    instrument: sameInstruments ? 'match' : overlap > 0 ? 'close' : 'miss',
+    instrument: sameInstruments ? 'match' : overlap.length > 0 ? 'close' : 'miss',
     birthday,
+    ...(!sameInstruments && overlap.length > 0 && { instrumentOverlap: overlap }),
+    ...(birthday === 'close' && { birthdayDay: answerDay < guessDay ? 'earlier' : 'later' }),
   };
 }
 

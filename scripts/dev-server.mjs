@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import worker from '../server/index.mjs';
 import { openLocalD1 } from './dev-d1.mjs';
+import { localSongPack } from './local-song-pack.mjs';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -18,6 +19,7 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.webm': 'audio/webm',
   '.avif': 'image/avif',
   '.ico': 'image/x-icon',
   '.jpg': 'image/jpeg',
@@ -26,8 +28,9 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.gz': 'application/gzip',
 };
-const excludedDirectories = new Set(['client', 'server', 'local-media']);
+const excludedDirectories = new Set(['client', 'react-ui', 'server', 'local-media']);
 
 function byteRange(header, size) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
@@ -39,6 +42,7 @@ function byteRange(header, size) {
 }
 
 export function localAssetBinding(root) {
+  const assetRoot = realpath(root).catch(() => null);
   return {
     async fetch(resource, init) {
       const request = resource instanceof Request && !init ? resource : new Request(resource, init);
@@ -57,8 +61,10 @@ export function localAssetBinding(root) {
       if (!type || excludedDirectories.has(parts[0]) || parts.some(part => part.startsWith('.'))) {
         return new Response('Not found', { status: 404 });
       }
-      const filename = await realpath(resolve(root, ...parts)).catch(() => null);
-      if (!filename?.startsWith(root + sep)) return new Response('Not found', { status: 404 });
+      const directory = await assetRoot;
+      if (!directory) return new Response('Not found', { status: 404 });
+      const filename = await realpath(resolve(directory, ...parts)).catch(() => null);
+      if (!filename?.startsWith(directory + sep)) return new Response('Not found', { status: 404 });
       const file = await stat(filename).catch(() => null);
       if (!file?.isFile()) return new Response('Not found', { status: 404 });
 
@@ -85,17 +91,32 @@ export function localAssetBinding(root) {
 
 async function main() {
   const { values } = parseArgs({
-    options: { port: { type: 'string', default: '8787' }, db: { type: 'string', default: ':memory:' } },
+    options: {
+      port: { type: 'string', default: '8787' },
+      db: { type: 'string', default: ':memory:' },
+      'assets-dir': { type: 'string' },
+      'song-pack': { type: 'string' },
+    },
   });
   const port = Number(values.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535 || values.port.trim() === '') {
     throw new RangeError('Expected --port to be an integer from 0 to 65535');
   }
 
+  const defaultAssets = fileURLToPath(new URL('../dist/client/', import.meta.url));
+  const assetRoot = await realpath(resolve(values['assets-dir'] ?? defaultAssets)).catch(() => null);
+  if (!assetRoot || (!values['assets-dir'] && !(await stat(resolve(assetRoot, 'index.html')).catch(() => null))?.isFile())) {
+    throw new Error('Missing preview assets. Run node scripts/build-worker.mjs or set --assets-dir.');
+  }
+  const assets = localAssetBinding(assetRoot);
+  const packRoot = values['song-pack'] && await realpath(resolve(values['song-pack']));
+  if (packRoot) await mkdir(resolve(packRoot, 'preview'), { recursive: true });
+  const getAssets = packRoot
+    ? localSongPack(assets, packRoot, localAssetBinding(resolve(packRoot, 'preview')))
+    : () => assets;
   const databasePath = values.db === ':memory:' ? values.db : resolve(values.db);
   if (databasePath !== ':memory:') await mkdir(dirname(databasePath), { recursive: true });
   const DB = await openLocalD1(databasePath);
-  const ASSETS = localAssetBinding(await realpath(fileURLToPath(new URL('../dist/', import.meta.url))));
   const host = '127.0.0.1';
   const server = createServer(async (incoming, outgoing) => {
     try {
@@ -107,7 +128,7 @@ async function main() {
         body,
         duplex: 'half',
       });
-      const response = await worker.fetch(request, { ASSETS, DB }, {
+      const response = await worker.fetch(request, { ASSETS: await getAssets(), DB }, {
         waitUntil(promise) {
           Promise.resolve(promise).catch(error => console.error(error));
         },

@@ -1,7 +1,8 @@
-"""Prepare one already-separated instrument stem for the deployed song quiz."""
+"""Prepare 15-second previews from already-separated stems for the song quiz."""
 
 import argparse
 import fcntl
+import hashlib
 import json
 import math
 import os
@@ -16,9 +17,13 @@ CATALOG = DIST / "data" / "songs.json"
 MANIFEST = DIST / "data" / "published-tracks.json"
 AUDIO_DIRECTORY = DIST / "audio" / "catalog"
 TRACKS = ("guitar", "bass", "drums")
-SAMPLE_RATE = 44_100
-MIN_SECONDS = 2
-MAX_SECONDS = 12
+SOURCE_TYPES = (".webm", ".wav", ".flac", ".m4a", ".mp3", ".opus", ".ogg", ".aac")
+PUBLISHED_PATH = re.compile(
+    r"\./audio/catalog/([a-z0-9][a-z0-9_.-]*\.(?:mp3|m4a|wav|ogg|flac|webm))",
+    re.IGNORECASE | re.ASCII,
+)
+SAMPLE_RATE = 48_000
+CLIP_SECONDS = 15
 
 
 def start_time(value):
@@ -31,26 +36,41 @@ def start_time(value):
     return seconds
 
 
-def validate_source(song_id, source):
+def validate_song(song_id):
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", song_id):
         raise ValueError(f"Invalid song ID: {song_id}")
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))["catalog"]
     if not any(song["id"] == song_id for song in catalog):
         raise ValueError(f"Unknown song ID: {song_id}")
-    if not source.is_file():
-        raise ValueError(f"Stem file not found: {source}")
+
+
+def stem_sources(track, source):
+    if track != "all":
+        if not source.is_file():
+            raise ValueError(f"Stem file not found: {source}")
+        return {track: source}
+
+    sources = {}
+    for instrument in TRACKS:
+        matches = [source / (instrument + extension) for extension in SOURCE_TYPES
+                   if (source / (instrument + extension)).is_file()]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one {instrument} stem in {source}, found {len(matches)}")
+        sources[instrument] = matches[0]
+    return sources
 
 
 def encode_track(ffmpeg, source, start, destination):
-    # Allow room for MP3 frame padding within the 12-second file limit.
-    clip_seconds = MAX_SECONDS - 0.06
+    first = round(start * SAMPLE_RATE)
+    frames = CLIP_SECONDS * SAMPLE_RATE
+    filters = f"aresample={SAMPLE_RATE},atrim=start_sample={first}:end_sample={first + frames},asetpts=PTS-STARTPTS"
     command = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-xerror"]
     subprocess.run(
         command + [
-            "-ss", f"{start:.6f}", "-i", str(source),
+            "-i", str(source),
             "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1",
-            "-t", str(clip_seconds), "-ar", str(SAMPLE_RATE),
-            "-c:a", "libmp3lame", "-b:a", "96k", str(destination),
+            "-af", filters, "-ar", str(SAMPLE_RATE), "-ac", "2",
+            "-c:a", "libopus", "-b:a", "128k", "-vbr", "on", "-bitexact", "-f", "webm", str(destination),
         ],
         check=True,
     )
@@ -62,61 +82,81 @@ def encode_track(ffmpeg, source, start, destination):
         check=True,
         stdout=subprocess.PIPE,
     )
-    seconds = len(decoded.stdout) / (2 * SAMPLE_RATE)
-    if not MIN_SECONDS <= seconds <= MAX_SECONDS:
+    if len(decoded.stdout) != 2 * frames:
+        seconds = len(decoded.stdout) / (2 * SAMPLE_RATE)
         raise ValueError(
-            f"Clip is {seconds:.3f} seconds long. "
-            f"Select a segment between {MIN_SECONDS} and {MAX_SECONDS} seconds."
+            f"Only {seconds:.3f} seconds available in {source.name} from {start:.3f}s. "
+            f"Choose a start with {CLIP_SECONDS} seconds of available audio."
         )
 
 
-def publish_track(song_id, track, encoded, destination):
+def publish_tracks(song_id, encoded_files):
+    destinations = {}
+    for track, encoded in encoded_files.items():
+        checksum = hashlib.sha256(encoded.read_bytes()).hexdigest()[:16]
+        destinations[track] = AUDIO_DIRECTORY / f"{song_id}-{track}-{checksum}.webm"
+
     # Lock the directory inode so replacing the JSON file keeps the lock valid.
     manifest_directory = os.open(MANIFEST.parent, os.O_RDONLY)
     try:
         fcntl.flock(manifest_directory, fcntl.LOCK_EX)
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {}
         tracks = manifest.setdefault(song_id, {})
-        relative_path = f"./{destination.relative_to(DIST).as_posix()}"
-        if tracks.get(track) == relative_path:
-            encoded.replace(destination)
-            return
-
-        tracks[track] = relative_path
+        replaced_paths = [tracks.get(track) for track in destinations]
+        tracks.update({track: f"./{destination.relative_to(DIST).as_posix()}"
+                       for track, destination in destinations.items()})
+        referenced_paths = {
+            path.casefold()
+            for song_tracks in manifest.values()
+            for path in song_tracks.values()
+            if isinstance(path, str)
+        }
         with TemporaryDirectory(prefix=".prepare-track-", dir=MANIFEST.parent) as directory:
             staged_manifest = Path(directory) / MANIFEST.name
             staged_manifest.write_text(
                 json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
             )
-            encoded.replace(destination)
+            # Existing references still point to completed files until the new manifest is in place.
+            for track, encoded in encoded_files.items():
+                encoded.replace(destinations[track])
             staged_manifest.replace(MANIFEST)
+        for path in replaced_paths:
+            if isinstance(path, str) and path.casefold() not in referenced_paths:
+                managed_path = PUBLISHED_PATH.fullmatch(path)
+                if managed_path:
+                    obsolete = AUDIO_DIRECTORY / managed_path[1]
+                    if obsolete.is_file() and not obsolete.is_symlink():
+                        obsolete.unlink(missing_ok=True)
     finally:
         os.close(manifest_directory)
+    return destinations
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("song_id")
-    parser.add_argument("track", choices=TRACKS)
-    parser.add_argument("source", type=Path)
+    parser.add_argument("track", choices=(*TRACKS, "all"))
+    parser.add_argument("source", type=Path, help="One full stem, or a directory of full stems with 'all'")
     parser.add_argument("--start", type=start_time, default=0.0, metavar="SECONDS")
     parser.add_argument("--ffmpeg", default="ffmpeg", metavar="PATH")
     args = parser.parse_args()
     source = args.source.expanduser().resolve()
 
     try:
-        validate_source(args.song_id, source)
+        validate_song(args.song_id)
+        sources = stem_sources(args.track, source)
         AUDIO_DIRECTORY.mkdir(parents=True, exist_ok=True)
-        destination = AUDIO_DIRECTORY / f"{args.song_id}-{args.track}.mp3"
         with TemporaryDirectory(prefix=".prepare-track-", dir=AUDIO_DIRECTORY) as directory:
-            encoded = Path(directory) / destination.name
-            encode_track(args.ffmpeg, source, args.start, encoded)
-            publish_track(args.song_id, args.track, encoded, destination)
+            encoded_files = {track: Path(directory) / (track + ".webm") for track in sources}
+            for track, stem in sources.items():
+                encode_track(args.ffmpeg, stem, args.start, encoded_files[track])
+            destinations = publish_tracks(args.song_id, encoded_files)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Unable to publish track: {error}\n")
 
-    print(f"Prepared {destination}")
+    for destination in destinations.values():
+        print(f"Prepared {destination}")
 
 
 if __name__ == "__main__":

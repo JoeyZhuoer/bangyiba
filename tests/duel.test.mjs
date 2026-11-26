@@ -54,6 +54,27 @@ test('live views include only own guesses and aggregate opponent progress', () =
   assert.equal(ended.round.reason, 'correct');
 });
 
+test('detailed clues stay private during play and do not alias the duel state', () => {
+  const entries = [
+    { ...characters[0], instruments: ['guitar', 'vocals'], birthday: '06-15' },
+    { ...characters[1], instruments: ['guitar', 'bass'], birthday: '06-18' },
+  ];
+  const duel = createDuel({ ...options, entries, mode: 'character', bestOf: 1, players });
+  const guessed = guess(duel, 'alice', entries[1].id, { entries });
+  const expected = {
+    band: 'match', instrument: 'close', birthday: 'close',
+    instrumentOverlap: ['guitar'], birthdayDay: 'earlier',
+  };
+  const ownFeedback = duelView(guessed, { playerId: 'alice' }).round.myGuesses[0].feedback;
+  assert.deepEqual(ownFeedback, expected);
+  assert.equal(Object.hasOwn(duelView(guessed, { playerId: 'bob' }).round, 'opponentGuesses'), false);
+  ownFeedback.instrumentOverlap.push('drums');
+  assert.deepEqual(duelView(guessed, { playerId: 'alice' }).round.myGuesses[0].feedback, expected);
+
+  const finished = guess(guessed, 'bob', entries[0].id, { entries });
+  assert.deepEqual(duelView(finished, { playerId: 'bob' }).round.opponentGuesses[0].feedback, expected);
+});
+
 test('first correct guess is atomic and the first player to clinch ends the series', () => {
   let duel = createCharacterDuel(3);
   const firstAnswer = duel.round.answerId;
@@ -132,15 +153,51 @@ test('forfeiting an active round or intermission awards the series to the oppone
   assert.deepEqual(betweenForfeit.players.map(player => player.score), [1, 0]);
 });
 
-test('song answers require a playable stem but any official title may be guessed', () => {
+test('new song rounds unlock the same clip in three stages for each player', () => {
+  const entries = [
+    { id: 'partial-song', tracks: { drums: './audio/catalog/drums.mp3' } },
+    { id: 'complete-song', tracks: {
+      drums: './audio/catalog/drums.mp3',
+      bass: './audio/catalog/bass.mp3',
+      guitar: './audio/catalog/guitar.mp3',
+    } },
+    { id: 'other-title' },
+    { id: 'last-title' },
+  ];
+  let duel = createDuel({ ...options, mode: 'song', bestOf: 1, players, entries });
+  assert.equal(duel.round.answerId, 'complete-song');
+  const roundFor = playerId => duelView(duel, { playerId }).round;
+  const tryGuess = (playerId, id) => guess(duel, playerId, id, { entries });
+  assert.equal(roundFor('alice').guessLimit, 3);
+  assert.equal(roundFor('alice').clipLength, 15);
+  assert.deepEqual(roundFor('alice').tracks, ['drums']);
+  assert.strictEqual(tryGuess('alice', 'unknown-title'), duel);
+
+  duel = tryGuess('alice', 'partial-song');
+  assert.deepEqual(roundFor('alice').tracks, ['drums', 'bass']);
+  assert.deepEqual(roundFor('bob').tracks, ['drums']);
+  assert.strictEqual(tryGuess('alice', 'partial-song'), duel);
+  duel = tryGuess('alice', 'other-title');
+  assert.equal(roundFor('alice').clipLength, 15);
+  assert.deepEqual(roundFor('alice').tracks, ['drums', 'bass', 'guitar']);
+  duel = tryGuess('alice', 'last-title');
+  assert.strictEqual(tryGuess('alice', 'complete-song'), duel);
+  duel = tryGuess('bob', 'complete-song');
+  assert.equal(duel.winnerId, 'bob');
+  assert.deepEqual(roundFor('bob').tracks, ['drums']);
+});
+
+test('legacy song rounds retain the single stem and progressive clip length', () => {
   const entries = [
     { id: 'title-without-audio' },
     { id: 'playable-title', tracks: { bass: './audio/catalog/bass.mp3' } },
   ];
-  let duel = createDuel({ ...options, mode: 'song', bestOf: 1, players, entries });
+  let duel = createDuel({ ...options, mode: 'song', bestOf: 1, players, entries, legacySong: true });
   assert.equal(duel.round.track, 'bass');
   assert.equal(duel.round.answerId, 'playable-title');
   assert.equal(duelView(duel, { playerId: 'alice' }).round.clipLength, 2);
+  assert.equal(duelView(duel, { playerId: 'alice' }).round.guessLimit, 4);
+  assert.deepEqual(duelView(duel, { playerId: 'alice' }).round.tracks, ['bass']);
   duel = guess(duel, 'alice', 'title-without-audio', { entries });
   assert.deepEqual(duelView(duel, { playerId: 'alice' }).round.myGuesses, [{
     entryId: 'title-without-audio', feedback: { correct: false },
