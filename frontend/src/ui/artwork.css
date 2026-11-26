@@ -62,7 +62,8 @@
   line-height: 1;
   text-shadow: 0 1px 2px rgb(0 0 0 / 35%);
 }
-.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.avatar:has(img) { box-shadow: inset 0 0 0 2px rgb(255 255 255 / 22%), 0 0 0 1px color-mix(in oklab, var(--item-shade, var(--band-shade)) 40%, transparent); }
 .avatar[data-size='sm'] { --avatar-size: 1.75rem; }
 .avatar[data-size='lg'] { --avatar-size: 3.75rem; }
 
