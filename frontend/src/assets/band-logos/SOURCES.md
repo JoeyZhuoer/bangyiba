@@ -13,9 +13,9 @@
 | RAISE A SUILEN | `raise-a-suilen.svg` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/images/common/logo_raise-a-suilen.svg) |
 | MyGO!!!!! | `mygo.svg` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/images/common/logo_mygo.svg) |
 | Ave Mujica | `ave-mujica.webp` | [原图](https://bang-dream.com/wordpress/wp-content/themes/bangdream-portal/assets/webp/common/artist/btn_logo_avemujica.webp) |
-| 梦限大MewType | `yumemita.svg` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/logo_yumemita_white.svg) |
-| millsage | `millsage.svg` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/logo_millsage_white.svg) |
-| 一家 Dumb Rock! | `ikka-dumb-rock.svg` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/logo_ikka-dumb-rock_white.svg) |
+| 梦限大MewType | `yumemita.svg` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/logo_yumemita.svg) |
+| millsage | `millsage.svg` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/logo_millsage.svg) |
+| 一家 Dumb Rock! | `ikka-dumb-rock.svg` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/logo_ikka-dumb-rock.svg) |
 
 ## 曲池标志
 

@@ -11,8 +11,8 @@ const files = import.meta.glob<string>('./assets/band-logos/*.{svg,png,webp,avif
   eager: true, import: 'default', query: '?url&no-inline',
 });
 const logos = new Map(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')), url]));
-// 白色字形的官方标志，在浅色背景上需要垫一块深色底板。
-const LIGHT_INK = new Set<LogoBand>(['yumemita', 'millsage', 'ikka-dumb-rock']);
+// 白色字形的官方标志需要在浅色背景上垫一块深色底板。目前所有标志都用彩色版本，集合为空。
+const LIGHT_INK = new Set<LogoBand>();
 
 // 可选的角色立绘：把 <角色 id>.webp 等放进 assets/characters/ 即会替代字母头像。
 const portraitFiles = import.meta.glob<string>('./assets/characters/*.{webp,png,jpg,avif}', {
