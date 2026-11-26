@@ -2,17 +2,16 @@ import { Code2, Disc3, Swords, User } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, isSongPool, normalizeCharacterPool, playableSongCount } from '../../dist/song-pools.mjs';
-import Appearance, { initialBandTheme } from './Appearance';
-import BandArtwork, { type BandTheme } from './BandArtwork';
+import Appearance, { BandThemeOptions, initialBandTheme, saveBandTheme, THEME_OPTIONS } from './Appearance';
+import BandArtwork, { type BandTheme, CharacterAvatar } from './BandArtwork';
+import { BAND_NAMES, INSTRUMENT_NAMES } from '../../dist/bands.mjs';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
 import Online from './Online';
 import Solo, { previousCharacterPool } from './Solo';
 import PoolLobby from './SongLobby';
 import type { QuizCatalog, QuizMode } from './types';
-import './styles/index.css';
-import './band-style.css';
-import './bang-ui.css';
+import './ui/index.css';
 
 const ROUTES = ['home', 'character', 'daily', 'song', 'online'] as const;
 type Route = { view: typeof ROUTES[number]; pool?: string };
@@ -39,25 +38,61 @@ async function loadAsset<T>(name: string): Promise<T> {
   return response.json();
 }
 
-function Home({ nav, withAudio, band }: { nav: ReactNode; withAudio: boolean; band: BandTheme }) {
-  const go = (route: string) => { location.hash = route; };
+function Home({ nav, band, onBandChange, catalog }: {
+  nav: ReactNode; band: BandTheme; onBandChange: (band: BandTheme) => void; catalog: QuizCatalog;
+}) {
+  const songCount = playableSongCount(catalog.songs.catalog, catalog.published, 'all');
+  const bandCount = Object.keys(BAND_NAMES).length;
+  const roster = band === 'blast' ? [] : catalog.characters.filter(entry => entry.band === band);
+  const theme = THEME_OPTIONS[band];
 
-  return <Page title="邦多利" className="home-page" nav={nav} showHome={false}>
-    <div className={band === 'blast' ? 'home-hero' : 'home-hero bang-band-hero'}>
-      <h1>邦一把</h1>
-      <BandArtwork band={band} />
-    </div>
-    <nav className="menu-grid bang-menu-grid" aria-label="开始游戏">
-      <MenuCard title="猜角色" color="#78db9f" icon={<User size={22} />} onClick={() => go('character')} />
-      <MenuCard title="分轨猜曲" subtitle={withAudio ? undefined : '音轨准备中'} color="#f48db4" icon={<Disc3 size={22} />} onClick={() => go('song')} />
-      <MenuCard title="联机对战" color="#ad99f1" icon={<Swords size={22} />} onClick={() => go('online')} />
+  return <Page title="邦一把" isHome className="home-page" nav={nav}>
+    <section className="home-hero" aria-labelledby="home-title">
+      <div className="home-hero-copy">
+        <p className="eyebrow">{band === 'blast' ? 'BanG Dream! 猜谜游戏' : theme.name}</p>
+        <h1 id="home-title" className="home-title">邦一把</h1>
+        <p className="home-lede">猜角色、听分轨、和朋友联机对战。</p>
+        <dl className="home-stats">
+          <div><dt>乐队</dt><dd>{bandCount}</dd></div>
+          <div><dt>角色</dt><dd>{catalog.characters.length}</dd></div>
+          <div><dt>分轨曲</dt><dd>{songCount}</dd></div>
+        </dl>
+      </div>
+      <div className="home-hero-art">
+        <BandArtwork band={band} />
+        {roster.length > 0 ? <ul className="home-roster" aria-label={theme.name + ' 成员'}>
+          {roster.map(entry => <li key={entry.id}>
+            <CharacterAvatar entry={entry} />
+            <span className="home-roster-name">{entry.zh}</span>
+            <span className="home-roster-role">{(entry.instruments ?? []).map(role => INSTRUMENT_NAMES[role] ?? role).join(' · ')}</span>
+          </li>)}
+        </ul> : <div className="home-cast" aria-hidden="true">
+          {catalog.characters.map(entry => <CharacterAvatar key={entry.id} entry={entry} size="sm" />)}
+        </div>}
+      </div>
+    </section>
+    <nav className="home-modes" aria-label="开始游戏">
+      <MenuCard href="#character" title="猜角色" color="#5ed39b" icon={<User size={26} />}
+        description="六次机会，按乐队、担当和生日逐步锁定答案。"
+        meta={catalog.characters.length + ' 位角色'} tags={['乐队', '担当', '生日']} />
+      <MenuCard href="#song" title="分轨猜曲" color="#f48db4" icon={<Disc3 size={26} />}
+        description="同一段 15 秒，猜错一次多一条音轨。"
+        meta={songCount ? songCount + ' 首' : '音轨准备中'} tags={['鼓', '+ 贝斯', '+ 吉他']} />
+      <MenuCard href="#online" title="联机对战" color="#a993f2" icon={<Swords size={26} />}
+        description="房间码邀请好友，或按玩法和题池随机匹配。"
+        meta="双人" tags={['BO1', 'BO3', 'BO5', 'BO7']} />
     </nav>
+    <section className="home-bands" aria-labelledby="home-bands-title">
+      <h2 id="home-bands-title" className="section-title">乐队主题<span className="muted">选择后整站换色</span></h2>
+      <BandThemeOptions band={band} onBandChange={onBandChange} className="band-strip" />
+    </section>
   </Page>;
 }
 
 function App() {
   const [route, setRoute] = useState(routeFromLocation);
-  const [band, setBand] = useState(initialBandTheme);
+  const [band, setBandState] = useState(initialBandTheme);
+  const setBand = (next: BandTheme) => { setBandState(next); saveBandTheme(next); };
   const [catalog, setCatalog] = useState<QuizCatalog>();
   const [dataError, setDataError] = useState(false);
 
@@ -104,22 +139,21 @@ function App() {
   }, [pickerView, route.pool, catalog, activePool]);
 
   const nav = <>
-    <a className="btn btn-ghost btn-sm bang-code-link" href={SOURCE} aria-label="源代码 · AGPL-3.0">
+    <a className="btn btn-ghost btn-sm" href={SOURCE} aria-label="源代码 · AGPL-3.0" title="源代码 · AGPL-3.0">
       <Code2 size={16} aria-hidden="true" /><span className="btn-text">源代码</span>
     </a>
     <Appearance band={band} onBandChange={setBand} />
   </>;
-  if (!catalog) return <Page title="邦一把" nav={nav} showHome={false}>
+  if (!catalog) return <Page title="邦一把" nav={nav} isHome>
     <p className="page-loading" role="status">{dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…'}</p>
   </Page>;
 
   if (route.view === 'online') return <Online {...catalog} nav={nav} />;
   if (route.view === 'home') {
-    const withAudio = playableSongCount(catalog.songs.catalog, catalog.published, 'all') > 0;
-    return <Home nav={nav} withAudio={withAudio} band={band} />;
+    return <Home nav={nav} band={band} onBandChange={setBand} catalog={catalog} />;
   }
   if (pickerView && !activePool) return <PoolLobby key={pickerView} mode={pickerView} nav={nav}
-    countEntries={id => poolCount(catalog, pickerView, id)}
+    countEntries={id => poolCount(catalog, pickerView, id)} characters={catalog.characters}
     initialPool={pickerView === 'character' ? previousCharacterPool(catalog.characters) : 'all'} />;
   return <Solo key={route.view + '/' + (activePool ?? '')} {...catalog} nav={nav} view={route.view} pool={activePool} />;
 }

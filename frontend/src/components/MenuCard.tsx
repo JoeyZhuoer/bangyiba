@@ -1,31 +1,31 @@
 // Adapted from csgofriberg client/src/components/MenuCard.tsx at 4ef158e (AGPL-3.0).
 import type { CSSProperties, ReactNode } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 interface Props {
   title: string;
-  subtitle?: ReactNode;
-  icon?: ReactNode;
+  description: ReactNode;
+  href: string;
+  icon: ReactNode;
   color: string;
-  onClick: () => void;
-  disabled?: boolean;
+  tags?: readonly string[];
+  meta?: ReactNode;
 }
 
-export default function MenuCard({ title, subtitle, icon, color, onClick, disabled }: Props) {
+export default function MenuCard({ title, description, href, icon, color, tags, meta }: Props) {
   return (
-    <button
-      type="button"
-      className="menu-card"
-      style={{ '--menu-color': color, textAlign: 'start' } as CSSProperties}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {icon && <span className="menu-icon" aria-hidden="true">{icon}</span>}
-      <span className="menu-copy">
-        <span className="menu-label">{title}</span>
-        {subtitle && <span className="menu-description">{subtitle}</span>}
+    <a className="mode-card" href={href} style={{ '--mode-color': color } as CSSProperties}>
+      <span className="mode-card-watermark" aria-hidden="true">{icon}</span>
+      <span className="mode-card-top">
+        <span className="mode-card-icon" aria-hidden="true">{icon}</span>
+        {meta && <span className="mode-card-meta">{meta}</span>}
       </span>
-      <ArrowUpRight className="menu-arrow" size={18} aria-hidden="true" />
-    </button>
+      <span className="mode-card-title">{title}</span>
+      <span className="mode-card-desc">{description}</span>
+      <span className="mode-card-foot">
+        {tags && <span className="mode-card-tags">{tags.map(tag => <span key={tag}>{tag}</span>)}</span>}
+        <ArrowRight className="mode-card-arrow" size={20} aria-hidden="true" />
+      </span>
+    </a>
   );
 }

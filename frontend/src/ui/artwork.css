@@ -1,0 +1,111 @@
+/* 官方标志保持原色与透明背景，只在对比不足时加描边或底板。 */
+:root[data-tone='dark'] [data-logo-ink='dark'] { --logo-filter: drop-shadow(0 0 1px rgb(255 255 255 / 70%)); }
+:root[data-tone='light'] [data-logo-ink='light'] { --logo-plate: color-mix(in oklab, var(--band-shade) 70%, #1b1420); }
+
+.logo-chip {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 1.6rem;
+  padding: 2px 3px;
+  border-radius: var(--r-xs);
+  background: var(--logo-plate, transparent);
+}
+.logo-chip img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: var(--logo-filter, none);
+}
+
+.band-lockup {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--logo-plate, transparent);
+}
+.band-lockup-logo {
+  display: block;
+  width: 100%;
+  height: clamp(5.5rem, 11vw, 9.5rem);
+  object-fit: contain;
+  filter: var(--logo-filter, none) drop-shadow(0 10px 24px color-mix(in oklab, var(--band-shade) 35%, transparent));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .band-lockup { animation: lockup-in var(--dur-slow) var(--ease-out) both; }
+  @keyframes lockup-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  }
+}
+
+/* 角色头像：有立绘时显示立绘，否则用名字首字和乐队色。 */
+.avatar {
+  --avatar-size: 2.25rem;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  overflow: hidden;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 35%), transparent 55%),
+    linear-gradient(145deg, var(--item-bright, var(--accent)), var(--item-shade, var(--band-shade)));
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 22%);
+  color: #fff;
+  font-weight: 800;
+  font-size: calc(var(--avatar-size) * 0.44);
+  line-height: 1;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 35%);
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar[data-size='sm'] { --avatar-size: 1.75rem; }
+.avatar[data-size='lg'] { --avatar-size: 3.75rem; }
+
+/* 主题选择 */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--sp-2);
+}
+.theme-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: 3rem;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+.theme-option::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: var(--sp-3);
+  inset-inline-end: var(--sp-3);
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--option-color);
+  opacity: 0.55;
+}
+.theme-option:hover { background: var(--surface-2); }
+.theme-option[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-softer);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.theme-option[aria-pressed='true']::after { opacity: 1; }
+.theme-option-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }

@@ -1,11 +1,12 @@
-import { Moon, Sun } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Moon, Palette, Sun, X } from 'lucide-react';
+import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { BAND_THEMES } from '../../dist/bands.mjs';
 import { BandGlyph, type BandTheme } from './BandArtwork';
-import blastCss from './styles/blast.css?inline';
 
-const CLASSIC = { name: '经典 Blast', bright: '#d9ff3f', shade: '#566800' };
-const OPTIONS = { blast: CLASSIC, ...BAND_THEMES };
+// 'blast' 是历史存档里的默认主题 ID，保留以兼容已保存的选择。
+export const DEFAULT_THEME = { name: '邦多利', bright: '#ff5a7a', shade: '#a3173f' };
+export const THEME_OPTIONS: Record<BandTheme, { name: string; bright: string; shade: string }> = { blast: DEFAULT_THEME, ...BAND_THEMES };
+export type Tone = 'dark' | 'light';
 
 function read(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -17,62 +18,77 @@ function store(key: string, value: string) {
 
 export function initialBandTheme(): BandTheme {
   const saved = read('bangyiba.band');
-  return saved && Object.hasOwn(OPTIONS, saved) ? saved as BandTheme : 'blast';
+  return saved && Object.hasOwn(THEME_OPTIONS, saved) ? saved as BandTheme : 'blast';
+}
+
+export function saveBandTheme(band: BandTheme) {
+  store('bangyiba.band', band);
+}
+
+function initialTone(): Tone {
+  return read('bangyiba.theme') === 'light' ? 'light' : 'dark';
+}
+
+export function BandThemeOptions({ band, onBandChange, className = 'theme-grid' }: {
+  band: BandTheme; onBandChange: (band: BandTheme) => void; className?: string;
+}) {
+  return (
+    <div className={className} role="group" aria-label="乐队主题">
+      {(Object.keys(THEME_OPTIONS) as BandTheme[]).map(id => (
+        <button type="button" className="theme-option" key={id} data-band-choice={id}
+          aria-pressed={id === band} onClick={() => onBandChange(id)}
+          style={{ '--option-color': THEME_OPTIONS[id].bright } as CSSProperties}>
+          <BandGlyph band={id} />
+          <span className="theme-option-name">{THEME_OPTIONS[id].name}</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export default function Appearance({ band, onBandChange }: { band: BandTheme; onBandChange: (band: BandTheme) => void }) {
   const picker = useRef<HTMLDialogElement>(null);
-  const [tone, setTone] = useState(() => read('bangyiba.theme') === 'light' ? 'light' : 'dark');
-  const active = OPTIONS[band];
+  const [tone, setTone] = useState<Tone>(initialTone);
+  const active = THEME_OPTIONS[band];
 
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.dataset.theme = tone === 'dark' ? 'blast' : 'light';
+    root.dataset.tone = tone;
     root.dataset.band = band;
     root.style.setProperty('--band-bright', active.bright);
     root.style.setProperty('--band-shade', active.shade);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (meta) meta.content = band === 'blast' ? (tone === 'dark' ? '#160a13' : '#f3f0ea') : active.shade;
+    if (meta) meta.content = tone === 'dark' ? '#120d16' : '#fbf9fc';
   }, [tone, band, active]);
 
-  function chooseTone(value: 'dark' | 'light') {
+  function chooseTone(value: Tone) {
     setTone(value);
     store('bangyiba.theme', value);
   }
 
-  function chooseBand(value: BandTheme) {
-    onBandChange(value);
-    store('bangyiba.band', value);
-  }
-
   return <>
-    {tone === 'dark' && <style>{blastCss}</style>}
     <button type="button" className="btn btn-ghost btn-sm theme-toggle"
-      aria-label={'主题设置，当前' + active.name} onClick={() => picker.current?.showModal()}>
-      {band !== 'blast' ? <BandGlyph band={band} /> :
-        tone === 'dark' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+      aria-label={'主题设置，当前' + active.name + (tone === 'dark' ? '深色' : '浅色')}
+      onClick={() => picker.current?.showModal()}>
+      {band !== 'blast' ? <BandGlyph band={band} /> : <Palette size={16} aria-hidden="true" />}
       <span className="btn-text">主题</span>
     </button>
-    <dialog ref={picker} className="bang-dialog" aria-labelledby="band-theme-heading">
-      <header>
+    <dialog ref={picker} className="dialog" aria-labelledby="band-theme-heading"
+      onClick={event => { if (event.target === event.currentTarget) picker.current?.close(); }}>
+      <header className="dialog-header">
         <h2 id="band-theme-heading">主题</h2>
-        <form method="dialog"><button className="btn btn-ghost btn-sm">关闭</button></form>
+        <form method="dialog"><button className="btn btn-ghost btn-sm btn-icon" aria-label="关闭"><X size={18} aria-hidden="true" /></button></form>
       </header>
-      <div className="bang-tone-controls" role="group" aria-label="明暗">
-        <button className="btn btn-ghost btn-sm" type="button" aria-pressed={tone === 'dark'} onClick={() => chooseTone('dark')}>深色</button>
-        <button className="btn btn-ghost btn-sm" type="button" aria-pressed={tone === 'light'} onClick={() => chooseTone('light')}>浅色</button>
-      </div>
-      <div className="band-theme-grid" role="group" aria-label="乐队主题">
-        {Object.entries(OPTIONS).map(([id, theme]) => (
-          <button type="button" className="band-theme-option" key={id} data-band-choice={id}
-            aria-pressed={id === band} onClick={() => chooseBand(id as BandTheme)}>
-            {id === 'blast' ?
-              <span className="band-theme-swatch" aria-hidden="true"
-                style={{ background: 'linear-gradient(120deg, ' + theme.bright + ' 0 49%, ' + theme.shade + ' 50%)' }} /> :
-              <BandGlyph band={id as BandTheme} />}
-            {theme.name}
+      <div className="dialog-body">
+        <div className="segmented tone-switch" role="group" aria-label="明暗">
+          <button type="button" aria-pressed={tone === 'dark'} onClick={() => chooseTone('dark')}>
+            <Moon size={16} aria-hidden="true" />深色
           </button>
-        ))}
+          <button type="button" aria-pressed={tone === 'light'} onClick={() => chooseTone('light')}>
+            <Sun size={16} aria-hidden="true" />浅色
+          </button>
+        </div>
+        <BandThemeOptions band={band} onBandChange={onBandChange} />
       </div>
     </dialog>
   </>;

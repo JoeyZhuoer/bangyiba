@@ -1,0 +1,97 @@
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+* { -webkit-tap-highlight-color: transparent; }
+
+/* 1920px 以上按视口等比放大根字号；以下沿用用户默认字号，浏览器缩放仍然生效。 */
+html { font-size: clamp(100%, 0.833333vw, 400%); }
+
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+html,
+body { background-color: var(--bg, #0b0910); }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background:
+    radial-gradient(60rem 30rem at 8% -10%, var(--bg-glow), transparent 70%),
+    radial-gradient(40rem 24rem at 100% 0%, color-mix(in oklab, var(--band-alt) 10%, transparent), transparent 70%),
+    var(--bg);
+}
+
+h1, h2, h3, h4, p { margin: 0; }
+h1, h2, h3 { line-height: 1.2; letter-spacing: -0.01em; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button, a, label { touch-action: manipulation; }
+a { color: var(--accent-text); }
+img { max-width: 100%; }
+
+::selection { background: var(--accent-soft); }
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.muted { color: var(--text-3); }
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: var(--sp-3);
+  z-index: 300;
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: top var(--dur) var(--ease);
+}
+.skip-link:focus { top: var(--sp-3); }
+
+.eyebrow {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

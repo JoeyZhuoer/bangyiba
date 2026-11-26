@@ -1,11 +1,18 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="blast" data-band="blast">
+<html lang="zh-CN" data-tone="dark" data-band="blast">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-    <meta name="theme-color" content="#160a13">
+    <meta name="theme-color" content="#120d16">
     <meta name="description" content="邦多利角色猜谜、每日挑战、分轨猜曲和多人房间。">
     <title>邦一把</title>
+    <script>
+      try {
+        if (localStorage.getItem('bangyiba.theme') === 'light') document.documentElement.dataset.tone = 'light';
+        var band = localStorage.getItem('bangyiba.band');
+        if (band && /^[a-z-]+$/.test(band)) document.documentElement.dataset.band = band;
+      } catch (error) { /* Default theme. */ }
+    </script>
   </head>
   <body>
     <noscript>请启用 JavaScript 继续。</noscript>

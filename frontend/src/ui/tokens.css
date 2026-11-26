@@ -1,0 +1,214 @@
+/*
+ * 邦一把设计令牌。
+ * 主题由两组属性驱动：data-tone（dark / light）决定明暗，data-band 决定乐队配色。
+ * Appearance.tsx 会把当前乐队的 --band-bright / --band-shade 写到根元素上，
+ * 其余颜色全部从这两个值派生，切换乐队时整站（含首页入口卡）一起换色。
+ */
+:root {
+  --band-bright: #ff5a7a;
+  --band-shade: #a3173f;
+  --band-alt: #5b8cff;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif;
+  --font-display: 'Avenir Next', 'Futura', 'Trebuchet MS', var(--font-sans);
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', monospace;
+
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.75rem;
+  --fs-3xl: clamp(1.9rem, 1.2rem + 2.6vw, 2.75rem);
+  --fs-hero: clamp(3rem, 1.6rem + 6vw, 6rem);
+
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.25rem;
+  --sp-6: 1.5rem;
+  --sp-8: 2rem;
+  --sp-10: 2.5rem;
+  --sp-12: 3rem;
+
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  --control-h: 2.75rem;
+  --control-h-sm: 2.25rem;
+  --control-h-lg: 3.25rem;
+
+  --page-inline: clamp(1rem, 4vw, 2.5rem);
+  --content-max: 68rem;
+  --dock-max: 52rem;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 320ms;
+
+  --clue-correct: #1f9d63;
+  --clue-close: #d48806;
+  --clue-wrong: #8a8191;
+}
+
+/* ---------- 深色 ---------- */
+:root[data-tone='dark'] {
+  color-scheme: dark;
+  --bg: color-mix(in oklab, var(--band-shade) 15%, #0b0910);
+  --bg-glow: color-mix(in oklab, var(--band-bright) 18%, transparent);
+  --chrome: color-mix(in oklab, color-mix(in oklab, var(--band-shade) 20%, #110e17) 88%, transparent);
+  --surface: color-mix(in oklab, var(--band-shade) 20%, #15121c);
+  --surface-2: color-mix(in oklab, var(--band-shade) 28%, #1c1825);
+  --surface-3: color-mix(in oklab, var(--band-shade) 38%, #25202f);
+  --line: color-mix(in oklab, var(--band-bright) 14%, #2c2736);
+  --line-strong: color-mix(in oklab, var(--band-bright) 42%, #3b3446);
+  --text: #f7f3fa;
+  --text-2: #c8bfd1;
+  --text-3: #988ea4;
+  --accent: var(--band-bright);
+  --accent-hover: color-mix(in oklab, var(--band-bright) 82%, white);
+  --accent-ink: #140f19;
+  --accent-text: color-mix(in oklab, var(--band-bright) 82%, white);
+  --accent-soft: color-mix(in oklab, var(--band-bright) 16%, transparent);
+  --accent-softer: color-mix(in oklab, var(--band-bright) 8%, transparent);
+  --focus: color-mix(in oklab, var(--band-bright) 70%, white);
+  --scrim: rgb(8 6 12 / 72%);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 30%), 0 6px 18px rgb(0 0 0 / 22%);
+  --shadow-2: 0 24px 60px rgb(0 0 0 / 50%);
+  --pattern-ink: color-mix(in oklab, var(--band-bright) 11%, transparent);
+  --pattern-ink-2: color-mix(in oklab, var(--band-alt) 12%, transparent);
+
+  --clue-correct-bg: color-mix(in oklab, var(--clue-correct) 34%, #15121c);
+  --clue-correct-fg: #d3f8e4;
+  --clue-close-bg: color-mix(in oklab, var(--clue-close) 34%, #15121c);
+  --clue-close-fg: #ffe9c2;
+  --clue-wrong-bg: color-mix(in oklab, var(--surface-2) 90%, white 4%);
+  --clue-wrong-fg: var(--text-2);
+  --warn: #ffb547;
+  --danger: #ff6b7f;
+  --success: #4ad395;
+}
+
+/* ---------- 浅色 ---------- */
+:root[data-tone='light'] {
+  color-scheme: light;
+  --bg: color-mix(in oklab, var(--band-bright) 12%, #fbf9fc);
+  --bg-glow: color-mix(in oklab, var(--band-bright) 26%, transparent);
+  --chrome: color-mix(in oklab, color-mix(in oklab, var(--band-bright) 6%, #ffffff) 88%, transparent);
+  --surface: color-mix(in oklab, var(--band-bright) 3%, #ffffff);
+  --surface-2: color-mix(in oklab, var(--band-bright) 10%, #ffffff);
+  --surface-3: color-mix(in oklab, var(--band-bright) 20%, #ffffff);
+  --line: color-mix(in oklab, var(--band-shade) 14%, #e7e1e9);
+  --line-strong: color-mix(in oklab, var(--band-shade) 50%, #d6ced9);
+  --text: #1c1520;
+  --text-2: #554a5c;
+  --text-3: #7d7285;
+  --accent: var(--band-bright);
+  --accent-hover: color-mix(in oklab, var(--band-bright) 85%, var(--band-shade));
+  --accent-ink: color-mix(in oklab, var(--band-shade) 45%, #120c15);
+  --accent-text: color-mix(in oklab, var(--band-shade) 88%, black);
+  --accent-soft: color-mix(in oklab, var(--band-bright) 24%, transparent);
+  --accent-softer: color-mix(in oklab, var(--band-bright) 12%, transparent);
+  --focus: var(--band-shade);
+  --scrim: rgb(28 21 32 / 46%);
+  --shadow-1: 0 1px 2px rgb(40 20 40 / 8%), 0 6px 18px rgb(40 20 40 / 7%);
+  --shadow-2: 0 24px 60px rgb(40 20 40 / 22%);
+  --pattern-ink: color-mix(in oklab, var(--band-shade) 9%, transparent);
+  --pattern-ink-2: color-mix(in oklab, var(--band-alt) 11%, transparent);
+
+  --clue-correct-bg: #d7f4e4;
+  --clue-correct-fg: #0b5c38;
+  --clue-close-bg: #ffecc7;
+  --clue-close-fg: #7a4a00;
+  --clue-wrong-bg: color-mix(in oklab, var(--band-shade) 5%, #f1eef2);
+  --clue-wrong-fg: var(--text-2);
+  --warn: #9a5800;
+  --danger: #c22a45;
+  --success: #0e7a4b;
+}
+
+/* ---------- 乐队纹样：只用 CSS 渐变绘制，作为背景点缀 ---------- */
+:root {
+  --band-motif: radial-gradient(circle at 12px 12px, var(--pattern-ink) 0 1.5px, transparent 2.5px);
+  --band-repeat: 28px 28px;
+}
+:root[data-band='blast'] {
+  --band-motif: conic-gradient(from 54deg at 22px 22px, var(--pattern-ink) 0 6%, transparent 6% 20%, var(--pattern-ink) 20% 26%, transparent 26%),
+    radial-gradient(circle at 52px 50px, var(--pattern-ink-2) 0 2px, transparent 3px);
+  --band-repeat: 72px 72px;
+}
+:root[data-band='poppin-party'] {
+  --band-motif: radial-gradient(circle at 15px 15px, var(--pattern-ink) 0 2px, transparent 3px),
+    conic-gradient(from 45deg at 41px 40px, transparent 0 24%, var(--pattern-ink-2) 25% 26%, transparent 27% 49%, var(--pattern-ink) 50% 51%, transparent 52% 74%, var(--pattern-ink) 75% 76%, transparent 77%);
+  --band-repeat: 72px 72px;
+}
+:root[data-band='afterglow'] {
+  --band-alt: #f9a265;
+  --band-motif: repeating-linear-gradient(121deg, transparent 0 39px, var(--pattern-ink) 40px 42px, transparent 43px 74px, var(--pattern-ink-2) 75px 76px, transparent 78px 106px);
+  --band-repeat: auto;
+}
+:root[data-band='pastel-palettes'] {
+  --band-alt: #f291be;
+  --band-motif: radial-gradient(circle at 15px 13px, var(--pattern-ink) 0 3px, transparent 4px),
+    radial-gradient(circle at 44px 39px, var(--pattern-ink-2) 0 2px, transparent 3px);
+  --band-repeat: 62px 56px;
+}
+:root[data-band='roselia'] {
+  --band-alt: #c7669b;
+  --band-motif: repeating-radial-gradient(ellipse at 50% 100%, transparent 0 17px, var(--pattern-ink) 18px 19px, transparent 20px 30px),
+    radial-gradient(ellipse at 40% 90%, var(--pattern-ink-2) 0 3px, transparent 24px);
+  --band-repeat: 126px 68px;
+}
+:root[data-band='hello-happy-world'] {
+  --band-alt: #f48847;
+  --band-motif: conic-gradient(from 25deg at 50% 50%, var(--pattern-ink) 0 12.5%, transparent 13% 37.5%, var(--pattern-ink-2) 38% 50%, transparent 51% 75%, var(--pattern-ink) 76% 87%, transparent 88%);
+  --band-repeat: 62px 62px;
+}
+:root[data-band='morfonica'] {
+  --band-alt: #c9b6ff;
+  --band-motif: radial-gradient(ellipse 22px 9px at 13px 21px, transparent 80%, var(--pattern-ink) 85% 94%, transparent 100%),
+    radial-gradient(ellipse 22px 9px at 56px 21px, transparent 80%, var(--pattern-ink) 85% 94%, transparent 100%);
+  --band-repeat: 70px 46px;
+}
+:root[data-band='raise-a-suilen'] {
+  --band-alt: #a682fb;
+  --band-motif: repeating-linear-gradient(139deg, var(--pattern-ink) 0 2px, transparent 3px 32px, var(--pattern-ink-2) 33px 34px, transparent 35px 62px),
+    repeating-linear-gradient(45deg, transparent 0 72px, var(--pattern-ink-2) 73px 74px, transparent 75px 92px);
+  --band-repeat: auto;
+}
+:root[data-band='mygo'] {
+  --band-alt: #b6d7ff;
+  --band-motif: repeating-linear-gradient(161deg, transparent 0 36px, var(--pattern-ink) 37px, transparent 41px 80px),
+    repeating-linear-gradient(105deg, transparent 0 79px, var(--pattern-ink-2) 80px 81px, transparent 82px 145px);
+  --band-repeat: auto;
+}
+:root[data-band='ave-mujica'] {
+  --band-alt: #a154bc;
+  --band-motif: repeating-radial-gradient(ellipse at 50% 72%, transparent 0 11px, var(--pattern-ink) 12px 13px, transparent 14px 26px, var(--pattern-ink-2) 27px 28px, transparent 29px 37px);
+  --band-repeat: 124px 110px;
+}
+:root[data-band='yumemita'] {
+  --band-alt: #63dcfa;
+  --band-motif: repeating-linear-gradient(0deg, transparent 0 27px, var(--pattern-ink) 28px 29px, transparent 30px 54px),
+    repeating-linear-gradient(90deg, transparent 0 44px, var(--pattern-ink-2) 45px 46px, transparent 47px 66px);
+  --band-repeat: auto;
+}
+:root[data-band='millsage'] {
+  --band-alt: #9ad8ff;
+  --band-motif: radial-gradient(ellipse 6px 17px at 28px 27px, var(--pattern-ink) 0 76%, transparent 85%),
+    radial-gradient(ellipse 17px 6px at 28px 27px, var(--pattern-ink) 0 76%, transparent 85%);
+  --band-repeat: 76px 76px;
+}
+:root[data-band='ikka-dumb-rock'] {
+  --band-alt: #fc963c;
+  --band-motif: repeating-conic-gradient(from 45deg, transparent 0 150deg, var(--pattern-ink) 151deg 158deg, transparent 159deg 279deg, var(--pattern-ink-2) 280deg 291deg, transparent 292deg);
+  --band-repeat: 110px 80px;
+}

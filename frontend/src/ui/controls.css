@@ -1,0 +1,210 @@
+/* ---------- 按钮：主要 / 次要 / 幽灵，三档尺寸 ---------- */
+.btn {
+  --btn-bg: var(--surface-2);
+  --btn-fg: var(--text);
+  --btn-line: var(--line);
+  --btn-hover: var(--surface-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding: 0 var(--sp-5);
+  border: 1px solid var(--btn-line);
+  border-radius: var(--r-md);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.btn svg { flex-shrink: 0; }
+.btn:hover:not(:disabled) { background: var(--btn-hover); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+.btn:disabled { cursor: not-allowed; opacity: 0.45; }
+
+.btn-primary {
+  --btn-bg: var(--accent);
+  --btn-fg: var(--accent-ink);
+  --btn-line: transparent;
+  --btn-hover: var(--accent-hover);
+  box-shadow: 0 6px 18px -8px color-mix(in oklab, var(--accent) 80%, transparent);
+}
+.btn-primary:disabled { box-shadow: none; }
+.btn-secondary {
+  --btn-bg: var(--surface);
+  --btn-line: var(--line-strong);
+  --btn-hover: var(--surface-2);
+}
+.btn-ghost {
+  --btn-bg: transparent;
+  --btn-line: transparent;
+  --btn-fg: var(--text-2);
+  --btn-hover: var(--surface-2);
+}
+.btn-ghost:hover:not(:disabled) { color: var(--text); }
+.btn-caution { --btn-fg: var(--warn); }
+
+.btn-sm { min-height: var(--control-h-sm); padding: 0 var(--sp-3); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.btn-lg { min-height: var(--control-h-lg); padding: 0 var(--sp-8); font-size: var(--fs-lg); border-radius: var(--r-lg); }
+.btn-icon { width: var(--control-h); padding: 0; }
+.btn-sm.btn-icon { width: var(--control-h-sm); }
+.btn-block { width: 100%; }
+
+/* ---------- 输入框 ---------- */
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: max(16px, var(--fs-md)); /* iOS 小于 16px 会自动缩放页面 */
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.input::placeholder { color: var(--text-3); }
+.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.input:disabled { opacity: 0.55; }
+
+/* ---------- 卡片与徽标 ---------- */
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-2);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 1.5rem;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge-win { background: var(--clue-correct-bg); color: var(--clue-correct-fg); }
+.badge-lose { background: color-mix(in oklab, var(--danger) 22%, var(--surface)); color: var(--danger); }
+.badge-draw { background: var(--clue-close-bg); color: var(--clue-close-fg); }
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid color-mix(in oklab, var(--warn) 40%, var(--line));
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--warn) 10%, var(--surface));
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.spinner {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  flex-shrink: 0;
+  border: 2px solid color-mix(in oklab, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; border-top-color: color-mix(in oklab, currentColor 25%, transparent); border-right-color: currentColor; }
+}
+
+/* ---------- 对话框（主题设置） ---------- */
+.dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 2rem);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+}
+.dialog::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
+.dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.dialog-header h2 { font-size: var(--fs-xl); }
+.dialog-header form { margin: 0; }
+.dialog-body { display: grid; gap: var(--sp-5); padding: var(--sp-5); }
+
+/* 分段控件：一组互斥按钮（明暗切换、赛制等） */
+.segmented {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.segmented > button,
+.segmented > label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h-sm);
+  padding: 0 var(--sp-4);
+  border: 0;
+  border-radius: calc(var(--r-md) - 3px);
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.segmented > :hover { color: var(--text); }
+.segmented > button[aria-pressed='true'],
+.segmented > label:has(input:checked) {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-1), inset 0 -2px 0 var(--accent);
+}
+.segmented > label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.segmented > label:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.segmented input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+
+.btn-count {
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, currentColor 14%, transparent);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}

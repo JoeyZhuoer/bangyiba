@@ -1,0 +1,288 @@
+.home-page .page-scroll { gap: clamp(var(--sp-5), 3vw, var(--sp-8)); }
+
+/* ---------- 主视觉 ---------- */
+.home-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(var(--sp-5), 4vw, var(--sp-12));
+  padding: clamp(var(--sp-6), 4.5vw, var(--sp-12));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background:
+    linear-gradient(115deg, color-mix(in oklab, var(--accent) 16%, var(--surface)) 0%, var(--surface) 55%, color-mix(in oklab, var(--band-alt) 10%, var(--surface)) 100%);
+  box-shadow: var(--shadow-1);
+}
+.home-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--band-motif);
+  background-size: var(--band-repeat);
+  mask-image: linear-gradient(100deg, transparent 20%, #000 75%);
+}
+.home-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -30%;
+  bottom: -30%;
+  left: 47%;
+  width: 7rem;
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--accent) 22%, transparent), transparent);
+  transform: skewX(-18deg);
+}
+.home-hero-copy { display: grid; gap: var(--sp-3); justify-items: start; min-width: 0; }
+.home-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-hero);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  text-shadow: 0.06em 0.06em 0 color-mix(in oklab, var(--accent) 55%, transparent);
+  padding-inline-end: 0.1em;
+}
+.home-lede { max-width: 26rem; color: var(--text-2); font-size: var(--fs-lg); }
+.home-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+}
+.home-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 4.75rem;
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--surface) 70%, transparent);
+}
+.home-stats dt { color: var(--text-3); font-size: var(--fs-xs); font-weight: 600; }
+.home-stats dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+}
+
+.home-hero-art { display: grid; gap: var(--sp-4); justify-items: center; min-width: 0; }
+.home-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: var(--sp-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-roster li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: var(--sp-2);
+  align-items: center;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--surface) 82%, transparent);
+}
+.home-roster .avatar { grid-row: 1 / 3; }
+.home-roster-name { font-weight: 700; font-size: var(--fs-sm); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-roster-role { color: var(--text-3); font-size: var(--fs-xs); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: no-preference) {
+  .home-roster li { animation: roster-in var(--dur-slow) var(--ease-out) both; }
+  .home-roster li:nth-child(2) { animation-delay: 30ms; }
+  .home-roster li:nth-child(3) { animation-delay: 60ms; }
+  .home-roster li:nth-child(4) { animation-delay: 90ms; }
+  .home-roster li:nth-child(5) { animation-delay: 120ms; }
+  .home-roster li:nth-child(n + 6) { animation-delay: 150ms; }
+  @keyframes roster-in { from { opacity: 0; transform: translateY(6px); } }
+}
+
+.home-cast {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(1.75rem, 1fr));
+  gap: var(--sp-1);
+  width: 100%;
+  max-width: 26rem;
+  opacity: 0.92;
+}
+.home-cast .avatar { width: 100%; height: auto; aspect-ratio: 1; }
+
+/* ---------- 三张入口卡 ---------- */
+.home-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(var(--sp-3), 2vw, var(--sp-5));
+}
+.mode-card {
+  --card-accent: color-mix(in oklab, var(--mode-color) 50%, var(--band-bright));
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 15rem;
+  padding: var(--sp-6);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--card-accent) 30%, var(--line));
+  border-radius: var(--r-xl);
+  background:
+    linear-gradient(165deg, color-mix(in oklab, var(--card-accent) 26%, var(--surface)) 0%, var(--surface) 72%);
+  color: var(--text);
+  text-decoration: none;
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.mode-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--card-accent), color-mix(in oklab, var(--card-accent) 30%, transparent));
+}
+.mode-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--band-motif);
+  background-size: var(--band-repeat);
+  opacity: 0.8;
+  mask-image: linear-gradient(200deg, #000, transparent 60%);
+}
+.mode-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--card-accent);
+  box-shadow: var(--shadow-1), 0 18px 40px -18px color-mix(in oklab, var(--card-accent) 70%, transparent);
+}
+.mode-card:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.mode-card-watermark {
+  position: absolute;
+  z-index: -1;
+  right: -1.5rem;
+  bottom: -1.75rem;
+  width: 9.5rem;
+  height: 9.5rem;
+  color: var(--card-accent);
+  opacity: 0.12;
+  transform: rotate(-12deg);
+}
+.mode-card-watermark svg { width: 100%; height: 100%; stroke-width: 1.5; }
+.mode-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.mode-card-icon {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: var(--r-md);
+  background: var(--card-accent);
+  color: #160f1a;
+  box-shadow: 0 8px 20px -10px var(--card-accent);
+  transform: rotate(-4deg);
+}
+.mode-card-meta {
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--card-accent) 18%, var(--surface));
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mode-card-title { font-size: var(--fs-2xl); font-weight: 800; line-height: 1.15; }
+.mode-card-desc { color: var(--text-2); font-size: var(--fs-sm); }
+.mode-card-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-3); margin-top: auto; padding-top: var(--sp-3); }
+.mode-card-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.mode-card-tags span {
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-xs);
+  background: color-mix(in oklab, var(--card-accent) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--card-accent) 28%, transparent);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+.mode-card-arrow { flex-shrink: 0; color: var(--card-accent); transition: transform var(--dur) var(--ease); }
+.mode-card:hover .mode-card-arrow { transform: translateX(4px); }
+
+/* ---------- 乐队主题条 ---------- */
+.home-bands { display: grid; gap: var(--sp-3); }
+.home-bands .section-title { justify-content: flex-start; }
+.home-bands .section-title .muted { font-weight: 500; font-size: var(--fs-xs); }
+.band-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--sp-2);
+}
+
+@media (max-width: 900px) {
+  .home-modes { grid-template-columns: 1fr; }
+  .mode-card { min-height: 0; padding: var(--sp-5); }
+  .mode-card-top { margin-bottom: var(--sp-1); }
+}
+@media (max-width: 720px) {
+  .home-hero { grid-template-columns: minmax(0, 1fr); padding: var(--sp-6) var(--sp-5); }
+  .home-hero::after { left: 70%; }
+  .home-hero-copy { justify-items: center; text-align: center; }
+  .home-stats { justify-content: center; }
+  .band-lockup-logo { height: 5.5rem; }
+  .band-strip {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 9.5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--sp-2);
+    margin-inline: calc(var(--page-inline) * -1);
+    padding-inline: var(--page-inline);
+    scroll-padding-inline: var(--page-inline);
+  }
+  .band-strip > * { scroll-snap-align: start; }
+}
+@media (max-width: 720px) {
+  .home-roster {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(2.75rem, 1fr);
+    gap: var(--sp-1);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .home-roster li {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    justify-items: center;
+    row-gap: 2px;
+    padding: var(--sp-2) 2px;
+    border-radius: var(--r-md);
+    text-align: center;
+  }
+  .home-roster .avatar { grid-row: auto; }
+  .home-roster-name,
+  .home-roster-role { max-width: 100%; }
+  .home-roster-name { font-size: 0.6875rem; }
+  .home-roster-role { font-size: 0.625rem; }
+  .home-cast { max-height: 3.75rem; overflow: hidden; mask-image: linear-gradient(#000 55%, transparent); }
+  .mode-card-title { font-size: var(--fs-xl); }
+  .mode-card-icon { width: 2.75rem; height: 2.75rem; }
+  .mode-card-watermark { width: 7rem; height: 7rem; }
+}
+@media (max-width: 480px) {
+  .home-hero { gap: var(--sp-4); padding: var(--sp-5) var(--sp-4); }
+  .home-lede { font-size: var(--fs-md); }
+  .home-stats > div { min-width: 0; padding: var(--sp-1) var(--sp-3); }
+  .home-stats dd { font-size: var(--fs-lg); }
+  .band-lockup { padding: 0; }
+  .band-lockup-logo { height: 4.5rem; }
+}
