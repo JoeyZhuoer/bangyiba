@@ -2,7 +2,7 @@
 
 首页三张入口卡背后的半透明立绘。每个乐队主题取该乐队前三位角色，默认主题取户山香澄、凑友希那、美竹兰，对应关系见 [BandArtwork.tsx](../../BandArtwork.tsx) 的 `CARD_CAST`。缺图时卡片不显示立绘。
 
-原图为官网 1100×1400 透明底全身立绘（第三季服装），用 [scripts/standing-art.py](../../../../scripts/standing-art.py) 裁到上半身 70%、缩到 520 px 高的 WebP。原图不入库。
+原图为官网透明底全身立绘：Girls Band Party 官网 1100×1400（第三季服装），Our Notes 官网 1800×2160。用 [scripts/standing-art.py](../../../../scripts/standing-art.py) 裁到上半身 70%、缩到 520 px 高的 WebP。原图不入库。
 
 | 角色 | 乐队 | 本地文件 | 官方原图 |
 | --- | --- | --- | --- |
@@ -27,3 +27,18 @@
 | 和奏瑞依 | RAISE A SUILEN | `layer.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/raise-a-suilen/s3/img_layer_1.webp) |
 | 朝日六花 | RAISE A SUILEN | `lock.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/raise-a-suilen/s3/img_lock_1.webp) |
 | 佐藤益木 | RAISE A SUILEN | `masking.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/raise-a-suilen/s3/img_masking_1.webp) |
+| 高松灯 | MyGO!!!!! | `tomori.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_takamatsu-tomori.webp) |
+| 千早爱音 | MyGO!!!!! | `anon.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_chihaya-anon.webp) |
+| 要乐奈 | MyGO!!!!! | `rana.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_kaname-rana.webp) |
+| 三角初华 | Ave Mujica | `uika.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_misumi-uika.webp) |
+| 若叶睦 | Ave Mujica | `mutsumi.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_wakaba-mutsumi.webp) |
+| 八幡海铃 | Ave Mujica | `umiri.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_yahata-umiri.webp) |
+| 仲町阿拉蕾 | 梦限大MewType | `arale.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_nakamachi-arale.webp) |
+| 宫永野乃花 | 梦限大MewType | `nonoka.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_miyanaga-nonoka.webp) |
+| 峰月律 | 梦限大MewType | `ritsu.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_minetsuki-ritsu.webp) |
+| 汐见萤 | millsage | `hotaru.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_shiomi-hotaru.webp) |
+| 伊泽枣 | millsage | `natsume.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_izawa-natsume.webp) |
+| 琴平凪 | millsage | `nagi.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_kotohira-nagi.webp) |
+| 须贺蕾叶 | 一家 Dumb Rock! | `raika.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_suga-raika.webp) |
+| 马桥心玖 | 一家 Dumb Rock! | `miku.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_mahashi-miku.webp) |
+| 矢仓蓬咲 | 一家 Dumb Rock! | `yomogi.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_yakura-yomogi.webp) |
