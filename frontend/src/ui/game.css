@@ -65,6 +65,7 @@
 }
 .guess-table thead th:first-child { width: 2.5rem; }
 .guess-table thead th:nth-child(2) { width: 30%; }
+.guess-board[data-clue-cols='6'] thead th:nth-child(2) { width: 23%; }
 .guess-table td,
 .guess-table tbody th {
   padding: var(--sp-3);
@@ -102,6 +103,7 @@
   line-height: 1.6;
 }
 .guess-row[data-correct] > * { border-color: color-mix(in oklab, var(--clue-correct) 55%, var(--line)) !important; }
+.guess-board[data-clue-cols='6'] :is(.guess-cell, .guess-table thead th) { padding-inline: clamp(0.375rem, 0.9vw, 0.625rem); }
 
 .guess-cell { position: relative; }
 .guess-cell-label { display: none; }
@@ -110,6 +112,7 @@
 .guess-cell-detail { display: block; margin-top: 2px; font-size: var(--fs-xs); opacity: 0.85; }
 .guess-cell[data-level='correct'] { background: var(--clue-correct-bg) !important; color: var(--clue-correct-fg); }
 .guess-cell[data-level='close'] { background: var(--clue-close-bg) !important; color: var(--clue-close-fg); }
+.guess-cell[data-level='unknown'] .clue-tag { color: var(--text-3); }
 .guess-cell[data-level='wrong'],
 .guess-cell[data-level='higher'],
 .guess-cell[data-level='lower'] { background: var(--clue-wrong-bg) !important; color: var(--clue-wrong-fg); }
@@ -148,6 +151,20 @@
   .guess-cell-value { font-size: var(--fs-sm); }
   .guess-cell { grid-row: 2; }
   .guess-cell:nth-child(3) { grid-column: 1 / span 2; }
+  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6']) .guess-table tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6']) .guess-index {
+    grid-column: 1;
+    justify-self: start;
+    width: 1.75rem;
+  }
+  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6']) .guess-name {
+    grid-area: 1 / 1 / 2 / -1;
+    margin-inline-start: 1.75rem;
+  }
+  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6']) .guess-cell { grid-area: auto; }
+  .guess-cell[data-empty] { display: none; }
   .guess-row[data-correct] { border-color: var(--clue-correct); }
 }
 
@@ -246,6 +263,7 @@
 .guess-field-icon { position: absolute; top: 50%; left: var(--sp-3); margin-top: -9px; color: var(--text-3); pointer-events: none; }
 .guess-input { min-height: var(--control-h-lg); padding-inline-start: 2.5rem; border-radius: var(--r-lg); }
 .guess-submit { min-height: var(--control-h-lg); border-radius: var(--r-lg); padding-inline: var(--sp-5); }
+.guess-skip { min-height: var(--control-h-lg); border-radius: var(--r-lg); padding-inline: var(--sp-3); white-space: nowrap; }
 .guess-input-feedback { margin-top: var(--sp-1); color: var(--warn); font-size: var(--fs-xs); text-align: end; }
 
 .autocomplete-list {

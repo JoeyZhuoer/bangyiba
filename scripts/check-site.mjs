@@ -30,11 +30,32 @@ entryIds(characters);
 const catalogIds = entryIds(catalog);
 const catalogBands = new Set(characters.map(entry => entry.band));
 assert.deepEqual([...catalogBands].sort(), Object.keys(BAND_NAMES).sort(), 'Band themes and character roster differ');
+for (const song of catalog) {
+  assert.ok(catalogBands.has(song.band), 'Unknown song band for ' + song.id);
+  if (song.albums !== undefined) {
+    assert.ok(Array.isArray(song.albums) && song.albums.every(album => typeof album === 'string' && album.trim()), 'Invalid albums for ' + song.id);
+    assert.equal(new Set(song.albums).size, song.albums.length, 'Duplicate album for ' + song.id);
+  }
+  if (song.releaseYear !== undefined) {
+    assert.ok(Number.isInteger(song.releaseYear) && song.releaseYear > 0, 'Invalid release year for ' + song.id);
+  }
+}
 for (const entry of characters) {
   assert.ok(entry.instruments.every(instrument => Object.hasOwn(INSTRUMENT_NAMES, instrument)), 'Unlabelled instrument for ' + entry.id);
   assert.ok(entry.zh && entry.jp && entry.band && entry.instruments.length && entry.source, `Incomplete character ${entry.id}`);
   assert.match(entry.birthday, /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
   assert.equal(new Date(`2000-${entry.birthday}T00:00:00Z`).toISOString().slice(5, 10), entry.birthday);
+  if (entry.age != null) assert.ok(Number.isInteger(entry.age) && entry.age > 0, 'Invalid age for ' + entry.id);
+  if (entry.ageAsOf !== undefined) {
+    assert.ok(entry.age > 0 && entry.clueSources?.age, 'Missing age or source for ' + entry.id);
+    assert.match(entry.ageAsOf, /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
+    assert.equal(new Date(`2000-${entry.ageAsOf}T00:00:00Z`).toISOString().slice(5, 10), entry.ageAsOf);
+  }
+  if (entry.ageRange !== undefined) {
+    const range = entry.ageRange;
+    assert.ok(Array.isArray(range) && range.length === 2 && range.every(age => Number.isInteger(age) && age > 0)
+      && range[0] < range[1] && entry.age == null && entry.clueSources?.age, 'Invalid age estimate for ' + entry.id);
+  }
 }
 
 assert.ok(published && typeof published === 'object' && !Array.isArray(published), 'Invalid track manifest');

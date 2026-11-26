@@ -1,8 +1,8 @@
 // Adapted from csgofriberg client/src/components/GuessBoard.tsx at 4ef158e (AGPL-3.0).
-import { ArrowDown, ArrowUp, Check, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Minus, X } from 'lucide-react';
 import { type CSSProperties, memo, type ReactNode } from 'react';
 
-export type GuessLevel = 'correct' | 'close' | 'wrong' | 'higher' | 'lower';
+export type GuessLevel = 'correct' | 'close' | 'wrong' | 'higher' | 'lower' | 'unknown';
 
 export interface GuessCell {
   key: string;
@@ -28,10 +28,10 @@ export interface GuessColumn {
 
 /** 颜色之外的短文字与符号，色弱和读屏都能分辨线索。 */
 export const CLUE_LABELS: Record<GuessLevel, string> = {
-  correct: '相同', close: '接近', wrong: '不同', higher: '更晚', lower: '更早',
+  correct: '相同', close: '接近', wrong: '不同', higher: '更晚', lower: '更早', unknown: '未知',
 };
 const CLUE_SPOKEN: Record<GuessLevel, string> = {
-  correct: '相同', close: '部分接近', wrong: '不同', higher: '答案更晚', lower: '答案更早',
+  correct: '相同', close: '部分接近', wrong: '不同', higher: '答案更晚', lower: '答案更早', unknown: '无法比较',
 };
 
 export function ClueMark({ level, text }: { level: GuessLevel; text?: string }) {
@@ -39,7 +39,8 @@ export function ClueMark({ level, text }: { level: GuessLevel; text?: string }) 
     : level === 'wrong' ? <X size={12} strokeWidth={3} />
       : level === 'higher' ? <ArrowUp size={12} strokeWidth={3} />
         : level === 'lower' ? <ArrowDown size={12} strokeWidth={3} />
-          : <span className="clue-approx">≈</span>;
+          : level === 'unknown' ? <Minus size={12} strokeWidth={3} />
+            : <span className="clue-approx">≈</span>;
   return <span className="clue-tag" data-level={level} aria-hidden="true">{icon}{text ?? CLUE_LABELS[level]}</span>;
 }
 
@@ -54,11 +55,12 @@ export function ClueLegend({ levels = ['correct', 'close', 'wrong', 'higher', 'l
 
 function Cell({ attr, label }: { attr?: GuessCell; label: string }) {
   const level = attr?.level;
+  const spoken = attr?.tag && (level === 'higher' || level === 'lower') ? '答案' + attr.tag : attr?.tag;
   return (
-    <td className="guess-cell" data-level={level} data-label={label}>
+    <td className="guess-cell" data-level={level} data-label={label} data-empty={!attr || undefined}>
       <span className="guess-cell-label" aria-hidden="true">{label}</span>
       <span className="guess-cell-value">{attr?.text}</span>
-      {level && <><ClueMark level={level} text={attr?.tag} />{!attr?.tag && <span className="sr-only">，{CLUE_SPOKEN[level]}</span>}</>}
+      {level && <><ClueMark level={level} text={attr?.tag} /><span className="sr-only">，{spoken ?? CLUE_SPOKEN[level]}</span></>}
       {attr?.detail && <span className="guess-cell-detail">{attr.detail}</span>}
     </td>
   );
@@ -74,7 +76,7 @@ function GuessBoard({ columns, guesses, animateLatest = false, label = '猜测�
   const details = columns.filter(column => column !== nameColumn);
   const nameLabel = nameColumn?.label ?? '猜测';
   return (
-    <div className="guess-board" style={{ '--clue-cols': details.length } as CSSProperties}>
+    <div className="guess-board" data-clue-cols={details.length} style={{ '--clue-cols': details.length } as CSSProperties}>
       <table className="guess-table" aria-label={label}>
         <thead>
           <tr>

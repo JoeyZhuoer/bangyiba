@@ -14,6 +14,7 @@ export interface GuessEntry {
 interface Props<T extends GuessEntry> {
   entries: readonly T[];
   onPick: (entry: T) => boolean | void | Promise<boolean | void>;
+  onSkip?: () => boolean | void | Promise<boolean | void>;
   onFocusChange?: (focused: boolean) => void;
   statusText?: ReactNode;
   disabled?: boolean;
@@ -30,6 +31,7 @@ function displayName(entry: GuessEntry) {
 export default function GuessInputBar<T extends GuessEntry>({
   entries,
   onPick,
+  onSkip,
   onFocusChange,
   statusText,
   disabled,
@@ -105,15 +107,15 @@ export default function GuessInputBar<T extends GuessEntry>({
     return () => window.removeEventListener('keydown', focusInputOnEnter);
   }, [disabled]);
 
-  const pick = async (item: T) => {
-    if (disabled || pending.current || excluded.has(item.id)) return;
+  const commit = async (operation: () => boolean | void | Promise<boolean | void>, error: string, refocus: boolean) => {
+    if (disabled || pending.current || composing.current) return;
     const submittedText = textRef.current;
-    refocusAfterSubmit.current = true;
+    refocusAfterSubmit.current = refocus;
     pending.current = true;
     setSubmitting(true);
     setFeedback('');
     try {
-      const accepted = await onPick(item);
+      const accepted = await operation();
       if (accepted === false || textRef.current !== submittedText) return;
       textRef.current = '';
       tabCycling.current = false;
@@ -121,11 +123,15 @@ export default function GuessInputBar<T extends GuessEntry>({
       setItems([]);
       setOpen(false);
     } catch {
-      setFeedback('猜测未提交，请重试。');
+      setFeedback(error);
     } finally {
       pending.current = false;
       setSubmitting(false);
     }
+  };
+
+  const pick = (item: T) => {
+    if (!excluded.has(item.id)) void commit(() => onPick(item), '猜测未提交，请重试。', true);
   };
 
   const submit = (event: FormEvent) => {
@@ -235,6 +241,11 @@ export default function GuessInputBar<T extends GuessEntry>({
           {submitting ? <span className="spinner" aria-hidden="true" /> : <SendHorizontal size={18} aria-hidden="true" />}
           <span className="guess-submit-text">{submitting ? '提交中…' : buttonText}</span>
         </button>
+        {onSkip && <button className="btn btn-secondary guess-skip" type="button" disabled={disabled || submitting}
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => void commit(onSkip, '跳过未提交，请重试。', focused.current)}>
+          跳过
+        </button>}
       </form>
       {message && <div className="guess-input-feedback" role="status" aria-live="polite">{message}</div>}
     </>

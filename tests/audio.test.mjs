@@ -1,22 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ClipPlayer, SONG_CLIP_SECONDS, SONG_STAGES, songTrackPaths } from '../dist/audio.mjs';
+import { ClipPlayer, SONG_CLIP_SECONDS, SONG_TRACK_ORDER, songTrackPaths, tracksAfterMisses } from '../dist/audio.mjs';
 import { BAND_NAMES } from '../dist/bands.mjs';
-import { SONG_POOLS, isSongPool, playableSongCount, songPoolEntries } from '../dist/song-pools.mjs';
+import { SONG_POOLS, isSongPool, normalizeSongPool, playableSongCount, songPoolBands, songPoolEntries, songPoolId, songPoolName } from '../dist/song-pools.mjs';
 
-test('song rounds use a fixed duration and order, and require a complete clip set', () => {
+test('song rounds use a fixed duration and order, skip missing stems, and start with drums', () => {
   assert.equal(SONG_CLIP_SECONDS, 15);
-  assert.deepEqual(SONG_STAGES, [['drums'], ['drums', 'bass'], ['drums', 'bass', 'guitar']]);
+  assert.deepEqual(SONG_TRACK_ORDER, ['drums', 'bass', 'keys', 'guitar', 'vocals']);
 
   const drums = './audio/catalog/demo-drums.webm';
   const bass = './audio/catalog/demo-bass.webm';
   const guitar = './audio/catalog/demo-guitar.webm';
-  assert.equal(songTrackPaths({ demo: { drums, bass } }, 'demo'), null);
-  assert.equal(songTrackPaths({ demo: { drums, bass, guitar: 'invalid' } }, 'demo'), null);
-  assert.deepEqual(songTrackPaths({ demo: { drums, bass, guitar } }, 'demo'), { drums, bass, guitar });
+  const vocals = './audio/catalog/demo-vocals.webm';
+  assert.equal(songTrackPaths({ demo: { bass, guitar } }, 'demo'), null);
+  assert.deepEqual(songTrackPaths({ demo: { drums, bass, guitar: 'invalid' } }, 'demo'), { drums, bass });
+  const available = Object.keys(songTrackPaths({ demo: { vocals, guitar, drums } }, 'demo'));
+  assert.deepEqual(available, ['drums', 'guitar', 'vocals']);
+  assert.deepEqual(tracksAfterMisses(available, 0), ['drums']);
+  assert.deepEqual(tracksAfterMisses(available, 1), ['drums', 'guitar']);
+  assert.deepEqual(tracksAfterMisses(available, 4), available);
 });
 
-test('song pools follow both rosters and count only complete songs', () => {
+test('song pools follow both rosters and count songs with a drum clip', () => {
   const entries = Object.keys(BAND_NAMES).map(band => ({ id: band, band }));
   assert.deepEqual(SONG_POOLS.slice(0, 3).map(pool => pool.id), ['all', 'bangdream', 'our-notes']);
   assert.equal(SONG_POOLS.length, entries.length + 3);
@@ -31,13 +36,43 @@ test('song pools follow both rosters and count only complete songs', () => {
   assert.deepEqual(songPoolEntries(entries, 'missing-pool'), []);
 
   const published = {
-    mygo: Object.fromEntries(SONG_STAGES.at(-1).map(track => [track, './audio/catalog/mygo-' + track + '.webm'])),
+    mygo: Object.fromEntries(SONG_TRACK_ORDER.map(track => [track, './audio/catalog/mygo-' + track + '.webm'])),
     roselia: { drums: './audio/catalog/roselia-drums.webm' },
   };
-  for (const pool of ['all', 'bangdream', 'our-notes', 'mygo']) {
+  for (const pool of ['our-notes', 'mygo', 'roselia']) {
     assert.equal(playableSongCount(entries, published, pool), 1);
   }
-  assert.equal(playableSongCount(entries, published, 'roselia'), 0);
+  for (const pool of ['all', 'bangdream']) {
+    assert.equal(playableSongCount(entries, published, pool), 2);
+  }
+});
+
+test('song combinations share preset rosters and count each playable song once', () => {
+  const mygo = { id: 'shared-track', band: 'mygo' };
+  const roselia = { id: 'drum-track', band: 'roselia' };
+  const unavailable = { id: 'no-drums', band: 'roselia' };
+  const ave = { id: 'outside-track', band: 'ave-mujica' };
+  const entries = [mygo, roselia, mygo, unavailable, ave];
+  const published = {
+    [mygo.id]: { drums: './audio/catalog/shared-track-drums.webm' },
+    [roselia.id]: { drums: './audio/catalog/drum-track-drums.webm' },
+    [unavailable.id]: { guitar: './audio/catalog/no-drums-guitar.webm' },
+    [ave.id]: { drums: './audio/catalog/outside-track-drums.webm' },
+  };
+  const pool = normalizeSongPool('mygo+roselia');
+  assert.equal(pool, 'roselia+mygo');
+  assert.deepEqual(songPoolEntries(entries, pool), [mygo, roselia, unavailable]);
+  assert.equal(playableSongCount(entries, published, pool), 2);
+  assert.equal(playableSongCount(entries, published, 'all'), 3);
+  assert.equal(songPoolId([...songPoolBands('bangdream'), ...songPoolBands('our-notes')]), 'all');
+  assert.equal(songPoolId([...songPoolBands('our-notes')].reverse()), 'our-notes');
+  assert.equal(songPoolId([]), null);
+  assert.equal(songPoolName(pool), 'Roselia、MyGO!!!!!');
+  assert.equal(songPoolName('all'), '全曲池');
+  for (const invalid of ['mygo+mygo', 'all+mygo', 'roselia++mygo', 'mygo+unknown']) {
+    assert.equal(isSongPool(invalid), false);
+    assert.equal(playableSongCount(entries, published, invalid), 0);
+  }
 });
 
 class TestBuffer {
@@ -92,8 +127,9 @@ test('playback adds aligned stems at the same offset and only decodes new stems'
   });
 
   try {
-    for (const tracks of SONG_STAGES) {
-      await player.play(tracks, SONG_CLIP_SECONDS, () => {}, () => {});
+    const available = ['drums', 'bass', 'guitar'];
+    for (let index = 0; index < available.length; index += 1) {
+      await player.play(tracksAfterMisses(available, index), SONG_CLIP_SECONDS, () => {}, () => {});
     }
     assert.deepEqual(fetched, ['drums', 'bass', 'guitar']);
     assert.deepEqual(starts.map(({ when, offset, duration }) => [when, offset, duration]), [

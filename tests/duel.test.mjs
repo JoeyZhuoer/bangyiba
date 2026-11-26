@@ -40,7 +40,9 @@ test('live views include only own guesses and aggregate opponent progress', () =
   assert.equal(live.round.deadlineAt, now + ROUND_MS);
   assert.equal(live.round.opponentGuessCount, 1);
   assert.deepEqual(live.round.myGuesses, [{
-    entryId: 'character-1', feedback: { band: 'match', instrument: 'match', birthday: 'earlier' },
+    entryId: 'character-1', feedback: {
+      band: 'match', instrument: 'match', birthday: 'earlier', school: 'unknown', age: 'unknown', height: 'unknown',
+    },
   }]);
   assert.equal(Object.hasOwn(live.round, 'answerId'), false);
   assert.equal(Object.hasOwn(live.round, 'opponentGuesses'), false);
@@ -64,6 +66,7 @@ test('detailed clues stay private during play and do not alias the duel state', 
   const expected = {
     band: 'match', instrument: 'close', birthday: 'close',
     instrumentOverlap: ['guitar'], birthdayDay: 'earlier',
+    school: 'unknown', age: 'unknown', height: 'unknown',
   };
   const ownFeedback = duelView(guessed, { playerId: 'alice' }).round.myGuesses[0].feedback;
   assert.deepEqual(ownFeedback, expected);
@@ -155,7 +158,7 @@ test('forfeiting an active round or intermission awards the series to the oppone
 
 test('new song rounds unlock the same clip in three stages for each player', () => {
   const entries = [
-    { id: 'partial-song', tracks: { drums: './audio/catalog/drums.mp3' } },
+    { id: 'partial-song', tracks: { bass: './audio/catalog/bass.mp3' } },
     { id: 'complete-song', tracks: {
       drums: './audio/catalog/drums.mp3',
       bass: './audio/catalog/bass.mp3',
@@ -200,7 +203,7 @@ test('legacy song rounds retain the single stem and progressive clip length', ()
   assert.deepEqual(duelView(duel, { playerId: 'alice' }).round.tracks, ['bass']);
   duel = guess(duel, 'alice', 'title-without-audio', { entries });
   assert.deepEqual(duelView(duel, { playerId: 'alice' }).round.myGuesses, [{
-    entryId: 'title-without-audio', feedback: { correct: false },
+    entryId: 'title-without-audio', feedback: { correct: false, band: 'unknown', album: 'unknown', year: 'unknown' },
   }]);
   assert.equal(duelView(duel, { playerId: 'alice' }).round.clipLength, 4);
   assert.equal(duelView(duel, { playerId: 'bob' }).round.clipLength, 2);

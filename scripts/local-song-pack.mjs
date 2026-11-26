@@ -1,12 +1,11 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { TRACKS } from '../dist/audio.mjs';
+import { SONG_TRACK_ORDER } from '../dist/audio.mjs';
 import { BAND_NAMES } from '../dist/bands.mjs';
 
 const SONG_DATA = '/data/songs.json';
 const TRACK_DATA = '/data/published-tracks.json';
 const TRACK_PREFIX = '/audio/catalog/';
-const TRACK_KEYS = Object.keys(TRACKS);
 const SONG_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function missingFile(error) {
@@ -23,14 +22,17 @@ async function readBaseJson(assets, pathname) {
 function addPackEntries(songs, entries) {
   if (!Array.isArray(entries)) throw new Error('Local song catalog must be an array');
   const seen = new Set();
-  for (const { id, title, band, aliases, source } of entries) {
+  for (const { id, title, band, aliases, source, albums, releaseYear } of entries) {
     if (typeof id !== 'string' || !SONG_ID.test(id) || typeof title !== 'string' || !title.trim() || !Object.hasOwn(BAND_NAMES, band)
-      || !Array.isArray(aliases) || !aliases.every(alias => typeof alias === 'string') || typeof source !== 'string' || !source) {
+      || !Array.isArray(aliases) || !aliases.every(alias => typeof alias === 'string') || typeof source !== 'string' || !source
+      || (albums !== undefined && (!Array.isArray(albums) || !albums.every(album => typeof album === 'string' && album.trim())))
+      || (releaseYear !== undefined && !Number.isInteger(releaseYear))) {
       throw new Error('Invalid local song catalog entry: ' + id);
     }
     if (seen.has(id)) throw new Error('Duplicate local song ID: ' + id);
     seen.add(id);
-    songs.set(id, { id, title, band, aliases, source });
+    songs.set(id, { ...songs.get(id), id, title, band, aliases, source,
+      ...(albums !== undefined && { albums }), ...(releaseYear !== undefined && { releaseYear }) });
   }
 }
 
@@ -42,42 +44,55 @@ function jsonResponse(data, method) {
 
 // Reuse the asset object until the pack changes so the Worker can cache one catalog
 // per snapshot. While the batch is running, completed sets appear on refresh.
-export function localSongPack(baseAssets, packRoot, previewAssets) {
-  const catalogFile = resolve(packRoot, 'catalog.json');
-  const clipsDir = resolve(packRoot, 'preview', 'audio', 'catalog');
+export function localSongPack(baseAssets, packs) {
+  const sources = packs.map(({ root, assets }) => ({
+    assets, catalogFile: resolve(root, 'catalog.json'), clipsDir: resolve(root, 'preview', 'audio', 'catalog'),
+  }));
   let current;
   let revision;
 
   return async function getAssets() {
-    const [catalogStat, clipsStat] = await Promise.all([
-      stat(catalogFile).catch(missingFile),
-      stat(clipsDir).catch(missingFile),
-    ]);
-    const nextRevision = [catalogStat?.mtimeMs, catalogStat?.size, clipsStat?.mtimeMs].join(':');
+    const sourceRevisions = await Promise.all(sources.map(async ({ catalogFile, clipsDir }) => {
+      const [catalogStat, clipsStat] = await Promise.all([
+        stat(catalogFile).catch(missingFile),
+        stat(clipsDir).catch(missingFile),
+      ]);
+      return [catalogStat?.mtimeMs, catalogStat?.size, clipsStat?.mtimeMs];
+    }));
+    const nextRevision = JSON.stringify(sourceRevisions);
     if (current && nextRevision === revision) return current;
 
-    const [base, published, localCatalog, files] = await Promise.all([
+    const [base, published, ...localSources] = await Promise.all([
       readBaseJson(baseAssets, SONG_DATA),
       readBaseJson(baseAssets, TRACK_DATA),
-      readFile(catalogFile, 'utf8').then(JSON.parse).catch(error => missingFile(error) ?? []),
-      readdir(clipsDir, { withFileTypes: true }).catch(error => missingFile(error) ?? []),
+      ...sources.map(async ({ assets, catalogFile, clipsDir }) => {
+        const [catalog, files] = await Promise.all([
+          readFile(catalogFile, 'utf8').then(JSON.parse).catch(error => missingFile(error) ?? []),
+          readdir(clipsDir, { withFileTypes: true }).catch(error => missingFile(error) ?? []),
+        ]);
+        return { assets, catalog, available: new Set(files.filter(file => file.isFile()).map(file => file.name)) };
+      }),
     ]);
-    const available = new Set(files.filter(file => file.isFile()).map(file => file.name));
     const songs = new Map(base.catalog.map(entry => [entry.id, entry]));
-    addPackEntries(songs, localCatalog);
+    for (const { catalog } of localSources) addPackEntries(songs, catalog);
 
-    const localPaths = new Set();
-    for (const id of songs.keys()) {
-      const names = TRACK_KEYS.map(track => id + '-' + track + '.webm');
-      if (!names.every(name => available.has(name))) continue;
-
-      const tracks = {};
-      for (const [index, track] of TRACK_KEYS.entries()) {
-        const path = TRACK_PREFIX + names[index];
-        tracks[track] = '.' + path;
-        localPaths.add(path);
+    const selected = new Map();
+    for (const { assets, available } of localSources) {
+      for (const id of songs.keys()) {
+        if (!available.has(id + '-drums.webm')) continue;
+        const tracks = SONG_TRACK_ORDER.filter(track => available.has(id + '-' + track + '.webm'));
+        // Choose one pack per song so all clips come from the same mix and timestamp.
+        if (tracks.length >= (selected.get(id)?.tracks.length ?? 0)) selected.set(id, { assets, tracks });
       }
-      published[id] = tracks;
+    }
+
+    const localPaths = new Map();
+    for (const [id, { assets, tracks }] of selected) {
+      published[id] = Object.fromEntries(tracks.map(track => {
+        const path = TRACK_PREFIX + id + '-' + track + '.webm';
+        localPaths.set(path, assets);
+        return [track, '.' + path];
+      }));
     }
 
     const binding = {
@@ -87,8 +102,7 @@ export function localSongPack(baseAssets, packRoot, previewAssets) {
         const { pathname } = new URL(request.url);
         if (pathname === SONG_DATA) return jsonResponse({ ...base, catalog: [...songs.values()] }, request.method);
         if (pathname === TRACK_DATA) return jsonResponse(published, request.method);
-        if (localPaths.has(pathname)) return previewAssets.fetch(request);
-        return baseAssets.fetch(request);
+        return (localPaths.get(pathname) ?? baseAssets).fetch(request);
       },
     };
     revision = nextRevision;

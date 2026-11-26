@@ -18,22 +18,24 @@ node scripts/dev-server.mjs --port 8787
 
 打开 `http://127.0.0.1:8787`。本地双人联机请用两个独立的浏览器配置或会话，每个浏览器身份各自保存在本机。
 
-使用 `node scripts/dev-server.mjs --port 8788 --song-pack local-media/mygo` 可以在本机试玩分轨。曲包根目录的 `catalog.json` 保存曲目，`preview/audio/catalog/` 存放 Opus 片段。某首歌的吉他、贝斯和鼓全部生成后，刷新即可出题。
+使用 `node scripts/dev-server.mjs --port 8788 --song-pack local-media/mygo` 可以在本机试玩分轨。曲包根目录的 `catalog.json` 保存曲目，`preview/audio/catalog/` 存放同一起点的 15 秒 Opus 片段。每题从鼓开始，每次有效猜错加入下一条已准备好的音轨，顺序为贝斯、键盘、吉他、人声。
 
-曲包分轨在本机离线完成。把音源放在 `local-media/mygo/sources/<曲目 ID>.<扩展名>`，安装支持 libopus 的 FFmpeg，并在 Python 3.11 虚拟环境中安装 Demucs 4.0.1 和 SoundFile。将 [Demucs 六轨模型](https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th) 保存到 `local-media/mygo/models/` 后运行 `python scripts/separate-mygo.py <曲目 ID>`。每首歌会生成吉他、贝斯和鼓三条完整的 WebM Opus 128 kb/s 可变码率分轨，以及同一起点的三段 15 秒试听。已有 WAV 可用 `--reuse-wav <曲目 ID>=<目录>` 直接转码。
+已准备多个曲包时可重复传入 `--song-pack`，例如 `--song-pack local-media/mygo --song-pack local-media/ave-mujica --song-pack local-media/millsage --song-pack local-media/roselia`。
+
+曲包分轨在本机离线完成。把音源放在 `local-media/mygo/sources/<曲目 ID>.<扩展名>`，安装支持 libopus 的 FFmpeg，并在 Python 3.11 虚拟环境中安装 Demucs 4.0.1 和 SoundFile。将 [Demucs 六轨模型](https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th) 保存到 `local-media/mygo/models/` 后运行 `python scripts/separate-mygo.py <曲目 ID>`。脚本输出鼓、贝斯和吉他的完整分轨及 15 秒片段，压缩格式为 WebM Opus 128 kb/s 可变码率。确认片段中有实际的键盘或人声后，可添加 `--include keys` 或 `--include vocals` 生成对应分轨。已有 WAV 可用 `--reuse-wav <曲目 ID>=<目录>` 直接转码。
 
 有完整分轨时，运行 `python3 scripts/separate-mygo.py --previews-only` 可以更新整包试听。脚本核对完整分轨的哈希，沿用符合 15 秒长度的原起点，更新后刷新浏览器即可。
 
 ## 维护音轨与部署
 
-1. 在本地准备可随站点发布的吉他、贝斯和鼓分轨。试听并选出三条分轨共用的起点，确认其后有至少 15 秒音频。曲目 ID 见 [曲库](dist/data/songs.json)。
-2. 将逐轨完整文件命名为 `guitar.webm`、`bass.webm`、`drums.webm`，也可使用对应的 WAV 或 FLAC。安装 Python 3 和支持 libopus 的 FFmpeg 后运行下列命令。脚本校验三段各有 15 秒可解码音频，随后写入 `dist/audio/catalog/` 并更新 `dist/data/published-tracks.json`。
+1. 在本地准备可随站点发布的分轨。鼓轨为必需，其他轨道按实际音源提供。选择各轨共用的起点，确认其后均有至少 15 秒音频。曲目 ID 见 [曲库](dist/data/songs.json)。
+2. 将完整分轨按乐器命名为 `drums.webm`、`bass.webm`、`keys.webm`、`guitar.webm`、`vocals.webm`，也可使用对应的 WAV 或 FLAC。脚本校验每段有 15 秒可解码音频，随后写入 `dist/audio/catalog/` 并更新 `dist/data/published-tracks.json`。
 
    ```sh
    python3 scripts/prepare-track.py funeuta all /path/to/full-stems --start 14.5
    ```
 
-   单独更换一轨时，可以传入 `guitar`、`bass` 或 `drums` 和该完整文件。请沿用其他分轨的起点。旧清单中的 MP3 路径可以继续读取。升级较短的旧片段时，请用完整分轨重新裁切，并用 `all` 一次更新三个映射。
+   单独更换一轨时，传入轨道名和完整文件，并沿用其他轨道的起点。`all` 会用目录实际包含的分轨替换整首歌的清单。旧清单中的 MP3 路径仍可读取。
 
 3. 运行 `node --test tests/*.test.mjs` 和 `node scripts/check-site.mjs`。用于公开发布的构建从已提交的源码运行 `node scripts/build-worker.mjs --source-offer`，产物为 `dist/server/` 和 `dist/client/`，`drizzle/` 随包发布并应用到 D1。
 4. 发布后验证 `/api/online/health` 和双浏览器对局。播放器从服务器读取已入库分轨。`published-tracks.json` 为空时，分轨猜曲显示待准备。

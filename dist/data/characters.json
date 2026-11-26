@@ -13,7 +13,15 @@
       "vocals"
     ],
     "birthday": "07-14",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/poppinparty/toyama-kasumi/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/poppinparty/toyama-kasumi/",
+    "school": "花咲川女子学园",
+    "age": 18,
+    "height": 156,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/poppinparty/toyama-kasumi/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E6%88%B7%E5%B1%B1%E9%A6%99%E6%BE%84"
+    }
   },
   {
     "id": "tae",
@@ -30,7 +38,16 @@
       "guitar"
     ],
     "birthday": "12-04",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/poppinparty/hanazono-tae/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/poppinparty/hanazono-tae/",
+    "school": "花咲川女子学园",
+    "age": 17,
+    "ageAsOf": "07-25",
+    "height": 164,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/poppinparty/hanazono-tae/",
+      "age": "https://bang-dream.bushimo.jp/character/poppinparty/hanazono-tae/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "rimi",
@@ -45,7 +62,15 @@
       "bass"
     ],
     "birthday": "03-23",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/poppinparty/ushigome-rimi/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/poppinparty/ushigome-rimi/",
+    "school": "花咲川女子学园",
+    "age": 17,
+    "height": 150,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/poppinparty/ushigome-rimi/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E7%89%9B%E8%BE%BC%E9%87%8C%E7%BE%8E"
+    }
   },
   {
     "id": "saya",
@@ -61,7 +86,15 @@
       "drums"
     ],
     "birthday": "05-19",
-    "source": "https://bang-dream.bushimo.jp/character/poppinparty/yamabuki-saya/"
+    "source": "https://bang-dream.bushimo.jp/character/poppinparty/yamabuki-saya/",
+    "school": "花咲川女子学园",
+    "age": 17,
+    "height": 157,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/poppinparty/yamabuki-saya/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%B1%B1%E5%90%B9%E6%B2%99%E7%BB%AB"
+    }
   },
   {
     "id": "arisa",
@@ -76,7 +109,15 @@
       "keys"
     ],
     "birthday": "10-27",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/poppinparty/ichigaya-arisa/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/poppinparty/ichigaya-arisa/",
+    "school": "花咲川女子学园",
+    "age": 17,
+    "height": 152,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/poppinparty/ichigaya-arisa/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%B8%82%E8%B0%B7%E6%9C%89%E5%92%B2"
+    }
   },
   {
     "id": "ran",
@@ -92,7 +133,15 @@
       "vocals"
     ],
     "birthday": "04-10",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/mitake-ran/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/mitake-ran/",
+    "school": "羽丘女子学园",
+    "age": 17,
+    "height": 157,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/afterglow/mitake-ran/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E7%BE%8E%E7%AB%B9%E5%85%B0"
+    }
   },
   {
     "id": "moca",
@@ -108,7 +157,15 @@
       "guitar"
     ],
     "birthday": "09-03",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/aoba-moca/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/aoba-moca/",
+    "school": "羽丘女子学园",
+    "age": 17,
+    "height": 158,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/afterglow/aoba-moca/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E9%9D%92%E5%8F%B6%E6%91%A9%E5%8D%A1"
+    }
   },
   {
     "id": "himari",
@@ -124,7 +181,15 @@
       "bass"
     ],
     "birthday": "10-23",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/uehara-himari/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/uehara-himari/",
+    "school": "羽丘女子学园",
+    "age": 17,
+    "height": 155,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/afterglow/uehara-himari/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E4%B8%8A%E5%8E%9F%E7%BB%AF%E7%8E%9B%E4%B8%BD"
+    }
   },
   {
     "id": "tomoe",
@@ -138,7 +203,15 @@
       "drums"
     ],
     "birthday": "04-15",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/udagawa-tomoe/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/udagawa-tomoe/",
+    "school": "羽丘女子学园",
+    "age": 17,
+    "height": 168,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/afterglow/udagawa-tomoe/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%AE%87%E7%94%B0%E5%B7%9D%E5%B7%B4"
+    }
   },
   {
     "id": "tsugumi",
@@ -153,7 +226,15 @@
       "keys"
     ],
     "birthday": "01-07",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/hazawa-tsugumi/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/afterglow/hazawa-tsugumi/",
+    "school": "羽丘女子学园",
+    "age": 17,
+    "height": 156,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/afterglow/hazawa-tsugumi/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E7%BE%BD%E6%B3%BD%E9%B8%AB"
+    }
   },
   {
     "id": "aya",
@@ -167,7 +248,15 @@
       "vocals"
     ],
     "birthday": "12-27",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/pastel-palettes/maruyama-aya/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/pastel-palettes/maruyama-aya/",
+    "school": "四叶女子大学",
+    "age": 18,
+    "height": 156,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/pastel-palettes/maruyama-aya/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E4%B8%B8%E5%B1%B1%E5%BD%A9"
+    }
   },
   {
     "id": "hina",
@@ -181,7 +270,15 @@
       "guitar"
     ],
     "birthday": "03-20",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/pastel-palettes/hikawa-hina/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/pastel-palettes/hikawa-hina/",
+    "school": "庆鹏女子大学",
+    "age": 18,
+    "height": 156,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/pastel-palettes/hikawa-hina/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%86%B0%E5%B7%9D%E6%97%A5%E8%8F%9C"
+    }
   },
   {
     "id": "chisato",
@@ -196,7 +293,15 @@
       "bass"
     ],
     "birthday": "04-06",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/pastel-palettes/shirasagi-chisato/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/pastel-palettes/shirasagi-chisato/",
+    "school": "四叶女子大学",
+    "age": 18,
+    "height": 152,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/pastel-palettes/shirasagi-chisato/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E7%99%BD%E9%B9%AD%E5%8D%83%E5%9C%A3"
+    }
   },
   {
     "id": "maya",
@@ -211,7 +316,16 @@
       "drums"
     ],
     "birthday": "11-03",
-    "source": "https://bang-dream.bushimo.jp/character/pastel-palettes/yamato-maya/"
+    "source": "https://bang-dream.bushimo.jp/character/pastel-palettes/yamato-maya/",
+    "school": "庆鹏女子大学",
+    "age": 18,
+    "ageAsOf": "07-25",
+    "height": 161,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/pastel-palettes/yamato-maya/",
+      "age": "https://bang-dream.bushimo.jp/character/pastel-palettes/yamato-maya/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "eve",
@@ -226,7 +340,15 @@
       "keys"
     ],
     "birthday": "06-27",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/pastel-palettes/wakamiya-eve/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/pastel-palettes/wakamiya-eve/",
+    "school": "花咲川女子学园",
+    "age": 17,
+    "height": 163,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/pastel-palettes/wakamiya-eve/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E8%8B%A5%E5%AE%AB%E4%BC%8A%E8%8A%99"
+    }
   },
   {
     "id": "yukina",
@@ -241,7 +363,15 @@
       "vocals"
     ],
     "birthday": "10-26",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/minato-yukina/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/minato-yukina/",
+    "school": "四叶女子大学",
+    "age": 18,
+    "height": 155,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/roselia/minato-yukina/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%87%91%E5%8F%8B%E5%B8%8C%E9%82%A3"
+    }
   },
   {
     "id": "sayo",
@@ -256,7 +386,15 @@
       "guitar"
     ],
     "birthday": "03-20",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/hikawa-sayo/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/hikawa-sayo/",
+    "school": "庆鹏女子大学",
+    "age": 18,
+    "height": 161,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/roselia/hikawa-sayo/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%86%B0%E5%B7%9D%E7%BA%B1%E5%A4%9C"
+    }
   },
   {
     "id": "lisa",
@@ -273,7 +411,15 @@
       "bass"
     ],
     "birthday": "08-25",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/imai-lisa/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/imai-lisa/",
+    "school": "四叶女子大学",
+    "age": 19,
+    "height": 158,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/roselia/imai-lisa/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E4%BB%8A%E4%BA%95%E8%8E%89%E8%8E%8E"
+    }
   },
   {
     "id": "ako",
@@ -288,7 +434,15 @@
       "drums"
     ],
     "birthday": "07-03",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/udagawa-ako/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/udagawa-ako/",
+    "school": "羽丘女子学园",
+    "age": 17,
+    "height": 148,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/roselia/udagawa-ako/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%AE%87%E7%94%B0%E5%B7%9D%E4%BA%9A%E5%AD%90"
+    }
   },
   {
     "id": "rinko",
@@ -304,7 +458,15 @@
       "keys"
     ],
     "birthday": "10-17",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/shirokane-rinko/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/roselia/shirokane-rinko/",
+    "school": "四叶女子大学",
+    "age": 18,
+    "height": 157,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/roselia/shirokane-rinko/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E7%99%BD%E9%87%91%E7%87%90%E5%AD%90"
+    }
   },
   {
     "id": "kokoro",
@@ -320,7 +482,15 @@
       "vocals"
     ],
     "birthday": "08-08",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/tsurumaki-kokoro/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/tsurumaki-kokoro/",
+    "school": "花咲川女子学园",
+    "age": 17,
+    "height": 155,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/hello-happy-world/tsurumaki-kokoro/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%BC%A6%E5%8D%B7%E5%BF%83"
+    }
   },
   {
     "id": "kaoru",
@@ -336,7 +506,15 @@
       "guitar"
     ],
     "birthday": "02-28",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/seta-kaoru/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/seta-kaoru/",
+    "school": "四叶女子大学",
+    "age": 18,
+    "height": 170,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/hello-happy-world/seta-kaoru/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E6%BF%91%E7%94%B0%E8%96%B0"
+    }
   },
   {
     "id": "hagumi",
@@ -352,7 +530,15 @@
       "bass"
     ],
     "birthday": "07-30",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/kitazawa-hagumi/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/kitazawa-hagumi/",
+    "school": "花咲川女子学园",
+    "age": 17,
+    "height": 152,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/hello-happy-world/kitazawa-hagumi/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%8C%97%E6%B3%BD%E8%82%B2%E7%BE%8E"
+    }
   },
   {
     "id": "kanon",
@@ -366,7 +552,15 @@
       "drums"
     ],
     "birthday": "05-11",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/matsubara-kanon/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/matsubara-kanon/",
+    "school": "庆鹏女子大学",
+    "age": 18,
+    "height": 156,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/hello-happy-world/matsubara-kanon/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E6%9D%BE%E5%8E%9F%E8%8A%B1%E9%9F%B3"
+    }
   },
   {
     "id": "misaki",
@@ -386,7 +580,15 @@
       "dj"
     ],
     "birthday": "10-01",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/okusawa-misaki/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/hello-happy-world/okusawa-misaki/",
+    "school": "花咲川女子学园",
+    "age": 17,
+    "height": 157,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/hello-happy-world/okusawa-misaki/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%A5%A5%E6%B3%BD%E7%BE%8E%E5%92%B2"
+    }
   },
   {
     "id": "mashiro",
@@ -401,7 +603,15 @@
       "vocals"
     ],
     "birthday": "02-19",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/kurata-mashiro/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/kurata-mashiro/",
+    "school": "月之森女子学园",
+    "age": 17,
+    "height": 154,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/morfonica/kurata-mashiro/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E4%BB%93%E7%94%B0%E7%9C%9F%E7%99%BD"
+    }
   },
   {
     "id": "toko",
@@ -417,7 +627,15 @@
       "guitar"
     ],
     "birthday": "12-16",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/kirigaya-toko/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/kirigaya-toko/",
+    "school": "月之森女子学园",
+    "age": 16,
+    "height": 164,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/morfonica/kirigaya-toko/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E6%A1%90%E8%B0%B7%E9%80%8F%E5%AD%90"
+    }
   },
   {
     "id": "nanami",
@@ -433,7 +651,15 @@
       "bass"
     ],
     "birthday": "06-16",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/hiromachi-nanami/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/hiromachi-nanami/",
+    "school": "月之森女子学园",
+    "age": 16,
+    "height": 157,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/morfonica/hiromachi-nanami/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%B9%BF%E7%94%BA%E4%B8%83%E6%B7%B1"
+    }
   },
   {
     "id": "tsukushi",
@@ -448,7 +674,15 @@
       "drums"
     ],
     "birthday": "09-15",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/futaba-tsukushi/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/futaba-tsukushi/",
+    "school": "月之森女子学园",
+    "age": 16,
+    "height": 150,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/morfonica/futaba-tsukushi/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E4%BA%8C%E5%8F%B6%E7%AD%91%E7%B4%AB"
+    }
   },
   {
     "id": "rui",
@@ -463,7 +697,15 @@
       "violin"
     ],
     "birthday": "11-19",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/yashio-rui/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/morfonica/yashio-rui/",
+    "school": "月之森女子学园",
+    "age": 16,
+    "height": 169,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/morfonica/yashio-rui/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%85%AB%E6%BD%AE%E7%91%A0%E5%94%AF"
+    }
   },
   {
     "id": "layer",
@@ -481,7 +723,15 @@
       "vocals"
     ],
     "birthday": "01-13",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/layer/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/layer/",
+    "school": "艺术学院高中",
+    "age": 17,
+    "height": 172,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/raise-a-suilen/layer/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%92%8C%E5%A5%8F%E7%91%9E%E4%BE%9D"
+    }
   },
   {
     "id": "lock",
@@ -497,7 +747,15 @@
       "guitar"
     ],
     "birthday": "07-17",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/lock/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/lock/",
+    "school": "羽丘女子学园",
+    "age": 17,
+    "height": 155,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/raise-a-suilen/lock/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E6%9C%9D%E6%97%A5%E5%85%AD%E8%8A%B1"
+    }
   },
   {
     "id": "masking",
@@ -514,7 +772,15 @@
       "drums"
     ],
     "birthday": "05-12",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/masking/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/masking/",
+    "school": "白雪学园",
+    "age": 17,
+    "height": 170,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/raise-a-suilen/masking/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E4%BD%90%E8%97%A4%E7%9B%8A%E6%9C%A8"
+    }
   },
   {
     "id": "pareo",
@@ -531,7 +797,15 @@
       "keys"
     ],
     "birthday": "03-25",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/pareo/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/pareo/",
+    "school": "加茂川中央中学",
+    "age": 14,
+    "height": 162,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/raise-a-suilen/pareo/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E9%B3%B0%E5%8E%9F%E4%BB%A4%E7%8E%8B%E9%82%A3"
+    }
   },
   {
     "id": "chu2",
@@ -549,7 +823,15 @@
       "dj"
     ],
     "birthday": "12-07",
-    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/chu2/"
+    "source": "https://bang-dream-gbp-en.bushiroad.com/character/raise-a-suilen/chu2/",
+    "school": "塞洛西亚国际学校",
+    "age": 14,
+    "height": 140,
+    "clueSources": {
+      "school": "https://bang-dream.bushimo.jp/character/raise-a-suilen/chu2/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://bang-dream.bushimo.jp/character/raise-a-suilen/chu2/"
+    }
   },
   {
     "id": "tomori",
@@ -564,7 +846,17 @@
       "vocals"
     ],
     "birthday": "11-22",
-    "source": "https://bang-dream.bushimo.jp/character/mygo/takamatsu-tomori/"
+    "source": "https://bang-dream.bushimo.jp/character/mygo/takamatsu-tomori/",
+    "school": "羽丘女子学园",
+    "age": 15,
+    "ageAsOf": "07-25",
+    "height": 155,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/mygo/takamatsu-tomori/",
+      "age": "https://bang-dream-on.bushimo.jp/character/mygo/takamatsu-tomori/",
+      "ageDate": "https://note.com/crow_o/n/na3608c087250",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "anon",
@@ -581,7 +873,17 @@
       "guitar"
     ],
     "birthday": "09-08",
-    "source": "https://bang-dream.bushimo.jp/character/mygo/chihaya-anon/"
+    "source": "https://bang-dream.bushimo.jp/character/mygo/chihaya-anon/",
+    "school": "羽丘女子学园",
+    "age": 15,
+    "ageAsOf": "07-25",
+    "height": 160,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/mygo/chihaya-anon/",
+      "age": "https://bang-dream-on.bushimo.jp/character/mygo/chihaya-anon/",
+      "ageDate": "https://note.com/crow_o/n/na3608c087250",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "rana",
@@ -599,7 +901,15 @@
       "guitar"
     ],
     "birthday": "02-22",
-    "source": "https://bang-dream.bushimo.jp/character/mygo/kaname-rana/"
+    "source": "https://bang-dream.bushimo.jp/character/mygo/kaname-rana/",
+    "school": "花咲川女子学园",
+    "age": 14,
+    "height": 150,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/mygo/kaname-rana/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E8%A6%81%E4%B9%90%E5%A5%88"
+    }
   },
   {
     "id": "soyo",
@@ -616,7 +926,17 @@
       "bass"
     ],
     "birthday": "05-27",
-    "source": "https://bang-dream.bushimo.jp/character/mygo/nagasaki-soyo/"
+    "source": "https://bang-dream.bushimo.jp/character/mygo/nagasaki-soyo/",
+    "school": "月之森女子学园",
+    "age": 16,
+    "ageAsOf": "07-25",
+    "height": 162,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/mygo/nagasaki-soyo/",
+      "age": "https://bang-dream-on.bushimo.jp/character/mygo/nagasaki-soyo/",
+      "ageDate": "https://note.com/crow_o/n/na3608c087250",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "taki",
@@ -631,7 +951,17 @@
       "drums"
     ],
     "birthday": "08-09",
-    "source": "https://bang-dream.bushimo.jp/character/mygo/shiina-taki/"
+    "source": "https://bang-dream.bushimo.jp/character/mygo/shiina-taki/",
+    "school": "花咲川女子学园",
+    "age": 15,
+    "ageAsOf": "07-25",
+    "height": 156,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/mygo/shiina-taki/",
+      "age": "https://bang-dream-on.bushimo.jp/character/mygo/shiina-taki/",
+      "ageDate": "https://note.com/crow_o/n/na3608c087250",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "uika",
@@ -651,7 +981,17 @@
       "vocals"
     ],
     "birthday": "06-26",
-    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/misumi-uika/"
+    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/misumi-uika/",
+    "school": "花咲川女子学园",
+    "age": 16,
+    "ageAsOf": "07-25",
+    "height": 160,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/avemujica/misumi-uika/",
+      "age": "https://bang-dream-on.bushimo.jp/character/avemujica/misumi-uika/",
+      "ageDate": "https://note.com/crow_o/n/na3608c087250",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "mutsumi",
@@ -668,7 +1008,17 @@
       "guitar"
     ],
     "birthday": "01-14",
-    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/wakaba-mutsumi/"
+    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/wakaba-mutsumi/",
+    "school": "月之森女子学园",
+    "age": 15,
+    "ageAsOf": "07-25",
+    "height": 153,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/avemujica/wakaba-mutsumi/",
+      "age": "https://bang-dream-on.bushimo.jp/character/avemujica/wakaba-mutsumi/",
+      "ageDate": "https://note.com/crow_o/n/na3608c087250",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "umiri",
@@ -685,7 +1035,17 @@
       "bass"
     ],
     "birthday": "04-07",
-    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/yahata-umiri/"
+    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/yahata-umiri/",
+    "school": "花咲川女子学园",
+    "age": 16,
+    "ageAsOf": "07-25",
+    "height": 158,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/avemujica/yahata-umiri/",
+      "age": "https://bang-dream-on.bushimo.jp/character/avemujica/yahata-umiri/",
+      "ageDate": "https://note.com/crow_o/n/na3608c087250",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "nyamu",
@@ -708,7 +1068,17 @@
       "drums"
     ],
     "birthday": "06-01",
-    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/yutenji-nyamu/"
+    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/yutenji-nyamu/",
+    "school": "艺术学院高中",
+    "age": 16,
+    "ageAsOf": "07-25",
+    "height": 164,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/avemujica/yutenji-nyamu/",
+      "age": "https://bang-dream-on.bushimo.jp/character/avemujica/yutenji-nyamu/",
+      "ageDate": "https://note.com/crow_o/n/na3608c087250",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "sakiko",
@@ -727,7 +1097,17 @@
       "keys"
     ],
     "birthday": "02-14",
-    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/togawa-sakiko/"
+    "source": "https://bang-dream-on.bushimo.jp/character/avemujica/togawa-sakiko/",
+    "school": "羽丘女子学园",
+    "age": 15,
+    "ageAsOf": "07-25",
+    "height": 155,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/avemujica/togawa-sakiko/",
+      "age": "https://bang-dream-on.bushimo.jp/character/avemujica/togawa-sakiko/",
+      "ageDate": "https://note.com/crow_o/n/na3608c087250",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "arale",
@@ -742,7 +1122,15 @@
       "vocals"
     ],
     "birthday": "08-16",
-    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/nakamachi-arale/"
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/nakamachi-arale/",
+    "school": "神田白八马学院",
+    "age": 16,
+    "height": 154,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/yumemita/nakamachi-arale/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E4%BB%B2%E7%94%BA%E9%98%BF%E6%8B%89%E8%95%BE"
+    }
   },
   {
     "id": "nonoka",
@@ -757,7 +1145,15 @@
       "guitar"
     ],
     "birthday": "04-17",
-    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/miyanaga-nonoka/"
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/miyanaga-nonoka/",
+    "school": "神田白八马学院",
+    "age": 17,
+    "height": 161,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/yumemita/miyanaga-nonoka/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%AE%AB%E6%B0%B8%E9%87%8E%E4%B9%83%E8%8A%B1"
+    }
   },
   {
     "id": "ritsu",
@@ -771,7 +1167,15 @@
       "guitar"
     ],
     "birthday": "02-07",
-    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/minetsuki-ritsu/"
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/minetsuki-ritsu/",
+    "school": "神田白八马学院",
+    "age": 16,
+    "height": 157,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/yumemita/minetsuki-ritsu/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%B3%B0%E6%9C%88%E5%BE%8B"
+    }
   },
   {
     "id": "miyako",
@@ -785,7 +1189,15 @@
       "keys"
     ],
     "birthday": "09-19",
-    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/fuji-miyako/"
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/fuji-miyako/",
+    "school": "神田白八马学院",
+    "age": 17,
+    "height": 155,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/yumemita/fuji-miyako/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E8%97%A4%E9%83%BD%E5%AD%90"
+    }
   },
   {
     "id": "yuno",
@@ -800,7 +1212,15 @@
       "manipulator"
     ],
     "birthday": "11-04",
-    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/sengoku-yuno/"
+    "source": "https://bang-dream-on.bushimo.jp/character/yumemita/sengoku-yuno/",
+    "school": "神田白八马学院",
+    "age": 17,
+    "height": 151,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/yumemita/sengoku-yuno/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%8D%83%E7%9F%B3%E7%94%B1%E4%B9%83"
+    }
   },
   {
     "id": "hotaru",
@@ -816,7 +1236,15 @@
       "vocals"
     ],
     "birthday": "03-12",
-    "source": "https://bang-dream-on.bushimo.jp/character/millsage/shiomi-hotaru/"
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/shiomi-hotaru/",
+    "school": "艺术学院初中",
+    "age": 14,
+    "height": 152,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/millsage/shiomi-hotaru/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E6%B1%90%E8%A7%81%E8%90%A4"
+    }
   },
   {
     "id": "natsume",
@@ -832,7 +1260,15 @@
       "guitar"
     ],
     "birthday": "03-30",
-    "source": "https://bang-dream-on.bushimo.jp/character/millsage/izawa-natsume/"
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/izawa-natsume/",
+    "school": "水濑女子学园",
+    "age": 16,
+    "height": 161,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/millsage/izawa-natsume/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E4%BC%8A%E6%B3%BD%E6%9E%A3"
+    }
   },
   {
     "id": "nagi",
@@ -846,7 +1282,15 @@
       "guitar"
     ],
     "birthday": "12-10",
-    "source": "https://bang-dream-on.bushimo.jp/character/millsage/kotohira-nagi/"
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/kotohira-nagi/",
+    "school": "水濑女子学园",
+    "age": 15,
+    "height": 163,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/millsage/kotohira-nagi/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E7%90%B4%E5%B9%B3%E5%87%AA"
+    }
   },
   {
     "id": "mahoro",
@@ -862,7 +1306,15 @@
       "bass"
     ],
     "birthday": "07-16",
-    "source": "https://bang-dream-on.bushimo.jp/character/millsage/hamasaki-mahoro/"
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/hamasaki-mahoro/",
+    "school": "水濑女子学园",
+    "age": 16,
+    "height": 158,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/millsage/hamasaki-mahoro/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E6%BB%A8%E5%B4%8E%E8%8C%89%E5%B9%8C"
+    }
   },
   {
     "id": "houka",
@@ -877,7 +1329,15 @@
       "drums"
     ],
     "birthday": "10-24",
-    "source": "https://bang-dream-on.bushimo.jp/character/millsage/izumi-houka/"
+    "source": "https://bang-dream-on.bushimo.jp/character/millsage/izumi-houka/",
+    "school": "水濑女子学园",
+    "age": 15,
+    "height": 157,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/millsage/izumi-houka/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%92%8C%E6%B3%89%E6%9C%8B%E8%8A%B1"
+    }
   },
   {
     "id": "raika",
@@ -894,7 +1354,17 @@
       "vocals"
     ],
     "birthday": "07-28",
-    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/suga-raika/"
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/suga-raika/",
+    "school": "羽丘女子学园",
+    "age": 16,
+    "ageAsOf": "07-25",
+    "height": 162,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/suga-raika/",
+      "age": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/suga-raika/",
+      "ageGrade": "https://haneoka.org/intl/zh-TW/characters/21/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans"
+    }
   },
   {
     "id": "miku",
@@ -910,7 +1380,15 @@
       "vocals"
     ],
     "birthday": "10-04",
-    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/mahashi-miku/"
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/mahashi-miku/",
+    "school": "花咲川女子学园",
+    "age": 16,
+    "height": 162,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/mahashi-miku/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E9%A9%AC%E6%A1%A5%E5%BF%83%E7%8E%96"
+    }
   },
   {
     "id": "yomogi",
@@ -925,7 +1403,15 @@
       "bass"
     ],
     "birthday": "05-06",
-    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/yakura-yomogi/"
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/yakura-yomogi/",
+    "school": "新樱女子大学",
+    "age": 18,
+    "height": 168,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/yakura-yomogi/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E7%9F%A2%E4%BB%93%E8%93%AC%E5%92%B2"
+    }
   },
   {
     "id": "chieri",
@@ -940,7 +1426,15 @@
       "drums"
     ],
     "birthday": "04-02",
-    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/umezato-chieri/"
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/umezato-chieri/",
+    "school": "羽丘女子学园",
+    "age": 16,
+    "height": 154,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/umezato-chieri/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E6%A2%85%E9%87%8C%E5%8D%83%E6%A8%B1%E6%A2%A8"
+    }
   },
   {
     "id": "shizuku",
@@ -955,6 +1449,14 @@
       "keys"
     ],
     "birthday": "03-05",
-    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/shinomiya-shizuku/"
+    "source": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/shinomiya-shizuku/",
+    "school": "月之森女子学园",
+    "age": 13,
+    "height": 143,
+    "clueSources": {
+      "school": "https://bang-dream-on.bushimo.jp/character/ikka-dumb-rock/shinomiya-shizuku/",
+      "height": "https://moegirl.uk/index.php?title=BanG_Dream!%E8%A7%92%E8%89%B2%E4%B8%8E%E5%9B%A2%E4%BD%93%E5%88%97%E8%A1%A8&variant=zh-hans",
+      "age": "https://moegirl.uk/%E5%9B%9B%E5%AE%AB%E5%AE%81%E6%9C%88"
+    }
   }
 ]

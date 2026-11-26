@@ -1,5 +1,5 @@
-import { TRACKS, publishedTrackPath, songTrackPaths } from '../dist/audio.mjs';
-import { characterPoolEntries, isSongPool, normalizeCharacterPool, songPoolEntries } from '../dist/song-pools.mjs';
+import { ORIGINAL_SONG_TRACKS, publishedTrackPath, songTrackPaths } from '../dist/audio.mjs';
+import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, songPoolEntries } from '../dist/song-pools.mjs';
 import {
   advanceDuel, BEST_OF_OPTIONS, createDuel, duelView, forfeitDuel, isPlayableSong, readyDuel,
   submitDuelGuess, unlockedSongTracks,
@@ -96,7 +96,7 @@ function playEntries(catalog, mode, track, pool = 'all') {
   if (track == null) {
     return songs.map(song => ({ ...song, tracks: songTrackPaths(catalog.published, song.id) }));
   }
-  const candidates = track === 'random' ? Object.keys(TRACKS) : [track];
+  const candidates = track === 'random' ? ORIGINAL_SONG_TRACKS : [track];
   return songs.map(song => {
     const tracks = {};
     for (const choice of candidates) {
@@ -118,13 +118,13 @@ function settings(body, catalog) {
   const { mode, bestOf } = body;
   if (!['character', 'song'].includes(mode) || !BEST_OF_OPTIONS.includes(bestOf)) throw new ApiError('invalid_settings');
   // Accept the old client's setting while starting new song rooms with the same track stages.
-  if (mode === 'song' && body.track != null && !['random', ...Object.keys(TRACKS)].includes(body.track)) {
+  if (mode === 'song' && body.track != null && !['random', ...ORIGINAL_SONG_TRACKS].includes(body.track)) {
     throw new ApiError('invalid_settings');
   }
   const track = mode === 'song' ? null : 'random';
   const requestedPool = body.pool ?? 'all';
-  const pool = mode === 'character' ? normalizeCharacterPool(requestedPool) : requestedPool;
-  if (!pool || (mode === 'song' && !isSongPool(pool))) throw new ApiError('invalid_settings');
+  const pool = mode === 'character' ? normalizeCharacterPool(requestedPool) : normalizeSongPool(requestedPool);
+  if (!pool) throw new ApiError('invalid_settings');
   const entries = playEntries(catalog, mode, track, pool);
   validateEntries(mode, entries);
   return { mode, bestOf, track, pool, entries };
@@ -149,7 +149,7 @@ function present(room, playerId, now) {
   };
   return { room: {
     ...view, code: room.code, selfId: playerId, hostId: room.hostId,
-    track: room.track, pool: room.mode === 'character' ? normalizeCharacterPool(pool) : pool, serverNow: now,
+    track: room.track, pool: room.mode === 'character' ? normalizeCharacterPool(pool) : normalizeSongPool(pool), serverNow: now,
   } };
 }
 
@@ -241,6 +241,10 @@ function setDuelAction(action, duel, body, opts) {
     }
     return submitDuelGuess(next, { ...opts, entryId: body.guessId, roundNumber: body.roundNumber });
   }
+  if (action === 'skip') {
+    if (next.mode !== 'song' || !Number.isInteger(body.roundNumber)) throw new ApiError('invalid_guess');
+    return submitDuelGuess(next, { ...opts, entryId: null, roundNumber: body.roundNumber });
+  }
   if (action === 'ready') {
     if (!Number.isInteger(body.roundNumber)) throw new ApiError('invalid_request');
     return readyDuel(next, { ...opts, roundNumber: body.roundNumber });
@@ -309,7 +313,7 @@ async function streamAudio(env, store, playerId, url, catalog) {
   });
 }
 
-const ROOM_ACTIONS = new Set(['room', 'start', 'guess', 'ready', 'leave']);
+const ROOM_ACTIONS = new Set(['room', 'start', 'guess', 'skip', 'ready', 'leave']);
 
 export default {
   async fetch(request, env, ctx) {

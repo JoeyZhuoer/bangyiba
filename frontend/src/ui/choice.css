@@ -135,11 +135,12 @@
   justify-content: space-between;
   gap: var(--sp-3);
 }
-.pool-presets { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pool-presets { display: flex; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; max-width: 100%; }
 .preset-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
+  max-width: 100%;
   min-height: var(--control-h-sm);
   padding: 0 var(--sp-3) 0 var(--sp-2);
   border: 1px solid var(--line);
@@ -156,13 +157,18 @@
 .preset-chip:disabled { opacity: 0.45; cursor: not-allowed; }
 .preset-chip img { display: block; height: 1.25rem; width: auto; max-width: 3.5rem; object-fit: contain; }
 .preset-chip svg { color: var(--accent-text); }
-.preset-count { color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.preset-count { color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .pool-summary { display: flex; align-items: center; gap: var(--sp-2); color: var(--text-2); font-size: var(--fs-sm); }
 .pool-summary strong { color: var(--text); font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
 .pool-summary[data-empty='true'] [role='status'] { color: var(--warn); font-weight: 650; }
 
-.pool-picker { display: grid; gap: var(--sp-4); min-width: 0; }
+.pool-picker { container: band-pool / inline-size; display: grid; gap: var(--sp-4); min-width: 0; }
+.pool-picker .choice-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(8.5rem, 26cqi, 15rem)), 1fr));
+  gap: clamp(var(--sp-2), 1.25cqi, var(--sp-3));
+}
+.pool-picker .choice-meta { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
 
 /* 开始按钮区 */
 .dock-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); }
@@ -188,4 +194,25 @@
 }
 @media (max-width: 360px) {
   .choice-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container band-pool (max-width: 48rem) {
+  .pool-picker .choice {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-1);
+    min-height: 4.75rem;
+    padding: clamp(var(--sp-2), 2.5cqi, var(--sp-3));
+  }
+  .pool-picker .choice-mark { top: var(--sp-2); margin-top: 0; inset-inline-end: var(--sp-2); }
+  .pool-picker .choice-media { min-width: 0; height: 1.75rem; justify-items: start; }
+  .pool-picker .choice-media .logo-chip { width: 3rem; height: 1.75rem; padding: 0; }
+  .pool-picker .choice-body { width: 100%; }
+  .pool-picker .choice-title { font-size: var(--fs-sm); }
+  .pool-picker .preset-chip {
+    gap: clamp(var(--sp-1), 1.5cqi, var(--sp-2));
+    min-height: var(--control-h);
+    padding-inline: var(--sp-2);
+  }
+  .pool-picker .preset-chip img { max-width: clamp(1.75rem, 7.5cqi, 3.5rem); }
 }

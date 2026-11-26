@@ -5,133 +5,965 @@
       "title": "キズナミュージック♪",
       "band": "poppin-party",
       "aliases": ["Kizuna Music", "キズナミュージック"],
-      "source": "https://bang-dream.com/discographies/3884/"
+      "source": "https://bang-dream.com/discographies/3884/",
+      "albums": ["Breakthrough!"],
+      "releaseYear": 2018
     },
     {
       "id": "tokimeki-experience",
       "title": "ときめきエクスペリエンス！",
       "band": "poppin-party",
       "aliases": ["Tokimeki Experience", "ときめきエクスペリエンス"],
-      "source": "https://bang-dream.com/discographies/90/"
+      "source": "https://bang-dream.com/discographies/90/",
+      "albums": ["Poppin'on!"],
+      "releaseYear": 2017
     },
     {
       "id": "that-is-how-i-roll",
       "title": "That Is How I Roll!",
       "band": "afterglow",
       "aliases": ["That Is How I Roll"],
-      "source": "https://bang-dream.com/discographies/3001/"
+      "source": "https://bang-dream.com/discographies/3001/",
+      "albums": ["ONE OF US"],
+      "releaseYear": 2017
     },
     {
       "id": "scarlet-sky",
       "title": "Scarlet Sky",
       "band": "afterglow",
       "aliases": [],
-      "source": "https://bang-dream.com/discographies/3001/"
+      "source": "https://bang-dream.com/discographies/3001/",
+      "albums": ["STAY GLOW"],
+      "releaseYear": 2018
     },
     {
       "id": "shuwarin-dreaming",
       "title": "しゅわりん☆どり～みん",
       "band": "pastel-palettes",
       "aliases": ["Shuwarin Dreaming", "しゅわりん☆どり〜みん", "しゅわりんどりーみん"],
-      "source": "https://bang-dream.com/discographies/2512/"
+      "source": "https://bang-dream.com/discographies/2512/",
+      "albums": ["TITLE IDOL"],
+      "releaseYear": 2017
     },
     {
       "id": "mou-ichido-luminous",
       "title": "もういちど ルミナス",
       "band": "pastel-palettes",
       "aliases": ["Mou Ichido Luminous", "もういちどルミナス"],
-      "source": "https://bang-dream.com/discographies/391/"
+      "source": "https://bang-dream.com/discographies/391/",
+      "albums": ["TITLE IDOL"],
+      "releaseYear": 2018
     },
     {
       "id": "black-shout",
       "title": "BLACK SHOUT",
       "band": "roselia",
+      "aliases": ["暗夜咆哮"],
+      "source": "https://bang-dream.com/discographies/94/",
+      "albums": ["Anfang"],
+      "releaseYear": 2017
+    },
+    {
+      "id": "louder",
+      "title": "LOUDER",
+      "band": "roselia",
       "aliases": [],
-      "source": "https://bang-dream.com/discographies/3003/"
+      "source": "https://bang-dream.com/discographies/94/",
+      "albums": ["Anfang"],
+      "releaseYear": 2017
+    },
+    {
+      "id": "rebirth-day",
+      "title": "Re:birth day",
+      "band": "roselia",
+      "aliases": ["Rebirth Day"],
+      "source": "https://bang-dream.com/discographies/97/",
+      "albums": ["Anfang"],
+      "releaseYear": 2017
+    },
+    {
+      "id": "hidamari-roadnight",
+      "title": "陽だまりロードナイト",
+      "band": "roselia",
+      "aliases": ["Hidamari Roadnight", "Hidamari Road Knight", "阳光下的蔷薇辉石"],
+      "source": "https://bang-dream.com/discographies/97/",
+      "albums": ["Anfang"],
+      "releaseYear": 2017
+    },
+    {
+      "id": "nesshoku-starmine",
+      "title": "熱色スターマイン",
+      "band": "roselia",
+      "aliases": ["Nesshoku Starmine", "热色星火"],
+      "source": "https://bang-dream.com/discographies/104/",
+      "albums": ["Anfang"],
+      "releaseYear": 2017
+    },
+    {
+      "id": "heroic-advent",
+      "title": "－HEROIC ADVENT－",
+      "band": "roselia",
+      "aliases": ["Heroic Advent"],
+      "source": "https://bang-dream.com/discographies/104/",
+      "albums": ["Anfang"],
+      "releaseYear": 2017
+    },
+    {
+      "id": "oneness",
+      "title": "ONENESS",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/107/",
+      "albums": ["Anfang"],
+      "releaseYear": 2017
+    },
+    {
+      "id": "determination-symphony",
+      "title": "Determination Symphony",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/107/",
+      "albums": ["Anfang"],
+      "releaseYear": 2017
+    },
+    {
+      "id": "opera-of-the-wasteland",
+      "title": "Opera of the wasteland",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/112/",
+      "albums": ["Anfang"],
+      "releaseYear": 2018
+    },
+    {
+      "id": "kiseki",
+      "title": "軌跡",
+      "band": "roselia",
+      "aliases": ["Kiseki", "轨迹"],
+      "source": "https://bang-dream.com/discographies/112/",
+      "albums": ["Anfang"],
+      "releaseYear": 2018
+    },
+    {
+      "id": "neo-aspect",
+      "title": "Neo-Aspect",
+      "band": "roselia",
+      "aliases": ["Neo Aspect"],
+      "source": "https://bang-dream.com/discographies/113/",
+      "albums": ["Anfang"],
+      "releaseYear": 2018
+    },
+    {
+      "id": "legendary",
+      "title": "Legendary",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/113/",
+      "albums": ["Anfang"],
+      "releaseYear": 2018
+    },
+    {
+      "id": "roselia-r",
+      "title": "R",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/367/",
+      "releaseYear": 2018
+    },
+    {
+      "id": "brave-jewel",
+      "title": "BRAVE JEWEL",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/633/",
+      "releaseYear": 2018
+    },
+    {
+      "id": "sanctuary",
+      "title": "Sanctuary",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/633/",
+      "releaseYear": 2018
+    },
+    {
+      "id": "safe-and-sound",
+      "title": "Safe and Sound",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/739/",
+      "releaseYear": 2019
+    },
+    {
+      "id": "passionate-anthem",
+      "title": "PASSIONATE ANTHEM",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/739/",
+      "releaseYear": 2019
     },
     {
       "id": "fire-bird",
       "title": "FIRE BIRD",
       "band": "roselia",
+      "aliases": ["火鸟"],
+      "source": "https://bang-dream.com/discographies/963/",
+      "albums": ["Wahl"],
+      "releaseYear": 2019
+    },
+    {
+      "id": "ringing-bloom",
+      "title": "Ringing Bloom",
+      "band": "roselia",
       "aliases": [],
-      "source": "https://bang-dream.com/discographies/3003/"
+      "source": "https://bang-dream.com/discographies/963/",
+      "releaseYear": 2019
+    },
+    {
+      "id": "yakusoku",
+      "title": "約束",
+      "band": "roselia",
+      "aliases": ["Yakusoku", "Promise", "约束", "约定"],
+      "source": "https://bang-dream.com/discographies/1388/",
+      "albums": ["Wahl"],
+      "releaseYear": 2020
+    },
+    {
+      "id": "unions-road",
+      "title": "“UNIONS” Road",
+      "band": "roselia",
+      "aliases": ["Unions Road"],
+      "source": "https://bang-dream.com/discographies/1388/",
+      "albums": ["Wahl"],
+      "releaseYear": 2020
+    },
+    {
+      "id": "avant-garde-history",
+      "title": "Avant-garde HISTORY",
+      "band": "roselia",
+      "aliases": ["Avant Garde History"],
+      "source": "https://bang-dream.com/discographies/1692/",
+      "albums": ["Wahl"],
+      "releaseYear": 2020
+    },
+    {
+      "id": "break-your-desire",
+      "title": "Break your desire",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/1692/",
+      "albums": ["Wahl"],
+      "releaseYear": 2020
+    },
+    {
+      "id": "song-i-am",
+      "title": "Song I am.",
+      "band": "roselia",
+      "aliases": ["Song I am"],
+      "source": "https://bang-dream.com/discographies/1692/",
+      "albums": ["Wahl"],
+      "releaseYear": 2020
+    },
+    {
+      "id": "zeal-of-proud",
+      "title": "ZEAL of proud",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/2298/",
+      "releaseYear": 2021
+    },
+    {
+      "id": "blessing-chord",
+      "title": "Blessing Chord",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/2298/",
+      "releaseYear": 2021
+    },
+    {
+      "id": "proud-of-oneself",
+      "title": "Proud of oneself",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/2648/",
+      "releaseYear": 2021
+    },
+    {
+      "id": "overture",
+      "title": "overtuRe",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/2648/",
+      "releaseYear": 2021
+    },
+    {
+      "id": "sing-alive",
+      "title": "Sing Alive",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/2648/",
+      "releaseYear": 2021
+    },
+    {
+      "id": "singing-ours",
+      "title": "Singing “OURS”",
+      "band": "roselia",
+      "aliases": ["Singing OURS"],
+      "source": "https://bang-dream.com/discographies/2648/",
+      "releaseYear": 2021
+    },
+    {
+      "id": "kyouen-red-violet",
+      "title": "競宴Red×Violet",
+      "band": "roselia",
+      "aliases": ["Kyouen Red x Violet", "Kyōen Red Violet", "竞宴Red×Violet"],
+      "source": "https://bang-dream.com/discographies/2619/",
+      "releaseYear": 2021
+    },
+    {
+      "id": "sprechchor",
+      "title": "Sprechchor",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/news/1320/",
+      "albums": ["ROZEN HORIZON"],
+      "releaseYear": 2021
+    },
+    {
+      "id": "senkou-roselia",
+      "title": "閃光",
+      "band": "roselia",
+      "aliases": ["Senkou", "Senkō", "闪光"],
+      "source": "https://bang-dream.com/discographies/3009/",
+      "albums": ["ROZEN HORIZON"],
+      "releaseYear": 2022
+    },
+    {
+      "id": "the-historic",
+      "title": "THE HISTORIC...",
+      "band": "roselia",
+      "aliases": ["The Historic"],
+      "source": "https://bang-dream.com/discographies/3009/",
+      "albums": ["ROZEN HORIZON"],
+      "releaseYear": 2022
+    },
+    {
+      "id": "rozen-horizon",
+      "title": "ROZEN HORIZON",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3009/",
+      "albums": ["ROZEN HORIZON"],
+      "releaseYear": 2022
+    },
+    {
+      "id": "swear-night-and-day",
+      "title": "Swear 〜Night & Day〜",
+      "band": "roselia",
+      "aliases": ["Swear Night and Day", "Swear Night Day"],
+      "source": "https://bang-dream.com/discographies/3104/",
+      "releaseYear": 2022
+    },
+    {
+      "id": "our-carol",
+      "title": "Our Carol",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3104/",
+      "releaseYear": 2022
+    },
+    {
+      "id": "throne-of-rose",
+      "title": "THRONE OF ROSE",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3223/",
+      "releaseYear": 2023
+    },
+    {
+      "id": "dear-gleam",
+      "title": "Dear Gleam",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3223/",
+      "releaseYear": 2023
+    },
+    {
+      "id": "ichie-no-full-glory",
+      "title": "一逢のFull Glory",
+      "band": "roselia",
+      "aliases": ["Ichie no Full Glory"],
+      "source": "https://bang-dream.com/discographies/3223/",
+      "releaseYear": 2023
+    },
+    {
+      "id": "call-the-shots",
+      "title": "Call the shots",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3506/",
+      "releaseYear": 2023
+    },
+    {
+      "id": "sunlit-musical",
+      "title": "Sunlit Musical",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3470/",
+      "releaseYear": 2023
+    },
+    {
+      "id": "violet-line",
+      "title": "VIOLET LINE",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3524/",
+      "releaseYear": 2023
+    },
+    {
+      "id": "sage-der-rosen",
+      "title": "Sage der Rosen",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3681/",
+      "albums": ["Für immer"],
+      "releaseYear": 2024
+    },
+    {
+      "id": "kakugo-no-liberation",
+      "title": "覚悟のLiberation",
+      "band": "roselia",
+      "aliases": ["Kakugo no Liberation", "觉悟的Liberation"],
+      "source": "https://bang-dream.com/discographies/3681/",
+      "albums": ["Für immer"],
+      "releaseYear": 2024
+    },
+    {
+      "id": "keep-heart",
+      "title": "Keep Heart",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/news/1320/",
+      "albums": ["Für immer"],
+      "releaseYear": 2021
+    },
+    {
+      "id": "original-call",
+      "title": "Original Call",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/news/1320/",
+      "albums": ["Für immer"],
+      "releaseYear": 2021
+    },
+    {
+      "id": "always-recall",
+      "title": "Always recall.",
+      "band": "roselia",
+      "aliases": ["Always recall"],
+      "source": "https://bang-dream.com/discographies/3681/",
+      "albums": ["Für immer"],
+      "releaseYear": 2024
+    },
+    {
+      "id": "floral-haven",
+      "title": "Floral Haven",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3785/",
+      "albums": ["Für immer"],
+      "releaseYear": 2024
+    },
+    {
+      "id": "ishizue-no-kakan",
+      "title": "礎の花冠",
+      "band": "roselia",
+      "aliases": ["Ishizue no Kakan", "基石花冠", "Ishizue no Hanakanmuri"],
+      "source": "https://bang-dream.com/discographies/3872/",
+      "releaseYear": 2024
+    },
+    {
+      "id": "frontier-fantasia",
+      "title": "FRONTIER FANTASIA",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3872/",
+      "releaseYear": 2024
+    },
+    {
+      "id": "dazzle-the-destiny",
+      "title": "Dazzle the Destiny",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4027/",
+      "releaseYear": 2025
+    },
+    {
+      "id": "grateful-melting",
+      "title": "Grateful Melting",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4027/",
+      "releaseYear": 2025
+    },
+    {
+      "id": "requiem-for-fate",
+      "title": "Requiem for Fate",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4028/",
+      "releaseYear": 2025
+    },
+    {
+      "id": "second-to-none",
+      "title": "Second to None",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4028/",
+      "releaseYear": 2025
+    },
+    {
+      "id": "steadfast-spirits",
+      "title": "Steadfast Spirits",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4129/",
+      "releaseYear": 2025
+    },
+    {
+      "id": "shien",
+      "title": "紫炎",
+      "band": "roselia",
+      "aliases": ["Shien"],
+      "source": "https://bang-dream.com/discographies/4129/",
+      "releaseYear": 2025
+    },
+    {
+      "id": "fear-nothing",
+      "title": "Fear Nothing",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4178/",
+      "releaseYear": 2026
+    },
+    {
+      "id": "talk-to-my-tone",
+      "title": "Talk to My Tone",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4178/",
+      "releaseYear": 2026
+    },
+    {
+      "id": "roselia-xv",
+      "title": "XV",
+      "band": "roselia",
+      "aliases": ["Roselia XV"],
+      "source": "https://bang-dream.com/discographies/4211/",
+      "releaseYear": 2026
+    },
+    {
+      "id": "this-blue-darkness-and-light",
+      "title": "この蒼き闇と光",
+      "band": "roselia",
+      "aliases": ["This Blue Darkness and Light", "Kono Aoki Yami to Hikari"],
+      "source": "https://bang-dream.com/discographies/4258/",
+      "releaseYear": 2026
+    },
+    {
+      "id": "the-tale-was-hers",
+      "title": "The Tale was Hers",
+      "band": "roselia",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4289/",
+      "releaseYear": 2026
     },
     {
       "id": "egao-orchestra",
       "title": "えがおのオーケストラっ！",
       "band": "hello-happy-world",
       "aliases": ["Egao no Orchestra", "えがおのオーケストラっ"],
-      "source": "https://bang-dream.com/discographies/2513/"
+      "source": "https://bang-dream.com/discographies/2513/",
+      "albums": ["にこにこねくと！"],
+      "releaseYear": 2017
     },
     {
       "id": "phantom-thief",
       "title": "ゴーカ！ごーかい！？ファントムシーフ！",
       "band": "hello-happy-world",
       "aliases": ["Phantom Thief", "ゴーカごーかいファントムシーフ"],
-      "source": "https://bang-dream.com/discographies/2513/"
+      "source": "https://bang-dream.com/discographies/2513/",
+      "albums": ["にこにこねくと！"],
+      "releaseYear": 2018
     },
     {
       "id": "daylight",
       "title": "Daylight -デイライト-",
       "band": "morfonica",
       "aliases": ["Daylight", "デイライト"],
-      "source": "https://bang-dream.com/discographies/3889/"
+      "source": "https://bang-dream.com/discographies/3889/",
+      "albums": ["QUINTET"],
+      "releaseYear": 2020
     },
     {
       "id": "flame-of-hope",
       "title": "flame of hope",
       "band": "morfonica",
       "aliases": [],
-      "source": "https://bang-dream.com/discographies/3889/"
+      "source": "https://bang-dream.com/discographies/3889/",
+      "albums": ["QUINTET"],
+      "releaseYear": 2021
     },
     {
       "id": "riot",
       "title": "R･I･O･T",
       "band": "raise-a-suilen",
       "aliases": ["RIOT", "R.I.O.T", "R・I・O・T", "R·I·O·T"],
-      "source": "https://bang-dream.com/discographies/1693/"
+      "source": "https://bang-dream.com/discographies/1693/",
+      "albums": ["ERA"],
+      "releaseYear": 2018
     },
     {
       "id": "expose-burn-out",
       "title": "EXPOSE ‘Burn out!!!’",
       "band": "raise-a-suilen",
       "aliases": ["EXPOSE", "EXPOSE Burn out", "Burn out"],
-      "source": "https://bang-dream.com/discographies/1693/"
+      "source": "https://bang-dream.com/discographies/1693/",
+      "albums": ["ERA"],
+      "releaseYear": 2019
     },
     {
       "id": "mayoiuta",
       "title": "迷星叫",
       "band": "mygo",
       "aliases": ["Mayoiuta", "まよいうた"],
-      "source": "https://bang-dream.com/mygo_inst/"
+      "source": "https://bang-dream.com/mygo_inst/",
+      "albums": ["迷跡波"],
+      "releaseYear": 2022
     },
     {
       "id": "hitoshizuku",
       "title": "壱雫空",
       "band": "mygo",
       "aliases": ["Hitoshizuku", "ひとしずく", "一雫空"],
-      "source": "https://bang-dream.com/mygo_inst/"
+      "source": "https://bang-dream.com/mygo_inst/",
+      "albums": ["迷跡波"],
+      "releaseYear": 2023
     },
     {
       "id": "funeuta",
       "title": "焚音打",
       "band": "mygo",
       "aliases": [],
-      "source": "https://bang-dream.com/discographies/3368/"
+      "source": "https://bang-dream.com/discographies/3368/",
+      "albums": ["跡暖空"],
+      "releaseYear": 2023
     },
     {
       "id": "symbol-i",
       "title": "Symbol I : △",
       "band": "ave-mujica",
       "aliases": ["Symbol I", "Symbol I: △", "Symbol 1"],
-      "source": "https://bang-dream.com/discographies/4192/"
+      "source": "https://bang-dream.com/discographies/3832/",
+      "albums": ["ELEMENTS"],
+      "releaseYear": 2024
     },
     {
       "id": "killkiss",
       "title": "KiLLKiSS",
       "band": "ave-mujica",
       "aliases": ["Kill Kiss"],
-      "source": "https://bang-dream.com/discographies/3885/"
+      "source": "https://bang-dream.com/discographies/3885/",
+      "albums": ["Completeness"],
+      "releaseYear": 2025
+    },
+    {
+      "id": "black-birthday",
+      "title": "黒のバースデイ",
+      "band": "ave-mujica",
+      "aliases": ["Black Birthday", "Kuro no Birthday", "黑色生日"],
+      "source": "https://bang-dream.com/discographies/3376/",
+      "albums": ["Alea jacta est"],
+      "releaseYear": 2023
+    },
+    {
+      "id": "two-moons",
+      "title": "ふたつの月 ~Deep Into The Forest~",
+      "band": "ave-mujica",
+      "aliases": ["Two Moons", "ふたつの月", "双月", "Futatsu no Tsuki"],
+      "source": "https://bang-dream.com/discographies/3376/",
+      "albums": ["Alea jacta est"],
+      "releaseYear": 2023
+    },
+    {
+      "id": "choir-s-choir",
+      "title": "Choir ‘S’ Choir",
+      "band": "ave-mujica",
+      "aliases": ["Choir 'S' Choir"],
+      "source": "https://bang-dream.com/discographies/3376/",
+      "albums": ["Alea jacta est"],
+      "releaseYear": 2023
+    },
+    {
+      "id": "memento-mori",
+      "title": "神さま、バカ",
+      "band": "ave-mujica",
+      "aliases": ["Memento Mori", "Kamisama Baka", "神明笨蛋"],
+      "source": "https://bang-dream.com/discographies/3376/",
+      "albums": ["Alea jacta est"],
+      "releaseYear": 2023
+    },
+    {
+      "id": "masquerade-rhapsody-request",
+      "title": "Mas?uerade Rhapsody Re?uest",
+      "band": "ave-mujica",
+      "aliases": ["Masquerade Rhapsody Request"],
+      "source": "https://bang-dream.com/discographies/3376/",
+      "albums": ["Alea jacta est"],
+      "releaseYear": 2023
+    },
+    {
+      "id": "ave-mujica",
+      "title": "Ave Mujica",
+      "band": "ave-mujica",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3376/",
+      "albums": ["Alea jacta est"],
+      "releaseYear": 2023
+    },
+    {
+      "id": "utopia",
+      "title": "素晴らしき世界 でも どこにもない場所",
+      "band": "ave-mujica",
+      "aliases": ["Utopia", "Subarashiki Sekai Demo Doko ni mo Nai Basho", "美妙世界却无处可寻"],
+      "source": "https://bang-dream.com/discographies/3669/",
+      "albums": [],
+      "releaseYear": 2023
+    },
+    {
+      "id": "angles",
+      "title": "Angles",
+      "band": "ave-mujica",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3669/",
+      "albums": [],
+      "releaseYear": 2024
+    },
+    {
+      "id": "symbol-ii",
+      "title": "Symbol II : Air",
+      "band": "ave-mujica",
+      "aliases": ["Symbol II", "Symbol II: Air", "Symbol 2"],
+      "source": "https://bang-dream.com/discographies/3832/",
+      "albums": ["ELEMENTS"],
+      "releaseYear": 2024
+    },
+    {
+      "id": "symbol-iii",
+      "title": "Symbol III : ▽",
+      "band": "ave-mujica",
+      "aliases": ["Symbol III", "Symbol III: ▽", "Symbol 3"],
+      "source": "https://bang-dream.com/discographies/3832/",
+      "albums": ["ELEMENTS"],
+      "releaseYear": 2024
+    },
+    {
+      "id": "symbol-iv",
+      "title": "Symbol IV : Earth",
+      "band": "ave-mujica",
+      "aliases": ["Symbol IV", "Symbol IV: Earth", "Symbol 4"],
+      "source": "https://bang-dream.com/discographies/3832/",
+      "albums": ["ELEMENTS"],
+      "releaseYear": 2024
+    },
+    {
+      "id": "ether",
+      "title": "Ether",
+      "band": "ave-mujica",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/3832/",
+      "albums": ["ELEMENTS"],
+      "releaseYear": 2024
+    },
+    {
+      "id": "georgette-me-georgette-you",
+      "title": "Georgette Me, Georgette You",
+      "band": "ave-mujica",
+      "aliases": ["Georgette Me Georgette You"],
+      "source": "https://bang-dream.com/discographies/3885/",
+      "albums": ["Completeness"],
+      "releaseYear": 2025
+    },
+    {
+      "id": "imprisoned-xii",
+      "title": "Imprisoned XII",
+      "band": "ave-mujica",
+      "aliases": ["Imprisoned 12"],
+      "source": "https://bang-dream.com/discographies/4025/",
+      "albums": ["Completeness"],
+      "releaseYear": 2025
+    },
+    {
+      "id": "crucifix-x",
+      "title": "Crucifix X",
+      "band": "ave-mujica",
+      "aliases": ["Crucifix 10"],
+      "source": "https://bang-dream.com/discographies/4025/",
+      "albums": ["Completeness"],
+      "releaseYear": 2025
+    },
+    {
+      "id": "octagram-dance",
+      "title": "八芒星ダンス",
+      "band": "ave-mujica",
+      "aliases": ["Octagram Dance", "Hachibousei Dance", "八芒星舞"],
+      "source": "https://bang-dream.com/discographies/4025/",
+      "albums": ["Completeness"],
+      "releaseYear": 2025
+    },
+    {
+      "id": "alter-ego",
+      "title": "顔",
+      "band": "ave-mujica",
+      "aliases": ["Alter Ego", "Kao", "颜"],
+      "source": "https://bang-dream.com/discographies/4025/",
+      "albums": ["Completeness"],
+      "releaseYear": 2025
+    },
+    {
+      "id": "musica-caelestis",
+      "title": "天球(そら)のMúsica",
+      "band": "ave-mujica",
+      "aliases": ["Musica Caelestis", "Sora no Música", "天球のMúsica", "天球的Música"],
+      "source": "https://bang-dream.com/discographies/4025/",
+      "albums": ["Completeness"],
+      "releaseYear": 2025
+    },
+    {
+      "id": "divine",
+      "title": "DIVINE",
+      "band": "ave-mujica",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4127/",
+      "albums": [],
+      "releaseYear": 2025
+    },
+    {
+      "id": "in-your-blue-eyes",
+      "title": "碧い瞳の中に",
+      "band": "ave-mujica",
+      "aliases": ["In Your Blue Eyes", "Aoi Hitomi no Naka ni", "在碧蓝的眼眸中"],
+      "source": "https://bang-dream.com/discographies/4140/",
+      "albums": [],
+      "releaseYear": 2025
+    },
+    {
+      "id": "s-the-way",
+      "title": "‘S/’ The Way",
+      "band": "ave-mujica",
+      "aliases": ["'S/' The Way", "S The Way"],
+      "source": "https://bang-dream.com/discographies/4125/",
+      "albums": [],
+      "releaseYear": 2025
+    },
+    {
+      "id": "sophie",
+      "title": "Sophie",
+      "band": "ave-mujica",
+      "aliases": ["索菲"],
+      "source": "https://bang-dream.com/discographies/4125/",
+      "albums": [],
+      "releaseYear": 2025
+    },
+    {
+      "id": "the-whole-blue-world",
+      "title": "The Whole Blue World",
+      "band": "ave-mujica",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4192/",
+      "albums": [],
+      "releaseYear": 2026
+    },
+    {
+      "id": "a-song-of-romance",
+      "title": "A Song Of Romance",
+      "band": "ave-mujica",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4266/",
+      "albums": ["神の名を"],
+      "releaseYear": 2026
+    },
+    {
+      "id": "kami-no-na-o",
+      "title": "神の名を",
+      "band": "ave-mujica",
+      "aliases": ["Kami no Na o", "Kami no Na wo", "神之名"],
+      "source": "https://bang-dream.com/discographies/4238/",
+      "albums": ["神の名を"],
+      "releaseYear": 2026
+    },
+    {
+      "id": "a-song-of-romance-pt-2",
+      "title": "A Song Of Romance Pt.2",
+      "band": "ave-mujica",
+      "aliases": ["A Song Of Romance Pt. II", "A Song Of Romance Part 2"],
+      "source": "https://bang-dream.com/discographies/4238/",
+      "albums": ["神の名を"],
+      "releaseYear": 2026
+    },
+    {
+      "id": "baddy-baddy",
+      "title": "BADDY BADDY",
+      "band": "ave-mujica",
+      "aliases": [],
+      "source": "https://bang-dream.com/discographies/4238/",
+      "albums": ["神の名を"],
+      "releaseYear": 2026
+    },
+    {
+      "id": "millsage-kishi-kaisen",
+      "title": "起死開戦",
+      "band": "millsage",
+      "aliases": ["Kishi Kaisen", "起死开战", "きしかいせん"],
+      "source": "https://bang-dream.com/discographies/4190/",
+      "albums": [],
+      "releaseYear": 2026
+    },
+    {
+      "id": "millsage-carnations-bloom",
+      "title": "カーネーションの咲く日に",
+      "band": "millsage",
+      "aliases": ["Carnations Bloom", "Carnation no Saku Hi ni", "Kaaneshon no Saku Hi ni"],
+      "source": "https://bang-dream.com/discographies/4234/",
+      "albums": [],
+      "releaseYear": 2026
+    },
+    {
+      "id": "millsage-everscape",
+      "title": "everscape",
+      "band": "millsage",
+      "aliases": [],
+      "source": "https://bushiroad-music.com/musics/millsage_everscape/",
+      "albums": [],
+      "releaseYear": 2026
+    },
+    {
+      "id": "millsage-narasu",
+      "title": "鳴らす",
+      "band": "millsage",
+      "aliases": ["Narasu", "ならす", "奏鸣", "奏鳴"],
+      "source": "https://bang-dream.com/discographies/4216/",
+      "albums": [],
+      "releaseYear": 2026
+    },
+    {
+      "id": "millsage-odd-dice",
+      "title": "Odd Dice",
+      "band": "millsage",
+      "aliases": [],
+      "source": "https://bushiroad-music.com/musics/millsage_odddice/",
+      "albums": [],
+      "releaseYear": 2026
     }
   ]
 }

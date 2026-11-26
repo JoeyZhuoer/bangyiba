@@ -1,7 +1,7 @@
 // Adapted from csgofriberg client/src/pages/SingleLobby.tsx at 4ef158e (AGPL-3.0).
 import { Disc3, Play, User } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { isSongPool, normalizeCharacterPool, SONG_POOLS } from '../../dist/song-pools.mjs';
+import { normalizeCharacterPool, normalizeSongPool, SONG_POOLS } from '../../dist/song-pools.mjs';
 import Page from './components/Page';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
 import SongPoolPicker from './components/SongPoolPicker';
@@ -12,8 +12,9 @@ const POOL_KEYS = { song: 'bangyiba.songPool', character: 'bangyiba.characterPoo
 function savedPool(mode: QuizMode, initialPool: string): string | null {
   try {
     const selection = localStorage.getItem(POOL_KEYS[mode]);
-    if (mode === 'character') return selection === '' ? null : normalizeCharacterPool(selection) ?? initialPool;
-    return selection && isSongPool(selection) ? selection : initialPool;
+    if (selection === '') return null;
+    const normalize = mode === 'character' ? normalizeCharacterPool : normalizeSongPool;
+    return normalize(selection) ?? initialPool;
   } catch { return initialPool; }
 }
 
@@ -28,9 +29,8 @@ export default function PoolLobby({ mode, countEntries, initialPool, characters,
   const key = POOL_KEYS[mode];
   const pools = isCharacter ? [] : SONG_POOLS.map(pool => ({ ...pool, count: countEntries(pool.id) }));
   const [selected, setSelected] = useState(() => savedPool(mode, initialPool));
-  const selectedPool = isCharacter ? (selected && countEntries(selected) > 0 ? selected : null)
-    : (pools.find(pool => pool.id === selected && pool.count > 0) ?? pools.find(pool => pool.count > 0))?.id;
-  const count = selectedPool ? countEntries(selectedPool) : 0;
+  const count = selected ? countEntries(selected) : 0;
+  const selectedPool = count > 0 ? selected : null;
 
   const choose = (id: string | null) => {
     setSelected(id);
@@ -64,7 +64,7 @@ export default function PoolLobby({ mode, countEntries, initialPool, characters,
       </header>
       {isCharacter
         ? <CharacterPoolPicker pool={selected} onChange={choose} countEntries={countEntries} characters={characters} />
-        : <SongPoolPicker pools={pools} value={selectedPool} onChange={choose} />}
+        : <SongPoolPicker pools={pools} value={selected} count={count} onChange={choose} />}
     </Page>
   );
 }

@@ -95,7 +95,7 @@ async function main() {
       port: { type: 'string', default: '8787' },
       db: { type: 'string', default: ':memory:' },
       'assets-dir': { type: 'string' },
-      'song-pack': { type: 'string' },
+      'song-pack': { type: 'string', multiple: true, default: [] },
     },
   });
   const port = Number(values.port);
@@ -109,11 +109,13 @@ async function main() {
     throw new Error('Missing preview assets. Run node scripts/build-worker.mjs or set --assets-dir.');
   }
   const assets = localAssetBinding(assetRoot);
-  const packRoot = values['song-pack'] && await realpath(resolve(values['song-pack']));
-  if (packRoot) await mkdir(resolve(packRoot, 'preview'), { recursive: true });
-  const getAssets = packRoot
-    ? localSongPack(assets, packRoot, localAssetBinding(resolve(packRoot, 'preview')))
-    : () => assets;
+  const packs = await Promise.all(values['song-pack'].map(async path => {
+    const root = await realpath(resolve(path));
+    const preview = resolve(root, 'preview');
+    await mkdir(preview, { recursive: true });
+    return { root, assets: localAssetBinding(preview) };
+  }));
+  const getAssets = packs.length ? localSongPack(assets, packs) : () => assets;
   const databasePath = values.db === ':memory:' ? values.db : resolve(values.db);
   if (databasePath !== ':memory:') await mkdir(dirname(databasePath), { recursive: true });
   const DB = await openLocalD1(databasePath);

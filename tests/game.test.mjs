@@ -7,6 +7,8 @@ import {
   normalizeSearch,
   revealRound,
   searchEntries,
+  skipSongGuess,
+  songComparison,
   submitGuess,
 } from '../dist/game.mjs';
 
@@ -32,18 +34,19 @@ test('search ranks exact names or aliases ahead of prefix and substring matches'
 
 test('character hints compare full instrument sets and show answer birthday direction', () => {
   const answer = { band: 'MyGO!!!!!', instruments: ['guitar', 'vocals'], birthday: '06-27' };
+  const unpublished = { school: 'unknown', age: 'unknown', height: 'unknown' };
   assert.deepEqual(characterComparison({
     ...answer, instruments: ['vocals', 'guitar', 'guitar'], birthday: '6-27',
-  }, answer), { band: 'match', instrument: 'match', birthday: 'match' });
+  }, answer), { band: 'match', instrument: 'match', birthday: 'match', ...unpublished });
   assert.deepEqual(characterComparison({
     band: 'Poppin’Party', instruments: ['guitar'], birthday: '06-03',
   }, answer), {
     band: 'miss', instrument: 'close', birthday: 'close',
-    instrumentOverlap: ['guitar'], birthdayDay: 'later',
+    instrumentOverlap: ['guitar'], birthdayDay: 'later', ...unpublished,
   });
   assert.deepEqual(characterComparison({
     ...answer, instruments: ['drums'], birthday: '12-01',
-  }, answer), { band: 'match', instrument: 'miss', birthday: 'earlier' });
+  }, answer), { band: 'match', instrument: 'miss', birthday: 'earlier', ...unpublished });
   assert.equal(characterComparison({ ...answer, birthday: '05-31' }, answer).birthday, 'later');
 });
 
@@ -53,10 +56,42 @@ test('partial role hints contain only distinct shared roles, and same-month date
   assert.deepEqual(characterComparison(guess, answer), {
     band: 'miss', instrument: 'close', birthday: 'close',
     instrumentOverlap: ['vocals', 'guitar'], birthdayDay: 'earlier',
+    school: 'unknown', age: 'unknown', height: 'unknown',
   });
   assert.deepEqual(characterComparison({
     ...guess, instruments: ['bass'], birthday: '07-05',
-  }, answer), { band: 'miss', instrument: 'miss', birthday: 'match' });
+  }, answer), { band: 'miss', instrument: 'miss', birthday: 'match', school: 'unknown', age: 'unknown', height: 'unknown' });
+});
+
+test('school, age and height hints compare only known values and point toward the answer', () => {
+  const base = { band: 'other', instruments: ['guitar'], birthday: '07-05' };
+  const answer = { ...base, school: 'School A', age: 17, height: 155 };
+  const guess = { ...base, school: 'School B', age: 15, height: 165 };
+  function clues(guess, answer) {
+    const { school, age, height } = characterComparison(guess, answer);
+    return { school, age, height };
+  }
+  assert.deepEqual(clues(guess, answer), { school: 'miss', age: 'higher', height: 'lower' });
+  assert.deepEqual(clues(answer, guess), { school: 'miss', age: 'lower', height: 'higher' });
+  assert.deepEqual(clues(answer, answer), { school: 'match', age: 'match', height: 'match' });
+  assert.deepEqual(clues(base, answer), { school: 'unknown', age: 'unknown', height: 'unknown' });
+  assert.deepEqual(clues(answer, { ...base, school: null, age: null, height: null }), {
+    school: 'unknown', age: 'unknown', height: 'unknown',
+  });
+});
+
+test('estimated age ranges show a direction only when the ages cannot overlap', () => {
+  const profile = { band: 'mygo', instruments: ['guitar'], birthday: '07-05' };
+  const younger = { ...profile, age: null, ageRange: [15, 16] };
+  const older = { ...profile, ageRange: [17, 18] };
+  const overlap = { ...profile, ageRange: [16, 17] };
+
+  assert.equal(characterComparison(younger, older).age, 'higher');
+  assert.equal(characterComparison(older, younger).age, 'lower');
+  assert.equal(characterComparison(younger, overlap).age, 'close');
+  assert.equal(characterComparison(younger, { ...profile, age: 16 }).age, 'close');
+  assert.equal(characterComparison({ ...profile, age: 14 }, younger).age, 'higher');
+  assert.equal(characterComparison(younger, profile).age, 'unknown');
 });
 
 test('new rounds avoid the previous answer where an alternative exists', () => {
@@ -65,6 +100,32 @@ test('new rounds avoid the previous answer where an alternative exists', () => {
     answerId: 'c', guesses: [], status: 'playing',
   });
   assert.equal(createRound([{ id: 'a' }], 'a', () => 0).answerId, 'a');
+});
+
+test('song clues compare original album membership and first release year without returning answer values', () => {
+  const answer = { id: 'a', band: 'mygo', albums: ['First', 'Second'], releaseYear: 2024 };
+  const guess = { id: 'b', band: 'mygo', albums: ['Second'], releaseYear: 2023 };
+  assert.deepEqual(songComparison(guess, answer), {
+    correct: false, band: 'match', album: 'match', year: 'later',
+  });
+  assert.deepEqual(songComparison({ ...guess, band: 'roselia' }, answer), {
+    correct: false, band: 'miss', album: 'miss', year: 'later',
+  });
+  assert.equal(songComparison({ ...guess, albums: [] }, answer).album, 'miss');
+  assert.equal(songComparison({ id: 'c', band: 'mygo' }, answer).album, 'unknown');
+  assert.equal(songComparison(answer, answer).year, 'match');
+});
+
+test('repeated skips consume one attempt each and never act as a named guess', () => {
+  const fresh = createRound([{ id: 'answer' }]);
+  assert.equal(submitGuess(fresh, null, 2), fresh);
+  const once = skipSongGuess(fresh, 2);
+  assert.deepEqual(once.guesses, [null]);
+  assert.equal(once.status, 'playing');
+  const twice = skipSongGuess(once, 2);
+  assert.deepEqual(twice.guesses, [null, null]);
+  assert.equal(twice.status, 'lost');
+  assert.equal(skipSongGuess(twice, 2), twice);
 });
 
 test('duplicate and terminal submissions do not consume an attempt', () => {

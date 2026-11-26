@@ -1,10 +1,7 @@
-export const TRACKS = { guitar: '吉他', bass: '贝斯', drums: '鼓' };
+export const TRACKS = { drums: '鼓', bass: '贝斯', keys: '键盘', guitar: '吉他', vocals: '人声' };
 export const SONG_CLIP_SECONDS = 15;
-export const SONG_STAGES = Object.freeze([
-  Object.freeze(['drums']),
-  Object.freeze(['drums', 'bass']),
-  Object.freeze(['drums', 'bass', 'guitar']),
-]);
+export const SONG_TRACK_ORDER = Object.freeze(Object.keys(TRACKS));
+export const ORIGINAL_SONG_TRACKS = Object.freeze(['drums', 'bass', 'guitar']);
 const PLAYBACK_CEILING = 10 ** (-1.5 / 20);
 
 export function publishedTrackPath(mapping, songId, track) {
@@ -13,10 +10,16 @@ export function publishedTrackPath(mapping, songId, track) {
 }
 
 export function songTrackPaths(mapping, songId) {
-  const tracks = Object.fromEntries(
-    SONG_STAGES.at(-1).map(track => [track, publishedTrackPath(mapping, songId, track)]),
-  );
-  return Object.values(tracks).every(Boolean) ? tracks : null;
+  const paths = {};
+  for (const track of SONG_TRACK_ORDER) {
+    const path = publishedTrackPath(mapping, songId, track);
+    if (path) paths[track] = path;
+  }
+  return paths.drums ? paths : null;
+}
+
+export function tracksAfterMisses(tracks, misses) {
+  return tracks.slice(0, misses + 1);
 }
 
 export class ClipPlayer {

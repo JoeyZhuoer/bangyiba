@@ -1,20 +1,21 @@
-import { CLIP_LENGTHS, characterComparison, createRound } from '../dist/game.mjs';
-import { SONG_CLIP_SECONDS, SONG_STAGES, TRACKS } from '../dist/audio.mjs';
+import { CLIP_LENGTHS, characterComparison, createRound, songComparison } from '../dist/game.mjs';
+import { ORIGINAL_SONG_TRACKS, SONG_CLIP_SECONDS, SONG_TRACK_ORDER, tracksAfterMisses } from '../dist/audio.mjs';
 
 export const ROUND_MS = 120_000;
 export const BETWEEN_ROUNDS_MS = 8_000;
 export const BEST_OF_OPTIONS = Object.freeze([1, 3, 5, 7]);
 
-const SONG_TRACKS = Object.keys(TRACKS);
+const LEGACY_SINGLE_TRACKS = ['guitar', 'bass', 'drums'];
 
 export function isPlayableSong(entry, legacySong) {
-  if (legacySong) return SONG_TRACKS.some(track => entry.tracks?.[track]);
-  return SONG_TRACKS.every(track => entry.tracks?.[track]);
+  if (legacySong) return LEGACY_SINGLE_TRACKS.some(track => entry.tracks?.[track]);
+  return Boolean(entry.tracks?.drums);
 }
 
 function guessLimitFor(duel) {
   if (duel.mode === 'character') return 6;
-  return duel.round.track ? CLIP_LENGTHS.length : SONG_STAGES.length;
+  if (duel.round.track) return CLIP_LENGTHS.length;
+  return (duel.round.availableTracks ?? ORIGINAL_SONG_TRACKS).length;
 }
 
 export function unlockedSongTracks(duel, playerId) {
@@ -24,7 +25,7 @@ export function unlockedSongTracks(duel, playerId) {
   if (!guesses) return [];
   if (round.track) return [round.track];
   const wrongGuesses = guesses.filter(guess => guess.feedback.correct === false).length;
-  return [...SONG_STAGES[Math.min(wrongGuesses, SONG_STAGES.length - 1)]];
+  return tracksAfterMisses(round.availableTracks ?? ORIGINAL_SONG_TRACKS, wrongGuesses);
 }
 
 function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.round?.track)) {
@@ -33,10 +34,15 @@ function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.
   if (!target) throw new RangeError('Cannot start a duel without a playable answer');
 
   let track = null;
-  if (duel.mode === 'song' && legacySong) {
+  let availableTracks;
+  if (duel.mode === 'song') {
     const answer = candidates.find(entry => entry.id === target.answerId);
-    const tracks = SONG_TRACKS.filter(track => answer.tracks[track]);
-    track = tracks[Math.floor(random() * tracks.length)];
+    if (legacySong) {
+      const tracks = LEGACY_SINGLE_TRACKS.filter(track => answer.tracks[track]);
+      track = tracks[Math.floor(random() * tracks.length)];
+    } else {
+      availableTracks = SONG_TRACK_ORDER.filter(track => answer.tracks[track]);
+    }
   }
 
   return {
@@ -47,6 +53,7 @@ function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.
       status: 'playing',
       answerId: target.answerId,
       track,
+      ...(availableTracks && { availableTracks }),
       startedAt,
       deadlineAt: startedAt + ROUND_MS,
       nextRoundAt: null,
@@ -136,14 +143,18 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
 
   const guessLimit = guessLimitFor(current);
   const previous = round.guesses[playerId];
-  if (previous.length >= guessLimit || previous.some(guess => guess.entryId === entryId)) return current;
+  if (previous.length >= guessLimit) return current;
+  const skipped = entryId === null && current.mode === 'song';
+  if (!skipped && previous.some(guess => guess.entryId === entryId)) return current;
   const entry = entries.find(candidate => candidate.id === entryId);
-  if (!entry) return current;
+  if (!skipped && !entry) return current;
 
-  const correct = entry.id === round.answerId;
-  const feedback = current.mode === 'song'
-    ? { correct }
-    : characterComparison(entry, entries.find(candidate => candidate.id === round.answerId));
+  const answer = entries.find(candidate => candidate.id === round.answerId);
+  const correct = entryId === round.answerId;
+  let feedback;
+  if (skipped) feedback = { correct: false };
+  else if (current.mode === 'song') feedback = songComparison(entry, answer);
+  else feedback = characterComparison(entry, answer);
   const guesses = [...previous, { entryId, feedback }];
   const next = { ...current, round: { ...round, guesses: { ...round.guesses, [playerId]: guesses } } };
   if (correct) return endRound(next, playerId, 'correct', now);

@@ -16,7 +16,7 @@ DIST = Path(__file__).resolve().parents[1] / "dist"
 CATALOG = DIST / "data" / "songs.json"
 MANIFEST = DIST / "data" / "published-tracks.json"
 AUDIO_DIRECTORY = DIST / "audio" / "catalog"
-TRACKS = ("guitar", "bass", "drums")
+TRACKS = ("drums", "bass", "keys", "guitar", "vocals")
 SOURCE_TYPES = (".webm", ".wav", ".flac", ".m4a", ".mp3", ".opus", ".ogg", ".aac")
 PUBLISHED_PATH = re.compile(
     r"\./audio/catalog/([a-z0-9][a-z0-9_.-]*\.(?:mp3|m4a|wav|ogg|flac|webm))",
@@ -54,9 +54,12 @@ def stem_sources(track, source):
     for instrument in TRACKS:
         matches = [source / (instrument + extension) for extension in SOURCE_TYPES
                    if (source / (instrument + extension)).is_file()]
-        if len(matches) != 1:
-            raise ValueError(f"Expected one {instrument} stem in {source}, found {len(matches)}")
-        sources[instrument] = matches[0]
+        if len(matches) > 1:
+            raise ValueError(f"Expected at most one {instrument} stem in {source}, found {len(matches)}")
+        if matches:
+            sources[instrument] = matches[0]
+    if "drums" not in sources:
+        raise ValueError(f"Expected a drums stem in {source}")
     return sources
 
 
@@ -90,7 +93,7 @@ def encode_track(ffmpeg, source, start, destination):
         )
 
 
-def publish_tracks(song_id, encoded_files):
+def publish_tracks(song_id, encoded_files, replace_all=False):
     destinations = {}
     for track, encoded in encoded_files.items():
         checksum = hashlib.sha256(encoded.read_bytes()).hexdigest()[:16]
@@ -102,7 +105,9 @@ def publish_tracks(song_id, encoded_files):
         fcntl.flock(manifest_directory, fcntl.LOCK_EX)
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {}
         tracks = manifest.setdefault(song_id, {})
-        replaced_paths = [tracks.get(track) for track in destinations]
+        replaced_paths = list(tracks.values()) if replace_all else [tracks.get(track) for track in destinations]
+        if replace_all:
+            tracks.clear()
         tracks.update({track: f"./{destination.relative_to(DIST).as_posix()}"
                        for track, destination in destinations.items()})
         referenced_paths = {
@@ -151,7 +156,7 @@ def main():
             encoded_files = {track: Path(directory) / (track + ".webm") for track in sources}
             for track, stem in sources.items():
                 encode_track(args.ffmpeg, stem, args.start, encoded_files[track])
-            destinations = publish_tracks(args.song_id, encoded_files)
+            destinations = publish_tracks(args.song_id, encoded_files, replace_all=args.track == "all")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Unable to publish track: {error}\n")
 

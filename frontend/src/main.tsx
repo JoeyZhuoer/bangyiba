@@ -1,7 +1,7 @@
 import { Code2, Disc3, Swords, User } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { characterPoolEntries, isSongPool, normalizeCharacterPool, playableSongCount } from '../../dist/song-pools.mjs';
+import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
 import Appearance, { BandThemeOptions, initialBandTheme, saveBandTheme, THEME_OPTIONS } from './Appearance';
 import BandArtwork, { type BandTheme, cardArt, CharacterAvatar } from './BandArtwork';
 import { INSTRUMENT_NAMES } from '../../dist/bands.mjs';
@@ -30,6 +30,14 @@ function routeFromLocation(): Route {
 function poolCount(catalog: QuizCatalog, mode: QuizMode, pool: string) {
   return mode === 'song' ? playableSongCount(catalog.songs.catalog, catalog.published, pool)
     : characterPoolEntries(catalog.characters, pool).length;
+}
+
+function normalizedRoutePool(view: QuizMode | undefined, pool: string | undefined) {
+  if (!view || pool === undefined) return null;
+  try {
+    const decoded = decodeURIComponent(pool);
+    return view === 'character' ? normalizeCharacterPool(decoded) : normalizeSongPool(decoded);
+  } catch { return null; }
 }
 
 async function loadAsset<T>(name: string): Promise<T> {
@@ -109,8 +117,7 @@ function App() {
   }, []);
 
   const pickerView = route.view === 'song' || route.view === 'character' ? route.view : undefined;
-  const normalizedPool = pickerView === 'character' ? normalizeCharacterPool(route.pool)
-    : isSongPool(route.pool) ? route.pool : undefined;
+  const normalizedPool = normalizedRoutePool(pickerView, route.pool);
   const activePool = pickerView && normalizedPool && catalog && poolCount(catalog, pickerView, normalizedPool) > 0
     ? normalizedPool : undefined;
 

@@ -1,14 +1,15 @@
 import { AudioLines, CalendarDays, Layers3, Lightbulb, Play, RotateCcw, Square, Target } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  characterComparison, createRound, revealRound, submitGuess,
+  characterComparison, createRound, revealRound, skipSongGuess, songComparison, submitGuess,
 } from '../../dist/game.mjs';
-import { ClipPlayer, songTrackPaths, SONG_CLIP_SECONDS, SONG_STAGES, TRACKS } from '../../dist/audio.mjs';
-import { BAND_NAMES, INSTRUMENT_NAMES } from '../../dist/bands.mjs';
+import { ClipPlayer, ORIGINAL_SONG_TRACKS, songTrackPaths, SONG_CLIP_SECONDS, SONG_TRACK_ORDER, TRACKS, tracksAfterMisses } from '../../dist/audio.mjs';
+import { BAND_NAMES } from '../../dist/bands.mjs';
 import { dailyKey, newDailyRound } from '../../dist/daily.mjs';
 import { characterPoolEntries, songPoolEntries } from '../../dist/song-pools.mjs';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
-import { characterClueDetails } from './characterClues';
+import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells } from './characterClues';
+import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS } from './songClues';
 import AnswerOverlay from './components/AnswerOverlay';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import GuessInputBar from './components/GuessInputBar';
@@ -19,16 +20,15 @@ import type { Entry, QuizCatalog, Track } from './types';
 type SoloView = 'character' | 'daily' | 'song';
 type Round = {
   answerId: string;
-  guesses: string[];
+  guesses: (string | null)[];
   status: 'playing' | 'won' | 'lost' | 'revealed';
+  songTracks?: readonly Track[];
 };
 type SoloState = { round: Round | null; date: string };
 
 const STORAGE_KEY = 'bangyiba.rounds.v1';
 const LEGACY_SONG_ATTEMPTS = 4;
-const CHAR_COLUMNS = [{ key: 'band', label: '乐队' }, { key: 'instrument', label: '担当' }, { key: 'birthday', label: '生日' }];
-const SONG_COLUMNS = [{ key: 'stage', label: '音轨' }, { key: 'outcome', label: '结果' }];
-const LEVELS = { match: 'correct', close: 'close', miss: 'wrong', earlier: 'lower', later: 'higher' } as const;
+const SONG_COLUMNS = [{ key: 'stage', label: '音轨' }, ...SONG_CLUE_COLUMNS, { key: 'outcome', label: '结果' }];
 const RESULTS = { won: '猜对了！', lost: '机会用完了', revealed: '答案揭晓' };
 const VIEW_ICONS = { character: Target, daily: CalendarDays, song: AudioLines };
 const PREVIEW = Array.from({ length: 52 }, (_, i) => 14 + 70 * Math.abs(Math.sin(i * .62) * Math.cos(i * .17)));
@@ -69,19 +69,16 @@ function entryName(entry?: Entry) {
   return entry?.zh ?? entry?.title ?? '';
 }
 
-function instruments(entry: Entry) {
-  return (entry.instruments ?? []).map(role => INSTRUMENT_NAMES[role] ?? role).join('、');
-}
-
-function birthday(entry: Entry) {
-  const [month, day] = (entry.birthday ?? '').split('-').map(Number);
-  return month && day ? month + ' 月 ' + day + ' 日' : '';
-}
-
 function newRound(view: SoloView, entries: Entry[], published: QuizCatalog['published'], date: string, previousId?: string) {
   if (view === 'daily') return newDailyRound(entries, date) as Round | null;
-  const playable = view === 'song' ? entries.filter(entry => songTrackPaths(published, entry.id)) : entries;
-  return createRound(playable, previousId) as Round | null;
+  if (view !== 'song') return createRound(entries, previousId) as Round | null;
+
+  const playable = entries.flatMap(entry => {
+    const paths = songTrackPaths(published, entry.id);
+    return paths ? [{ id: entry.id, tracks: Object.keys(paths) as Track[] }] : [];
+  });
+  const round = createRound(playable, previousId) as Round | null;
+  return round && { ...round, songTracks: playable.find(entry => entry.id === round.answerId)!.tracks };
 }
 
 function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog['published'], pool: string, characters: Entry[]): SoloState {
@@ -91,22 +88,29 @@ function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog[
   const round: Round | null = (view === 'daily' ? saved.daily : rounds[pool] ?? (view === 'song' ? legacySong : null)) ?? null;
   const state: SoloState = { round, date: dailyKey() };
   const answer = entries.find(entry => entry.id === round?.answerId);
-  const limit = view === 'song' ? Math.max(LEGACY_SONG_ATTEMPTS, SONG_STAGES.length) : 6;
+  const limit = view === 'song' ? (round?.songTracks ? SONG_TRACK_ORDER.length : LEGACY_SONG_ATTEMPTS) : 6;
+  const guessedIds = Array.isArray(round?.guesses) ? round.guesses.filter(id => id !== null) : [];
   const isValid = answer && round && Array.isArray(round.guesses)
     && ['playing', 'won', 'lost', 'revealed'].includes(round.status)
     && round.guesses.length <= limit
     && (round.status !== 'playing' || round.guesses.length < limit)
-    && new Set(round.guesses).size === round.guesses.length
-    && round.guesses.every(id => entries.some(entry => entry.id === id))
+    && new Set(guessedIds).size === guessedIds.length
+    && round.guesses.every(id => (id === null && view === 'song') || entries.some(entry => entry.id === id))
     && (view !== 'daily' || (saved.dailyDate === state.date && newDailyRound(entries, state.date)?.answerId === round.answerId));
   if (!isValid) {
     state.round = newRound(view, entries, published, state.date, round?.answerId);
   } else if (view === 'song') {
-    const status = round.status === 'playing' && round.guesses.length >= SONG_STAGES.length ? 'lost' : round.status;
-    // Complete older rounds keep their results even if their recordings are now unavailable.
-    state.round = status === 'playing' && !songTrackPaths(published, round.answerId)
+    const paths = songTrackPaths(published, round.answerId);
+    const priorTracks = round.songTracks;
+    const savedTracks = Array.isArray(priorTracks)
+      ? (SONG_TRACK_ORDER as readonly Track[]).filter(track => priorTracks.includes(track)) : [];
+    // Games with guesses keep their original stages when a pack adds more stems.
+    const fallbackTracks = round.guesses.length || !paths ? ORIGINAL_SONG_TRACKS : Object.keys(paths);
+    const songTracks = savedTracks.includes('drums') ? savedTracks : fallbackTracks as readonly Track[];
+    const status = round.status === 'playing' && round.guesses.length >= songTracks.length ? 'lost' : round.status;
+    state.round = status === 'playing' && !songTracks.every(track => paths?.[track])
       ? newRound(view, entries, published, state.date, round.answerId)
-      : { answerId: round.answerId, guesses: round.guesses, status };
+      : { answerId: round.answerId, guesses: round.guesses, status, songTracks };
   }
   return state;
 }
@@ -184,7 +188,8 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const boardEnd = useRef<HTMLDivElement>(null);
   const { round } = state;
   const answer = entries.find(entry => entry.id === round?.answerId);
-  const limit = view === 'song' ? SONG_STAGES.length : 6;
+  const songTracks = round?.songTracks ?? [];
+  const limit = view === 'song' ? songTracks.length : 6;
   const remaining = Math.max(0, limit - (round?.guesses.length ?? 0));
   const gameOver = Boolean(round && round.status !== 'playing');
   const title = view === 'daily' ? '每日挑战' : view === 'song' ? '分轨猜曲' : '猜角色';
@@ -224,9 +229,9 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     setKeyboard(false);
   }
 
-  function guess(entry: Entry) {
+  function guess(entry: Entry | null) {
     if (!round) return;
-    const next = submitGuess(round, entry.id, limit) as Round;
+    const next = (entry ? submitGuess(round, entry.id, limit) : skipSongGuess(round, limit)) as Round;
     if (next === round) return;
     setState({ ...state, round: next });
     setAnimate(true);
@@ -245,34 +250,30 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   }
 
   const board = (round?.guesses ?? []).map((id, index) => {
-    const entry = entries.find(item => item.id === id)!;
+    const entry = entries.find(item => item.id === id);
     const correct = id === answer?.id;
     if (view === 'song') {
-      const heard = SONG_STAGES[Math.min(index, SONG_STAGES.length - 1)] as readonly Track[];
+      const heard = tracksAfterMisses(songTracks, index);
+      const clueCells = entry && answer ? songClueCells(entry, songComparison(entry, answer)) : [];
       return {
-        id, name: entryName(entry), correct,
-        avatar: <BandGlyph band={entry.band as BandTheme} />,
+        id: id ?? 'skip-' + index, name: entry ? entryName(entry) : '已跳过', correct,
+        avatar: entry && <BandGlyph band={entry.band as BandTheme} />,
         cells: [
           { key: 'stage', text: heard.map(track => TRACKS[track]).join(' + ') },
-          { key: 'outcome', text: '', tag: correct ? '猜对了' : '猜错了', level: correct ? 'correct' as const : 'wrong' as const },
+          ...clueCells,
+          ...(entry ? [{ key: 'outcome', text: '', tag: correct ? '猜对了' : '猜错了', level: correct ? 'correct' as const : 'wrong' as const }] : []),
         ],
       };
     }
-    const result = characterComparison(entry, answer!);
-    const details = characterClueDetails(result);
     return {
-      id, name: entryName(entry), correct, avatar: <CharacterAvatar entry={entry} size="sm" />,
-      cells: [
-        { key: 'band', text: BAND_NAMES[entry.band], level: LEVELS[result.band] },
-        { key: 'instrument', text: instruments(entry), detail: details.instrument, level: LEVELS[result.instrument] },
-        { key: 'birthday', text: birthday(entry), detail: details.birthday, level: LEVELS[result.birthday] },
-      ],
+      id: id!, name: entryName(entry), correct, avatar: <CharacterAvatar entry={entry!} size="sm" />,
+      cells: characterClueCells(entry, characterComparison(entry!, answer!)),
     };
   });
   const stems = view === 'song' && round ? songTrackPaths(published, round.answerId) : null;
   const misses = round ? round.guesses.filter(id => id !== round.answerId).length : 0;
-  const tracks = SONG_STAGES[Math.min(misses, SONG_STAGES.length - 1)] as readonly Track[];
-  const paths = stems ? tracks.map(track => stems[track]) : null;
+  const tracks = tracksAfterMisses(songTracks, misses) as Track[];
+  const paths = stems && tracks.every(track => stems[track]) ? tracks.map(track => stems[track]) : null;
 
   const actions = <>
     {view !== 'daily' && <a href={'#' + view} className="btn btn-ghost btn-sm"
@@ -303,7 +304,8 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
         <RotateCcw size={18} aria-hidden="true" />{next}
       </button>
     </div>
-    : <GuessInputBar entries={entries} onPick={guess} usedIds={round.guesses}
+    : <GuessInputBar entries={entries} onPick={guess} usedIds={round.guesses.filter(id => id !== null)}
+        onSkip={view === 'song' ? () => guess(null) : undefined}
         placeholder={view === 'song' ? '输入曲名' : '输入角色名或别名'} onFocusChange={setKeyboard}
         renderOption={entry => <>
           {view === 'song' ? <BandGlyph band={entry.band as BandTheme} /> : <CharacterAvatar entry={entry} size="sm" />}
@@ -325,7 +327,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOverlay(true)}>详情</button>
     </div>}
     {board.length ? <div className="game-board">
-      <GuessBoard columns={view === 'song' ? SONG_COLUMNS : CHAR_COLUMNS} guesses={board} animateLatest={animate} />
+      <GuessBoard columns={view === 'song' ? SONG_COLUMNS : CHARACTER_COLUMNS} guesses={board} animateLatest={animate} />
       {view !== 'song' && <ClueLegend />}
       <div ref={boardEnd} className="guess-board-end" aria-hidden="true" />
     </div> : !gameOver && <div className="game-empty">
@@ -336,11 +338,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       title={result} name={entryName(answer)}
       media={view === 'song' ? <BandGlyph band={answer.band as BandTheme} /> : <CharacterAvatar entry={answer} size="lg" />}
       tone={round.status === 'won' ? 'success' : 'warning'}
-      details={view === 'song' ? [{ label: '乐队', value: BAND_NAMES[answer.band] }] : [
-        { label: '乐队', value: BAND_NAMES[answer.band] },
-        { label: '担当', value: instruments(answer) },
-        { label: '生日', value: birthday(answer) },
-      ]}
+      details={view === 'song' ? songAnswerDetails(answer) : characterAnswerDetails(answer)}
       onClose={() => setOverlay(false)}
       actions={<button className="btn btn-primary btn-block" type="button" onClick={() => restart()}>{next}</button>} />}
   </Page>;
