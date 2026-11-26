@@ -3,22 +3,22 @@
 // client/src/pages/SingleLobby.tsx, MultiLobby.tsx, and MultiRoom.tsx at 4ef158e81cad607bbea1d52764a55a688a0fdc39.
 // The data, actions, and presentation below have been modified for 邦一把.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, FormEvent, ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, Copy, Disc3, DoorOpen, Hourglass, Layers3, Swords, Timer, UsersRound } from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
+import { Check, ChevronLeft, ChevronRight, Copy, Disc3, DoorOpen, Hourglass, Link2, LogIn, Play, Plus, Shuffle, Square, Swords, Timer, UsersRound } from 'lucide-react';
 import Page from './components/Page';
 import GuessInputBar from './components/GuessInputBar';
-import GuessBoard from './components/GuessBoard';
+import GuessBoard, { ClueLegend } from './components/GuessBoard';
+import TrackLadder from './components/TrackLadder';
+import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import AnswerOverlay from './components/AnswerOverlay';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
-import { BandGlyph, type BandTheme } from './BandArtwork';
+import ChoiceCard from './components/ChoiceCard';
+import SongPoolPicker from './components/SongPoolPicker';
 import { characterClueDetails, type CharacterFeedback } from './characterClues';
-import bangdreamLogo from './assets/pool-logos/bangdream.png?url&no-inline';
-import ourNotesLogo from './assets/pool-logos/our-notes.webp?url&no-inline';
 import type { Entry, QuizCatalog, QuizMode as Mode, Track } from './types';
 import { ClipPlayer, TRACKS } from '../../dist/audio.mjs';
-import { BAND_NAMES, BAND_THEMES, INSTRUMENT_NAMES } from '../../dist/bands.mjs';
+import { BAND_NAMES, INSTRUMENT_NAMES } from '../../dist/bands.mjs';
 import { characterPoolEntries, characterPoolName, normalizeCharacterPool, playableSongCount, SONG_POOLS, songPoolEntries } from '../../dist/song-pools.mjs';
-import './online-react.css';
 
 type Settings = { mode: Mode; bestOf: number; pool: string };
 type Session = { token: string; code: string; queue: Settings | null; queueStarted: number | null };
@@ -44,7 +44,6 @@ const STORAGE_KEY = 'bangyiba.online.v1';
 const ROOM_CODE = /^[2-9A-HJ-NP-Z]{6}$/;
 const BO_OPTIONS = [1, 3, 5, 7];
 const MODES = { character: '猜角色', song: '分轨猜曲' };
-const POOL_LOGOS: Partial<Record<string, string>> = { bangdream: bangdreamLogo, 'our-notes': ourNotesLogo };
 const ERROR_LABELS: Record<string, string> = {
   active_room: '你已在另一个房间。',
   invalid_guess: '这项猜测不在题库里。',
@@ -128,31 +127,13 @@ function guessRows(guesses: Guess[], entries: Map<string, Entry>, mode: Mode) {
       { key: 'instrument', text: entry ? instrumentsFor(entry) : '—', level: CELL_LEVELS[feedback.instrument ?? ''], detail: details.instrument },
       { key: 'birthday', text: entry ? birthdayFor(entry) : '—', level: CELL_LEVELS[feedback.birthday ?? ''], detail: details.birthday },
     ] : [{
-      key: 'result', text: feedback.correct ? '猜对了' : '猜错了',
+      key: 'result', text: '', tag: feedback.correct ? '猜对了' : '猜错了',
       level: (feedback.correct ? 'correct' : 'wrong') as CellLevel,
     }];
     const correct = mode === 'song' ? feedback.correct : [feedback.band, feedback.instrument, feedback.birthday].every(level => level === 'match');
-    return { id: entryId, name: titleFor(entry), cells, correct };
+    const avatar = !entry ? undefined : mode === 'character' ? <CharacterAvatar entry={entry} size="sm" /> : <BandGlyph band={entry.band as BandTheme} />;
+    return { id: entryId, name: titleFor(entry), avatar, cells, correct };
   });
-}
-
-function LobbyOption({ label, active, onClick, disabled, detail, icon, logo, color }: {
-  label: string; active: boolean; onClick: () => void; disabled?: boolean;
-  detail?: string; icon?: ReactNode; logo?: string; color?: string;
-}) {
-  return (
-    <button type="button" className={`single-difficulty-option${active ? ' active' : ''}${logo ? ' bang-online-branded' : ''}`}
-      style={color ? { '--diff-color': color } as CSSProperties : undefined}
-      aria-pressed={active} disabled={disabled} onClick={onClick}>
-      {(icon || logo) && (
-        <span className={`single-difficulty-icon${logo ? ' bang-online-pool-logo' : ''}`} aria-hidden="true">
-          {logo ? <img src={logo} alt="" decoding="async" /> : icon}
-        </span>
-      )}
-      <span className="single-difficulty-copy"><strong>{label}</strong>{detail && <small>{detail}</small>}</span>
-      <span className="single-difficulty-check" aria-hidden="true">{active && <Check size={17} />}</span>
-    </button>
-  );
 }
 
 function Countdown({ deadline, onExpire }: { deadline: number | null; onExpire?: () => void }) {
@@ -174,7 +155,7 @@ function Countdown({ deadline, onExpire }: { deadline: number | null; onExpire?:
     return () => window.clearInterval(interval);
   }, [deadline, onExpire]);
   if (!deadline) return null;
-  return <span className={`countdown ${left <= 15 ? 'urgent' : ''}`} role="timer" aria-label="剩余时间"><Timer size={15} aria-hidden="true" />{formatSeconds(left)}</span>;
+  return <span className="countdown" data-urgent={left <= 15 || undefined} role="timer" aria-label="剩余时间"><Timer size={15} aria-hidden="true" />{formatSeconds(left)}</span>;
 }
 
 function QueueElapsed({ startedAt }: { startedAt: number }) {
@@ -196,27 +177,41 @@ function Replay({ room, entries }: { room: Room; entries: Map<string, Entry> }) 
   if (!round) return null;
   const columns = room.mode === 'character' ? CHARACTER_COLUMNS : SONG_COLUMNS;
   const outcome = round.winnerId ? (round.winnerId === room.selfId ? '胜' : '负') : '平';
+  const answer = entries.get(round.answerId);
   return (
-    <section className="card bang-online-replay" aria-label="各局记录">
-      <div className="multi-inline-replay" aria-label="回放翻页">
-        <button type="button" className="btn btn-ghost btn-icon" aria-label="上一局记录" disabled={index === 0}
-          onClick={() => setIndex(current => Math.max(0, current - 1))}><ChevronLeft size={18} aria-hidden="true" /></button>
-        <div className="multi-inline-replay-meta">
-          <strong>第 {round.number} 局 / {rounds.length}</strong>
-          <span>{titleFor(entries.get(round.answerId))}</span>
-          <span className={`badge ${outcome === '胜' ? 'green' : outcome === '负' ? 'red' : 'amber'}`}>{outcome}</span>
+    <section className="replay" aria-labelledby="replay-title">
+      <header className="replay-head">
+        <h2 id="replay-title">各局复盘</h2>
+        <div className="replay-tabs" role="group" aria-label="选择局数">
+          {rounds.map((item, itemIndex) => {
+            const result = item.winnerId ? (item.winnerId === room.selfId ? 'win' : 'lose') : 'draw';
+            return <button key={item.number} type="button" className="replay-tab" data-result={result}
+              aria-pressed={itemIndex === index} onClick={() => setIndex(itemIndex)}
+              aria-label={`第 ${item.number} 局，${result === 'win' ? '胜' : result === 'lose' ? '负' : '平'}`}>
+              {item.number}
+            </button>;
+          })}
         </div>
-        <button type="button" className="btn btn-ghost btn-icon" aria-label="下一局记录" disabled={index === rounds.length - 1}
-          onClick={() => setIndex(current => Math.min(rounds.length - 1, current + 1))}><ChevronRight size={18} aria-hidden="true" /></button>
+        <div className="replay-pager">
+          <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="上一局记录" disabled={index === 0}
+            onClick={() => setIndex(current => Math.max(0, current - 1))}><ChevronLeft size={18} aria-hidden="true" /></button>
+          <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="下一局记录" disabled={index === rounds.length - 1}
+            onClick={() => setIndex(current => Math.min(rounds.length - 1, current + 1))}><ChevronRight size={18} aria-hidden="true" /></button>
+        </div>
+      </header>
+      <div className="replay-round">
+        {answer && (room.mode === 'character' ? <CharacterAvatar entry={answer} /> : <BandGlyph band={answer.band as BandTheme} />)}
+        <div><span className="muted">第 {round.number} 局 / {rounds.length} · 答案</span><strong>{titleFor(answer)}</strong></div>
+        <span className={`badge ${outcome === '胜' ? 'badge-win' : outcome === '负' ? 'badge-lose' : 'badge-draw'}`}>{outcome}</span>
       </div>
       {(round.myGuesses || round.opponentGuesses) && (
-        <div className="bang-replay-boards">
+        <div className="replay-boards">
           {[{ label: '我的猜测', guesses: round.myGuesses }, { label: '对手猜测', guesses: round.opponentGuesses }].map(({ label, guesses }) => (
             <section key={label} aria-label={label}>
-              <h3>{label}</h3>
+              <h3>{label}<span className="muted">{guesses?.length ?? 0} 次</span></h3>
               {guesses?.length ? (
-                <GuessBoard columns={columns} guesses={guessRows(guesses, entries, room.mode)} animateLatest={false} />
-              ) : <p className="muted">无猜测记录</p>}
+                <GuessBoard columns={columns} guesses={guessRows(guesses, entries, room.mode)} animateLatest={false} label={label} />
+              ) : <p className="muted replay-empty">无猜测记录</p>}
             </section>
           ))}
         </div>
@@ -253,6 +248,7 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
   const [audioState, setAudioState] = useState<'idle' | 'loading' | 'playing'>('idle');
   const [waveform, setWaveform] = useState<number[] | null>(null);
   const [progress, setProgress] = useState(0);
+  const [keyboard, setKeyboard] = useState(false);
   const action = useRef(false);
   const inviteRead = useRef(false);
   const matchButton = useRef<HTMLButtonElement>(null);
@@ -514,165 +510,222 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
   const selectedGuesses = useMemo(() => new Set(guesses.map(guess => guess.entryId)), [guesses]);
   const barLevels = waveform ?? Array.from({ length: 52 }, (_item, index) =>
     14 + 67 * Math.abs(Math.sin(index * .61) * Math.cos(index * .23)));
-  const scoreStatus = playing && activeRound ? (
-    <div className="bang-online-status">
-      <span>剩余 {remaining} 次</span>
-      <Countdown deadline={deadline} onExpire={expire} />
-      <span>对手已猜 {activeRound.opponentGuessCount} 次</span>
-    </div>
-  ) : undefined;
+  const scoreStatus = playing && activeRound ? <>
+    <span className="guess-pips" aria-hidden="true">
+      {Array.from({ length: activeRound.guessLimit }, (_, index) => <i key={index} data-state={index < guesses.length ? 'miss' : 'open'} />)}
+    </span>
+    <span className="guess-count">剩余 <strong>{remaining}</strong> 次</span>
+    <span className="status-opponent"><UsersRound size={14} aria-hidden="true" />对手已猜 {activeRound.opponentGuessCount} 次</span>
+    <Countdown deadline={deadline} onExpire={expire} />
+  </> : undefined;
   const guessDock = playing && room && activeRound ? (
     <GuessInputBar key={`${room.code}:${activeRound.number}`} entries={entries} usedIds={selectedGuesses}
       disabled={!submitLive} placeholder={room.mode === 'song' ? '输入曲名' : '输入角色名或别名'}
+      onFocusChange={setKeyboard}
+      renderOption={entry => <>
+        {room.mode === 'song' ? <BandGlyph band={entry.band as BandTheme} /> : <CharacterAvatar entry={entry} size="sm" />}
+        <span className="option-name">{titleFor(entry)}</span>
+        <span className="option-meta">{room.mode === 'song' ? BAND_NAMES[entry.band] : entry.jp}</span>
+      </>}
       onPick={entry => operate('guess', { code: room.code, guessId: entry.id, roundNumber: activeRound.number })} />
   ) : undefined;
   const setupDock = setup && (
-    <div className="single-lobby-action bang-online-actions">
-      <button type="button" className="btn btn-lg btn-green" disabled={busy || !settings}
-        onClick={() => { if (settings) void operate('create', settings); }}>创建房间</button>
-      <button ref={matchButton} type="button" className="btn btn-lg btn-ghost" disabled={busy || !settings}
-        onClick={() => void findMatch()}>随机匹配</button>
+    <div className="dock-actions">
+      <span className="dock-hint" data-warn={!settings}>
+        {settings ? `${MODES[mode]} · BO${bestOf}` : '至少选择一支乐队'}
+      </span>
+      <button ref={matchButton} type="button" className="btn btn-lg btn-secondary" disabled={busy || !settings}
+        onClick={() => void findMatch()}><Shuffle size={18} aria-hidden="true" />随机匹配</button>
+      <button type="button" className="btn btn-lg btn-primary" disabled={busy || !settings}
+        onClick={() => { if (settings) void operate('create', settings); }}><Plus size={18} aria-hidden="true" />创建房间</button>
     </div>
   );
 
+  const isHost = Boolean(room && room.hostId === room.selfId);
+  const settingsLine = room ? [
+    MODES[room.mode], `BO${room.bestOf}`, poolName,
+    room.mode === 'song' && room.track ? (room.track === 'random' ? '随机音轨' : TRACKS[room.track]) : '',
+  ].filter((item): item is string => Boolean(item)) : [];
+  const winsNeeded = room ? Math.ceil(room.bestOf / 2) : 0;
+  const waitingDock = room && waiting && (
+    <div className="dock-actions">
+      <span className="dock-hint">{opponent ? '对手已就位' : '等待对手加入…'}</span>
+      {isHost ? (
+        <button className="btn btn-lg btn-primary" type="button" disabled={busy || !opponent} onClick={() => void operate('start', { code: room.code })}>
+          <Play size={18} fill="currentColor" aria-hidden="true" />开始对局
+        </button>
+      ) : <span className="btn btn-lg btn-secondary is-static" role="status"><Hourglass size={18} aria-hidden="true" />等待房主开始</span>}
+    </div>
+  );
+  const betweenDock = room && activeRound && phase === 'between' && (
+    <div className="dock-actions">
+      <span className="dock-hint">{nextRoundAt ? <>下一局 <Countdown deadline={nextRoundAt} /></> : '准备下一局'}</span>
+      <button className="btn btn-lg btn-primary" type="button" disabled={busy || alreadyReady}
+        onClick={() => void operate('ready', { code: room.code, roundNumber: activeRound.number })}>
+        {alreadyReady ? <><Check size={18} aria-hidden="true" />已准备</> : '准备下一局'}
+      </button>
+    </div>
+  );
+  const answerMedia = (entry?: Entry, size: 'md' | 'lg' = 'md') => entry && (room?.mode === 'character'
+    ? <CharacterAvatar entry={entry} size={size} /> : <BandGlyph band={entry.band as BandTheme} />);
+
   return (
-    <Page title="联机对战" className="bang-online-page" icon={<Swords size={17} aria-hidden="true" />}
-      nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock}
+    <Page title="联机对战" className={'online-page' + (playing ? ' game-page' : '') + (keyboard && playing ? ' keyboard-active' : '')}
+      icon={<Swords size={18} aria-hidden="true" />}
+      nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock || waitingDock || betweenDock || undefined}
       actions={room && (
-        <button className="btn btn-ghost btn-sm bang-online-leave" type="button" aria-label={leaveLabel} onClick={leave} disabled={busy}>
-          <DoorOpen size={15} aria-hidden="true" /><span>{leaveLabel}</span>
+        <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={leaveLabel} title={leaveLabel} onClick={leave} disabled={busy}>
+          <DoorOpen size={16} aria-hidden="true" /><span className="btn-text">{leaveLabel}</span>
         </button>
       )}>
-      {notice && <p className="bang-online-notice" role="status">{notice}</p>}
-      {connecting && <p role="status">正在重连…</p>}
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {connecting && <p className="page-loading" role="status"><span><span className="spinner" aria-hidden="true" /> 正在重连…</span></p>}
       {setup && (
-        <div className="bang-online-lobby">
-          <form className="bang-online-join" onSubmit={join}>
-            <label htmlFor="online-code" className="sr-only">房间码</label>
-            <input id="online-code" className="input" type="text" placeholder="6 位房间码" maxLength={6} autoComplete="off"
-              autoCapitalize="characters" spellCheck={false} value={codeInput}
-              onChange={event => setCodeInput(event.target.value.toUpperCase())} disabled={busy} />
-            <button className="btn btn-ghost" type="submit" disabled={busy}>加入房间</button>
+        <div className="online-lobby">
+          <header className="picker-intro">
+            <h2>开一局</h2>
+            <p>选好玩法、赛制和题池。随机匹配只会遇到三项都相同的对手。</p>
+          </header>
+          <form className="online-join" onSubmit={join}>
+            <label htmlFor="online-code">有房间码？</label>
+            <div className="online-join-row">
+              <input id="online-code" className="input online-code-input" type="text" placeholder="6 位房间码" maxLength={6} autoComplete="off"
+                autoCapitalize="characters" spellCheck={false} value={codeInput} enterKeyHint="go"
+                onChange={event => setCodeInput(event.target.value.toUpperCase())} disabled={busy} />
+              <button className="btn btn-secondary" type="submit" disabled={busy}><LogIn size={16} aria-hidden="true" />加入</button>
+            </div>
           </form>
-          <div className="bang-online-rules">
-            <fieldset className="bang-online-options" disabled={busy}>
+          <div className="online-rules">
+            <fieldset className="picker-section" disabled={busy}>
               <legend>玩法</legend>
-              <div className="single-difficulty-grid bang-online-modes">
-                <LobbyOption label={MODES.character} active={mode === 'character'}
-                  icon={<UsersRound size={20} />} onClick={() => setMode('character')} />
-                <LobbyOption label={MODES.song} active={mode === 'song'} disabled={!hasSongTracks}
-                  detail={hasSongTracks ? undefined : '音轨准备中'} icon={<Disc3 size={20} />} onClick={() => setMode('song')} />
+              <div className="choice-grid" data-cols="2">
+                <ChoiceCard type="radio" name="online-mode" value="character" checked={mode === 'character'}
+                  onChange={() => setMode('character')} media={<UsersRound size={22} />} title={MODES.character} meta="六次机会" />
+                <ChoiceCard type="radio" name="online-mode" value="song" checked={mode === 'song'} disabled={!hasSongTracks}
+                  onChange={() => setMode('song')} media={<Disc3 size={22} />} title={MODES.song}
+                  meta={hasSongTracks ? '三次机会' : '音轨准备中'} />
               </div>
             </fieldset>
-            <fieldset className="bang-online-options" disabled={busy}>
+            <fieldset className="picker-section" disabled={busy}>
               <legend>赛制</legend>
-              <div className="single-difficulty-grid bang-online-formats">
+              <div className="segmented bo-switch">
                 {BO_OPTIONS.map(option => (
-                  <LobbyOption key={option} label={`BO${option}`} active={bestOf === option}
-                    onClick={() => setBestOf(option)} />
+                  <label key={option}>
+                    <input type="radio" name="online-bo" value={option} checked={bestOf === option} onChange={() => setBestOf(option)} />
+                    BO{option}
+                  </label>
                 ))}
               </div>
+              <p className="picker-hint">先赢 {Math.ceil(bestOf / 2)} 局获胜</p>
             </fieldset>
           </div>
-          <fieldset className="bang-online-options bang-online-pools" disabled={busy}>
+          <fieldset className="picker-section" disabled={busy}>
             <legend>{mode === 'character' ? '角色池' : '曲池'}</legend>
-            {mode === 'character' ? <CharacterPoolPicker pool={characterPool} onChange={setCharacterPool} countEntries={countCharacters} disabled={busy} /> : [false, true].map(bandPools => (
-              <div key={String(bandPools)} className="single-difficulty-grid" role="group" aria-label={bandPools ? '乐队' : '作品范围'}>
-                {songPools.filter(pool => Boolean(pool.band) === bandPools).map(pool => (
-                  <LobbyOption key={pool.id} label={pool.name} active={songPool === pool.id && pool.count > 0}
-                    detail={`${pool.count} 首`} disabled={pool.count === 0}
-                    logo={POOL_LOGOS[pool.id]} color={pool.band ? BAND_THEMES[pool.band].bright : undefined}
-                    icon={pool.band ? <BandGlyph band={pool.band as BandTheme} /> : <Layers3 size={20} />}
-                    onClick={() => setSongPool(pool.id)} />
-                ))}
-              </div>
-            ))}
+            {mode === 'character'
+              ? <CharacterPoolPicker pool={characterPool} onChange={setCharacterPool} countEntries={countCharacters} characters={characters} disabled={busy} />
+              : <SongPoolPicker pools={songPools} value={songPools.find(option => option.id === songPool && option.count > 0)?.id} onChange={setSongPool} disabled={busy} />}
           </fieldset>
         </div>
       )}
       {!room && session.queue && (
-        <section className="card bang-online-queue">
-          <span role="status"><span className="spinner matchmaking-spinner" aria-hidden="true" />正在匹配对手…</span>
-          <QueueElapsed startedAt={session.queueStarted ?? Date.now()} />
-          <button ref={cancelButton} type="button" className="btn btn-ghost" disabled={busy} onClick={() => void cancelMatch()}>取消匹配</button>
+        <section className="queue-card" aria-labelledby="queue-title">
+          <div className="queue-pulse" aria-hidden="true"><Swords size={30} /></div>
+          <h2 id="queue-title" role="status">正在匹配对手…</h2>
+          <p className="queue-settings">
+            {MODES[session.queue.mode]} · BO{session.queue.bestOf} · {session.queue.mode === 'character'
+              ? characterPoolName(session.queue.pool) : songPools.find(option => option.id === session.queue?.pool)?.name}
+          </p>
+          <p className="queue-elapsed">已等待 <QueueElapsed startedAt={session.queueStarted ?? Date.now()} /></p>
+          <button ref={cancelButton} type="button" className="btn btn-secondary" disabled={busy} onClick={() => void cancelMatch()}>取消匹配</button>
         </section>
       )}
       {room && waiting && (
-        <section className="card room-waiting-card bang-online-waiting">
-          <div>
-            <span className="muted">
-              {MODES[room.mode]} · BO{room.bestOf}
-              {poolName && ` · ${poolName}`}
-              {room.mode === 'song' && room.track && ` · ${room.track === 'random' ? '随机音轨' : TRACKS[room.track]}`}
-            </span>
-            <p className="bang-online-code" aria-label="房间码">{room.code}</p>
+        <section className="room-card" aria-labelledby="room-title">
+          <div className="room-code-block">
+            <h2 id="room-title" className="room-label">房间码</h2>
+            <p className="room-code" aria-label={'房间码 ' + room.code.split('').join(' ')}>{room.code}</p>
+            <div className="room-share">
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => void copy(room.code, '已复制房间码。')}>
+                <Copy size={15} aria-hidden="true" />复制房间码
+              </button>
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => {
+                const url = new URL(location.href);
+                url.searchParams.set('room', room.code);
+                url.hash = 'online';
+                void copy(url.href, '已复制邀请链接。');
+              }}><Link2 size={15} aria-hidden="true" />复制邀请链接</button>
+            </div>
           </div>
-          <div className="btns">
-            <button className="btn btn-ghost" type="button" onClick={() => void copy(room.code, '已复制房间码。')}><Copy size={15} aria-hidden="true" />复制房间码</button>
-            <button className="btn btn-ghost" type="button" onClick={() => {
-              const url = new URL(location.href);
-              url.searchParams.set('room', room.code);
-              url.hash = 'online';
-              void copy(url.href, '已复制邀请链接。');
-            }}>复制邀请链接</button>
-          </div>
-          <div className="bang-online-seats" aria-label="房间成员">
-            <div className="card"><strong>你</strong><span className="muted">{room.hostId === room.selfId ? '房主' : '已加入'}</span></div>
-            <div className="card"><strong>{opponent ? '对手' : '等待对手'}</strong>
-              {opponent && <span className="muted">{room.hostId === room.selfId ? '已加入' : '房主'}</span>}</div>
+          <ul className="room-settings" aria-label="房间设置">{settingsLine.map(item => <li key={item}>{item}</li>)}</ul>
+          <div className="seats" aria-label="房间成员">
+            <div className="seat" data-filled="true">
+              <span className="seat-avatar" aria-hidden="true">你</span>
+              <div><strong>你</strong><span className="muted">{isHost ? '房主' : '已加入'}</span></div>
+            </div>
+            <span className="seats-vs" aria-hidden="true">VS</span>
+            <div className="seat" data-filled={Boolean(opponent)}>
+              <span className="seat-avatar" aria-hidden="true">{opponent ? '对' : <span className="spinner" />}</span>
+              <div><strong>{opponent ? '对手' : '等待对手'}</strong>
+                <span className="muted">{opponent ? (isHost ? '已加入' : '房主') : '分享房间码或邀请链接'}</span></div>
+            </div>
           </div>
           <p className="sr-only" role="status">{opponent ? '对手已加入' : '等待对手加入'}</p>
-          {room.hostId === room.selfId ? (
-            <button className="btn btn-accent" type="button" disabled={busy || !opponent} onClick={() => void operate('start', { code: room.code })}>开始对局</button>
-          ) : <p className="muted" role="status"><Hourglass size={15} aria-hidden="true" />等待房主开始…</p>}
         </section>
       )}
       {room && activeRound && !waiting && (
-        <section className="bang-online-match" aria-label="联机对局">
-          <div className="card bang-online-score" aria-label="比分" key={`${room.code}:${activeRound.number}`}>
+        <section className="match" aria-label="联机对局">
+          <div className="scoreboard" aria-label="比分">
             {[
-              { name: '你', participant: self },
-              { name: '对手', participant: opponent },
-            ].map(({ name, participant }, index) => (
-              <div key={name} className={index === 0 ? 'bang-online-score-self' : 'bang-online-score-other'}>
-                <span>{name}</span>
-                <strong>{participant?.score ?? 0}</strong>
-                {phase === 'between' && <span className="muted">{participant && activeRound.readyPlayerIds.includes(participant.id) ? '已准备' : '未准备'}</span>}
-              </div>
-            ))}
-            <div className="bang-online-round">
-              <span className="muted">{MODES[room.mode]} · BO{room.bestOf}{poolName && ` · ${poolName}`}</span>
+              { name: '你', participant: self, side: 'self' },
+              { name: '对手', participant: opponent, side: 'other' },
+            ].map(({ name, participant, side }) => {
+              const ready = Boolean(participant && activeRound.readyPlayerIds.includes(participant.id));
+              return (
+                <div key={name} className="score-side" data-side={side}>
+                  <span className="score-name">{name}
+                    {phase === 'between' && <span className="score-ready" data-ready={ready}>{ready ? '已准备' : '未准备'}</span>}
+                  </span>
+                  <strong className="score-value">{participant?.score ?? 0}</strong>
+                  <span className="score-pips" aria-hidden="true">
+                    {Array.from({ length: winsNeeded }, (_, index) => <i key={index} data-on={index < (participant?.score ?? 0) || undefined} />)}
+                  </span>
+                </div>
+              );
+            })}
+            <div className="score-round">
               <strong>第 {activeRound.number} 局</strong>
+              <span className="muted">{settingsLine.slice(0, 3).join(' · ')}</span>
             </div>
           </div>
           {room.mode === 'song' && playing && (
-            <section className="card bang-online-audio" aria-label="听歌题目">
-              <button type="button" className="btn btn-accent" onClick={() => void playAudio()} disabled={busy || expired}
-                aria-label={audioState === 'loading' ? '取消加载' : audioState === 'playing' ? '停止片段' : '播放片段'}>
-                {audioState === 'loading' ? <span className="spinner" aria-hidden="true" /> : audioState === 'playing' ? 'Ⅱ' : '▶'}
-              </button>
-              <div className="bang-online-wave">
-                <div className="waveform" aria-hidden="true">{barLevels.map((height, index) => (
-                  <i key={index} className={index / barLevels.length < progress ? 'heard' : undefined} style={{ height: `${height}%` }} />
-                ))}</div>
-                <p className="muted"><span>{activeTracks.map(track => TRACKS[track]).join('＋')}</span><span>{activeRound.clipLength} 秒</span></p>
+            <section className="song-stage" aria-label="听歌题目">
+              <div className="song-player" data-playing={audioState === 'playing' || undefined}>
+                <button type="button" className="song-play" onClick={() => void playAudio()} disabled={busy || expired}
+                  aria-label={audioState === 'loading' ? '取消加载' : audioState === 'playing' ? '停止片段' : '播放片段'}>
+                  {audioState === 'loading' ? <span className="spinner" aria-hidden="true" />
+                    : audioState === 'playing' ? <Square size={22} fill="currentColor" aria-hidden="true" /> : <Play size={24} fill="currentColor" aria-hidden="true" />}
+                </button>
+                <div className="song-signal">
+                  <div className="waveform" aria-hidden="true">{barLevels.map((height, index) => (
+                    <i key={index} className={index / barLevels.length < progress ? 'heard' : undefined} style={{ height: `${height}%` }} />
+                  ))}</div>
+                  <TrackLadder stage={Math.max(0, activeTracks.length - 1)} seconds={activeRound.clipLength ?? undefined} />
+                </div>
               </div>
             </section>
           )}
           {!playing && (
-            <section className="card bang-online-result" key={`${room.code}:${phase}:${activeRound.number}`} aria-label="本局结果">
+            <section className="round-result" data-tone={outcome === '你赢了' ? 'win' : outcome === '平局' ? 'draw' : 'lose'}
+              key={`${room.code}:${phase}:${activeRound.number}`} aria-label="本局结果">
+              {answerMedia(answer, 'lg')}
               <div>
-                <span role="status">{phase === 'finished' ? '对局结束' : '本局结束'} · {outcome}</span>
+                <span role="status" className="round-result-label">{phase === 'finished' ? '对局结束' : `第 ${activeRound.number} 局结束`} · {outcome}</span>
                 <h2>{titleFor(answer)}</h2>
                 {phase === 'finished' && room.reason === 'forfeit' && <p className="muted">有玩家离开了对局。</p>}
-                {phase === 'between' && nextRoundAt && <span className="muted">下一局 <Countdown deadline={nextRoundAt} /></span>}
               </div>
-              {phase === 'between' && (
-                <button className="btn btn-accent" type="button" disabled={busy || alreadyReady}
-                  onClick={() => void operate('ready', { code: room.code, roundNumber: activeRound.number })}>
-                  {alreadyReady ? '已准备' : '准备下一局'}
-                </button>
-              )}
+              {phase === 'finished' && <button type="button" className="btn btn-secondary" onClick={leave} disabled={busy}>
+                <DoorOpen size={16} aria-hidden="true" />返回大厅
+              </button>}
             </section>
           )}
           {phase === 'finished' && room.history.length ? (
@@ -680,15 +733,24 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
           ) : guesses.length > 0 && (
             <GuessBoard columns={columns} guesses={guessRows(guesses, entriesById, room.mode)} animateLatest={playing} />
           )}
-          <AnswerOverlay open={phase === 'finished' && resultOpen} title={outcome} name={titleFor(answer)}
+          {playing && guesses.length === 0 && <div className="game-empty">
+            {room.mode === 'song' ? <Disc3 size={36} strokeWidth={1.5} aria-hidden="true" /> : <UsersRound size={36} strokeWidth={1.5} aria-hidden="true" />}
+            <p>{room.mode === 'song' ? '播放片段后输入曲名，猜错会解锁下一条音轨。' : '先猜中角色的一方赢下这一局。'}</p>
+            {room.mode === 'character' && <ClueLegend />}
+          </div>}
+          <AnswerOverlay open={phase === 'finished' && resultOpen} title={outcome} name={titleFor(answer)} eyebrow="最后一局答案"
+            media={answerMedia(answer, 'lg')}
             tone={room.winnerId === room.selfId ? 'success' : room.winnerId ? 'danger' : 'neutral'}
-            details={answer && room.mode === 'character' ? [
-              { label: '乐队', value: BAND_NAMES[answer.band] ?? answer.band },
-              { label: '担当', value: instrumentsFor(answer) },
-              { label: '生日', value: birthdayFor(answer) },
-            ] : undefined}
+            details={[
+              { label: '比分', value: `${self?.score ?? 0} : ${opponent?.score ?? 0}` },
+              ...(answer && room.mode === 'character' ? [
+                { label: '乐队', value: BAND_NAMES[answer.band] ?? answer.band },
+                { label: '担当', value: instrumentsFor(answer) },
+                { label: '生日', value: birthdayFor(answer) },
+              ] : []),
+            ]}
             onClose={() => setResultOpen(false)}
-            actions={<button type="button" className="btn btn-accent" onClick={() => setResultOpen(false)}>查看各局记录</button>} />
+            actions={<button type="button" className="btn btn-primary" onClick={() => setResultOpen(false)}>查看各局复盘</button>} />
         </section>
       )}
     </Page>

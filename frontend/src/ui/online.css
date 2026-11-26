@@ -1,0 +1,297 @@
+/* online */
+/* ---------- 联机大厅 ---------- */
+.online-lobby { display: grid; gap: var(--sp-6); }
+.online-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  background: color-mix(in oklab, var(--surface) 70%, transparent);
+}
+.online-join label { font-weight: 700; font-size: var(--fs-sm); color: var(--text-2); }
+.online-join-row { display: flex; gap: var(--sp-2); flex: 1; min-width: min(100%, 16rem); max-width: 24rem; }
+.online-code-input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+.online-code-input::placeholder { font-family: var(--font-sans); letter-spacing: normal; }
+.online-rules {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+.bo-switch { display: grid; width: 100%; }
+.bo-switch > label { min-height: 3.25rem; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.picker-hint { margin-top: var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); }
+
+@media (max-width: 760px) {
+  .online-rules { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
+}
+@media (max-width: 560px) {
+  .online-lobby { gap: var(--sp-5); }
+  .online-join-row { max-width: none; }
+}
+
+/* ---------- 状态栏：倒计时与对手进度 ---------- */
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.status-bar .countdown { margin-inline-start: auto; }
+.countdown[data-urgent] { background: color-mix(in oklab, var(--danger) 22%, var(--surface)); color: var(--danger); }
+@media (prefers-reduced-motion: no-preference) {
+  .countdown[data-urgent] { animation: urgent 1s ease-in-out infinite; }
+  @keyframes urgent { 50% { opacity: 0.6; } }
+}
+.status-opponent { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text-3); }
+.btn.is-static { cursor: default; opacity: 0.8; }
+
+/* ---------- 匹配中 ---------- */
+.queue-card,
+.room-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-3);
+  width: min(32rem, 100%);
+  margin-block: auto;
+  padding: clamp(var(--sp-6), 5vw, var(--sp-10));
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(24rem 12rem at 50% 0%, var(--accent-softer), transparent 70%),
+    var(--surface);
+  box-shadow: var(--shadow-1);
+  text-align: center;
+}
+.queue-pulse {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-bottom: var(--sp-2);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.queue-pulse::before,
+.queue-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .queue-pulse::before { animation: ripple 2s var(--ease-out) infinite; }
+  .queue-pulse::after { animation: ripple 2s var(--ease-out) 1s infinite; }
+  @keyframes ripple { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+}
+.queue-card h2 { font-size: var(--fs-xl); }
+.queue-settings { color: var(--text-2); }
+.queue-elapsed { color: var(--text-3); font-size: var(--fs-sm); }
+.queue-elapsed time { font-family: var(--font-mono); color: var(--text); font-weight: 700; }
+
+/* ---------- 候场 ---------- */
+.room-card { width: min(36rem, 100%); gap: var(--sp-5); }
+.room-code-block { display: grid; justify-items: center; gap: var(--sp-2); }
+.room-label { color: var(--text-3); font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.1em; }
+.room-code {
+  font-family: var(--font-mono);
+  font-size: clamp(2.25rem, 1.4rem + 4vw, 3.5rem);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  padding-inline-start: 0.18em;
+  line-height: 1.1;
+  color: var(--accent-text);
+}
+.room-share { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
+.room-settings { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.room-settings li {
+  padding: 2px var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+.seats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  text-align: start;
+}
+.seat[data-filled='false'] { border-style: dashed; background: transparent; }
+.seat > div { display: grid; min-width: 0; }
+.seat .muted { font-size: var(--fs-xs); }
+.seat-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 800;
+}
+.seat[data-filled='false'] .seat-avatar { background: var(--surface-3); color: var(--text-3); }
+.seats-vs { font-family: var(--font-display); font-style: italic; font-weight: 900; color: var(--text-3); }
+
+/* ---------- 对局：比分板 ---------- */
+.match { display: grid; gap: var(--sp-4); }
+.scoreboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background:
+    linear-gradient(90deg, var(--accent-softer), transparent 40%, transparent 60%, color-mix(in oklab, var(--band-alt) 10%, transparent)),
+    var(--surface);
+}
+.score-side { display: grid; justify-items: start; gap: 2px; }
+.score-side[data-side='other'] { order: 3; justify-items: end; text-align: end; }
+.score-round { order: 2; display: grid; justify-items: center; text-align: center; }
+.score-round .muted { font-size: var(--fs-xs); }
+.score-name { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--text-2); font-weight: 700; }
+.score-value {
+  font-family: var(--font-display);
+  font-size: var(--fs-3xl);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.score-side[data-side='self'] .score-value { color: var(--accent-text); }
+.score-pips { display: inline-flex; gap: 3px; }
+.score-pips i { width: 0.875rem; height: 0.375rem; border-radius: var(--r-pill); background: var(--surface-3); }
+.score-side[data-side='self'] .score-pips i[data-on] { background: var(--accent); }
+.score-side[data-side='other'] .score-pips i[data-on] { background: var(--text-2); }
+.score-ready { padding: 0 var(--sp-2); border-radius: var(--r-pill); background: var(--surface-3); font-size: var(--fs-xs); }
+.score-ready[data-ready='true'] { background: var(--clue-correct-bg); color: var(--clue-correct-fg); }
+
+/* ---------- 每局结果 ---------- */
+.round-result {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--line);
+  border-inline-start: 5px solid var(--clue-correct);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.round-result[data-tone='lose'] { border-inline-start-color: var(--danger); }
+.round-result[data-tone='draw'] { border-inline-start-color: var(--warn); }
+.round-result > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.round-result-label { color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; }
+.round-result h2 { font-size: var(--fs-2xl); }
+.round-result .logo-chip { width: 4rem; height: 2.5rem; }
+
+/* ---------- 复盘 ---------- */
+.replay { display: grid; gap: var(--sp-4); }
+.replay-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.replay-head h2 { font-size: var(--fs-xl); margin-inline-end: auto; }
+.replay-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.replay-tab {
+  position: relative;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: 800;
+  cursor: pointer;
+}
+.replay-tab::after {
+  content: '';
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text-3);
+}
+.replay-tab[data-result='win']::after { background: var(--clue-correct); }
+.replay-tab[data-result='lose']::after { background: var(--danger); }
+.replay-tab[data-result='draw']::after { background: var(--warn); }
+.replay-tab[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.replay-pager { display: flex; gap: var(--sp-1); }
+.replay-round {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+.replay-round > div { display: grid; flex: 1; min-width: 0; }
+.replay-round .muted { font-size: var(--fs-xs); }
+.replay-round strong { font-size: var(--fs-lg); }
+.replay-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); }
+.replay-boards h3 { display: flex; justify-content: space-between; margin-bottom: var(--sp-2); font-size: var(--fs-md); }
+.replay-boards h3 .muted { font-size: var(--fs-xs); font-weight: 500; }
+.replay-empty { padding: var(--sp-6); border: 1px dashed var(--line); border-radius: var(--r-md); text-align: center; }
+/* 复盘两栏较窄，直接用卡片式线索表。 */
+.replay-boards .guess-table,
+.replay-boards .guess-table tbody { display: block; margin: 0; }
+.replay-boards .guess-table thead { display: none; }
+.replay-boards .guess-table tbody { display: grid; gap: var(--sp-2); }
+.replay-boards .guess-table tr {
+  display: grid;
+  grid-template-columns: 1.75rem repeat(var(--clue-cols), minmax(0, 1fr));
+  gap: 4px;
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.replay-boards .guess-table tbody tr > * { border: 0 !important; border-radius: var(--r-sm) !important; padding: var(--sp-2); }
+.replay-boards .guess-index { grid-row: 1; display: grid; place-items: center; padding: 0 !important; background: transparent !important; }
+.replay-boards .guess-name { grid-column: 2 / -1; display: flex; align-items: center; padding: var(--sp-1) !important; background: transparent !important; }
+.replay-boards .guess-cell-label { display: block; font-size: 0.6875rem; font-weight: 600; opacity: 0.75; }
+.replay-boards .guess-cell-value { font-size: var(--fs-sm); }
+.replay-boards .guess-cell { grid-row: 2; }
+.replay-boards .guess-cell:nth-child(3) { grid-column: 1 / span 2; }
+
+@media (max-width: 760px) {
+  .replay-boards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .scoreboard { padding: var(--sp-3) var(--sp-4); gap: var(--sp-2); }
+  .seats { grid-template-columns: minmax(0, 1fr); }
+  .seats-vs { justify-self: center; }
+  .round-result { flex-wrap: wrap; }
+  .round-result > div { flex-basis: 60%; }
+  .status-opponent { order: 5; width: 100%; }
+}

@@ -19,11 +19,11 @@ node scripts/dev-server.mjs --port 8790 --song-pack local-media/mygo
 | 文件 | 职责 |
 | --- | --- |
 | [frontend/src/main.tsx](../frontend/src/main.tsx) | 首页、哈希路由、题库加载、主题和页面分发 |
-| [frontend/src/SongLobby.tsx](../frontend/src/SongLobby.tsx) · [CharacterPoolPicker.tsx](../frontend/src/components/CharacterPoolPicker.tsx) | 两种单人入口和角色乐队复选组件。角色复选组件也用于联机 |
+| [frontend/src/SongLobby.tsx](../frontend/src/SongLobby.tsx) · [CharacterPoolPicker.tsx](../frontend/src/components/CharacterPoolPicker.tsx) · [SongPoolPicker.tsx](../frontend/src/components/SongPoolPicker.tsx) · [ChoiceCard.tsx](../frontend/src/components/ChoiceCard.tsx) | 两种单人入口、角色乐队复选、曲池单选和共用选择卡。选池组件也用于联机 |
 | [frontend/src/Solo.tsx](../frontend/src/Solo.tsx) · [Online.tsx](../frontend/src/Online.tsx) | 单人存档、答题、结算，以及联机大厅、匹配、候场、对局和复盘 |
-| [frontend/src/components/](../frontend/src/components/) | 页框、首页卡片、搜索输入、线索表、结算弹窗 |
-| [frontend/src/styles/](../frontend/src/styles/) · [band-style.css](../frontend/src/band-style.css) · [online-react.css](../frontend/src/online-react.css) | 通用样式、弗一把主题基础、乐队主题和联机布局 |
-| [Appearance.tsx](../frontend/src/Appearance.tsx) · [BandArtwork.tsx](../frontend/src/BandArtwork.tsx) | 深浅色、主题切换、官方乐队标识 |
+| [frontend/src/components/](../frontend/src/components/) | 页框、首页卡片、搜索输入、线索表、音轨阶梯、结算弹窗 |
+| [frontend/src/ui/](../frontend/src/ui/) | 设计令牌（深浅色、乐队派生色与纹样）、页框、控件、选择卡、首页、答题与联机样式 |
+| [Appearance.tsx](../frontend/src/Appearance.tsx) · [BandArtwork.tsx](../frontend/src/BandArtwork.tsx) | 深浅色、主题切换、官方乐队标识、角色头像（可放入 `assets/characters/<角色 id>.webp` 立绘） |
 | [dist/game.mjs](../dist/game.mjs) · [song-pools.mjs](../dist/song-pools.mjs) · [audio.mjs](../dist/audio.mjs) | 判题、题池、分轨播放，共用逻辑源文件 |
 | [server/](../server/) · [drizzle/](../drizzle/) · [tests/](../tests/) | 在线 API、房间状态、数据库迁移和规则回归 |
 
