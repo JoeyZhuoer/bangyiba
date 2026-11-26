@@ -1,23 +1,26 @@
 // Character pool cards adapted from csgofriberg SingleLobby.tsx at 4ef158e (AGPL-3.0).
-import { Check, Layers3 } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { Layers3 } from 'lucide-react';
+import { useId } from 'react';
 import { BAND_THEMES } from '../../../dist/bands.mjs';
 import { characterPoolBands, characterPoolId, SONG_POOLS } from '../../../dist/song-pools.mjs';
-import { BandGlyph, type BandTheme } from '../BandArtwork';
+import { BandGlyph, type BandTheme, bandColors, CharacterAvatar } from '../BandArtwork';
 import bangdreamLogo from '../assets/pool-logos/bangdream.png?url&no-inline';
 import ourNotesLogo from '../assets/pool-logos/our-notes.webp?url&no-inline';
-import './character-pool-picker.css';
+import type { Entry } from '../types';
+import ChoiceCard from './ChoiceCard';
 
 const PRESETS = SONG_POOLS.filter(option => !option.band);
 const BANDS = SONG_POOLS.filter(option => option.band);
-const PRESET_LOGOS: Partial<Record<string, string>> = { bangdream: bangdreamLogo, 'our-notes': ourNotesLogo };
+export const PRESET_LOGOS: Partial<Record<string, string>> = { bangdream: bangdreamLogo, 'our-notes': ourNotesLogo };
 
-export default function CharacterPoolPicker({ pool, onChange, countEntries, disabled }: {
+export default function CharacterPoolPicker({ pool, onChange, countEntries, characters = [], disabled }: {
   pool: string | null;
   onChange: (pool: string | null) => void;
   countEntries: (pool: string) => number;
+  characters?: readonly Entry[];
   disabled?: boolean;
 }) {
+  const name = useId();
   const selected = new Set<string>(characterPoolBands(pool) ?? []);
   const total = pool ? countEntries(pool) : 0;
 
@@ -28,48 +31,44 @@ export default function CharacterPoolPicker({ pool, onChange, countEntries, disa
   }
 
   return (
-    <div className="character-pool-picker">
-      <div className="single-difficulty-grid" role="group" aria-label="角色题库范围">
-        {PRESETS.map(preset => {
-          const active = pool === preset.id;
-          const logo = PRESET_LOGOS[preset.id];
-          const count = countEntries(preset.id);
-          return (
-            <button key={preset.id} type="button"
-              className={`single-difficulty-option${active ? ' active' : ''}${logo ? ' character-pool-branded' : ''}`}
-              aria-pressed={active} disabled={disabled || count === 0} onClick={() => onChange(preset.id)}>
-              <span className={`single-difficulty-icon${logo ? ' character-pool-logo' : ''}`} aria-hidden="true">
-                {logo ? <img src={logo} alt="" decoding="async" /> : <Layers3 size={20} />}
-              </span>
-              <span className="single-difficulty-copy">
-                <strong>{preset.id === 'all' ? '全部角色' : preset.name}</strong>
-                <small>{count} 人</small>
-              </span>
-              <span className="single-difficulty-check" aria-hidden="true">{active && <Check size={17} />}</span>
-            </button>
-          );
-        })}
+    <div className="pool-picker">
+      <div className="pool-toolbar">
+        <div className="pool-presets" role="group" aria-label="快速选择">
+          {PRESETS.map(preset => {
+            const logo = PRESET_LOGOS[preset.id];
+            const count = countEntries(preset.id);
+            return (
+              <button key={preset.id} type="button" className="preset-chip" aria-pressed={pool === preset.id}
+                disabled={disabled || count === 0} onClick={() => onChange(preset.id)}>
+                {logo ? <img src={logo} alt="" decoding="async" /> : <Layers3 size={16} aria-hidden="true" />}
+                <span>{preset.id === 'all' ? '全部角色' : preset.name}</span>
+                <span className="preset-count">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="pool-summary" data-empty={total === 0}>
+          <span role="status">{total ? <>已选 <strong>{total}</strong> 人</> : '至少选择一支乐队'}</span>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={disabled || !pool} onClick={() => onChange(null)}>清空</button>
+        </div>
       </div>
-      <div className="character-pool-status">
-        <span role="status">已选 <strong>{total}</strong> 人</span>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={disabled || !pool} onClick={() => onChange(null)}>清空</button>
-      </div>
-      <div className="single-difficulty-grid" role="group" aria-label="乐队角色题库">
+      <fieldset className="choice-grid" disabled={disabled}>
+        <legend className="sr-only">乐队</legend>
         {BANDS.map(option => {
-          const band = option.id;
+          const band = option.id as Exclude<BandTheme, 'blast'>;
           const count = countEntries(band);
-          const checked = selected.has(band);
+          const members = characters.filter(entry => entry.band === band);
           return (
-            <label key={band} className={`single-difficulty-option character-pool-band${checked ? ' active' : ''}`}
-              style={{ '--diff-color': BAND_THEMES[band].bright } as CSSProperties}>
-              <span className="single-difficulty-icon" aria-hidden="true"><BandGlyph band={band as BandTheme} /></span>
-              <span className="single-difficulty-copy"><strong>{option.name}</strong><small>{count} 人</small></span>
-              <input type="checkbox" checked={checked} disabled={disabled || count === 0}
-                onChange={event => toggleBand(band, event.target.checked)} />
-            </label>
+            <ChoiceCard key={band} type="checkbox" name={name} value={band} checked={selected.has(band)}
+              disabled={count === 0} onChange={checked => toggleBand(band, checked)}
+              style={bandColors(band)} media={<BandGlyph band={band} />}
+              title={BAND_THEMES[band].name} meta={count + ' 人'}
+              extra={<span className="choice-avatars" aria-hidden="true">
+                {members.slice(0, 5).map(entry => <CharacterAvatar key={entry.id} entry={entry} size="sm" />)}
+              </span>} />
           );
         })}
-      </div>
+      </fieldset>
     </div>
   );
 }

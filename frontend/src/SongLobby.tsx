@@ -1,18 +1,13 @@
 // Adapted from csgofriberg client/src/pages/SingleLobby.tsx at 4ef158e (AGPL-3.0).
-import { Check, Disc3, Layers3, Play, User } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useState } from 'react';
-import { BAND_THEMES } from '../../dist/bands.mjs';
+import { Disc3, Play, User } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { isSongPool, normalizeCharacterPool, SONG_POOLS } from '../../dist/song-pools.mjs';
-import { BandGlyph, type BandTheme } from './BandArtwork';
-import bangdreamLogo from './assets/pool-logos/bangdream.png?url&no-inline';
-import ourNotesLogo from './assets/pool-logos/our-notes.webp?url&no-inline';
 import Page from './components/Page';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
-import type { QuizMode } from './types';
-import './song-lobby.css';
+import SongPoolPicker from './components/SongPoolPicker';
+import type { Entry, QuizMode } from './types';
 
 const POOL_KEYS = { song: 'bangyiba.songPool', character: 'bangyiba.characterPool' };
-const POOL_LOGOS: Partial<Record<string, string>> = { bangdream: bangdreamLogo, 'our-notes': ourNotesLogo };
 
 function savedPool(mode: QuizMode, initialPool: string): string | null {
   try {
@@ -22,10 +17,11 @@ function savedPool(mode: QuizMode, initialPool: string): string | null {
   } catch { return initialPool; }
 }
 
-export default function PoolLobby({ mode, countEntries, initialPool, nav }: {
+export default function PoolLobby({ mode, countEntries, initialPool, characters, nav }: {
   mode: QuizMode;
   countEntries: (id: string) => number;
   initialPool: string;
+  characters: readonly Entry[];
   nav: ReactNode;
 }) {
   const isCharacter = mode === 'character';
@@ -34,6 +30,7 @@ export default function PoolLobby({ mode, countEntries, initialPool, nav }: {
   const [selected, setSelected] = useState(() => savedPool(mode, initialPool));
   const selectedPool = isCharacter ? (selected && countEntries(selected) > 0 ? selected : null)
     : (pools.find(pool => pool.id === selected && pool.count > 0) ?? pools.find(pool => pool.count > 0))?.id;
+  const count = selectedPool ? countEntries(selectedPool) : 0;
 
   const choose = (id: string | null) => {
     setSelected(id);
@@ -48,44 +45,28 @@ export default function PoolLobby({ mode, countEntries, initialPool, nav }: {
   };
 
   const action = (
-    <div className="single-lobby-action">
-      <button type="button" className="btn btn-lg btn-green" onClick={start} disabled={!selectedPool}>
-        <Play size={17} aria-hidden="true" /> 开始
+    <div className="dock-actions">
+      <span className="dock-hint" data-warn={!selectedPool}>
+        {selectedPool ? (isCharacter ? '答案和候选都来自所选乐队' : '每题 15 秒，最多三次机会')
+          : isCharacter ? '至少选择一支乐队' : '暂无可用曲池'}
+      </span>
+      <button type="button" className="btn btn-lg btn-primary" onClick={start} disabled={!selectedPool}>
+        <Play size={18} aria-hidden="true" fill="currentColor" />
+        开始{selectedPool && <span className="btn-count">{count} {isCharacter ? '人' : '首'}</span>}
       </button>
     </div>
   );
 
   return (
-    <Page title={isCharacter ? '选择角色题库' : '选择曲库'} nav={nav} className={'quiz-pool-lobby ' + mode + '-lobby'} dock={action}
-      icon={isCharacter ? <User size={17} aria-hidden="true" /> : <Disc3 size={17} aria-hidden="true" />}>
-      {isCharacter ? <CharacterPoolPicker pool={selected} onChange={choose} countEntries={countEntries} /> : [
-        { label: '曲库范围', entries: pools.filter(pool => !pool.band) },
-        { label: '乐队曲库', entries: pools.filter(pool => pool.band) },
-      ].map(({ label, entries }) => (
-        <div className="single-difficulty-grid" key={label} role="group" aria-label={label}>
-          {entries.map(pool => {
-            const active = selectedPool === pool.id;
-            const logo = POOL_LOGOS[pool.id];
-            const color = pool.band ? BAND_THEMES[pool.band].bright : 'var(--primary)';
-            return (
-              <button type="button" key={pool.id}
-                className={`single-difficulty-option${active ? ' active' : ''}${logo ? ' song-pool-branded' : ''}`}
-                style={{ '--diff-color': color } as CSSProperties} aria-pressed={active}
-                disabled={pool.count === 0} onClick={() => choose(pool.id)}>
-                <span className={'single-difficulty-icon' + (logo ? ' song-pool-logo' : '')} aria-hidden="true">
-                  {logo ? <img src={logo} alt="" decoding="async" />
-                    : pool.band ? <BandGlyph band={pool.band as BandTheme} /> : <Layers3 size={20} />}
-                </span>
-                <span className="single-difficulty-copy">
-                  <strong>{pool.name}</strong>
-                  <small>{pool.count} 首</small>
-                </span>
-                <span className="single-difficulty-check" aria-hidden="true">{active && <Check size={17} />}</span>
-              </button>
-            );
-          })}
-        </div>
-      ))}
+    <Page title={isCharacter ? '猜角色' : '分轨猜曲'} nav={nav} className={'pool-lobby ' + mode + '-lobby'} dock={action}
+      icon={isCharacter ? <User size={18} aria-hidden="true" /> : <Disc3 size={18} aria-hidden="true" />}>
+      <header className="picker-intro">
+        <h2>{isCharacter ? '选择角色题库' : '选择曲池'}</h2>
+        <p>{isCharacter ? '可以多选乐队，不同组合分别保存进度。' : '首次只有鼓，每猜错一次加入贝斯、吉他。'}</p>
+      </header>
+      {isCharacter
+        ? <CharacterPoolPicker pool={selected} onChange={choose} countEntries={countEntries} characters={characters} />
+        : <SongPoolPicker pools={pools} value={selectedPool} onChange={choose} />}
     </Page>
   );
 }
