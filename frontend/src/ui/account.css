@@ -1,0 +1,71 @@
+.account-panel,
+.stats-panel {
+  display: grid;
+  gap: var(--sp-5);
+  width: 100%;
+  align-self: center;
+  padding: clamp(var(--sp-3), 4vw, var(--sp-6));
+}
+.account-panel { max-width: 27rem; margin-block: auto; }
+.stats-panel { max-width: 44rem; }
+.account-guest { justify-self: center; }
+.account-form { display: grid; gap: var(--sp-4); }
+.account-form > label,
+.account-code-row > label,
+.leaderboard-filters > label { display: grid; gap: var(--sp-2); font-weight: 650; }
+.account-form .input { min-width: 0; }
+.account-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1); }
+.account-code-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-2);
+}
+.account-code-row .btn { min-height: 2.75rem; }
+.account-code-note { margin: 0; font-size: var(--fs-sm); }
+.profile-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.profile-toolbar h2 { overflow-wrap: anywhere; }
+.account-email,
+.account-email-link {
+  border-top: 1px solid var(--line);
+  padding-block-start: var(--sp-4);
+}
+.account-email {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  overflow-wrap: anywhere;
+}
+.account-email .badge { flex: none; }
+.account-email-link summary { cursor: pointer; font-weight: 650; }
+.account-email-link[open] summary { margin-block-end: var(--sp-4); }
+.leaderboard-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 11rem)); gap: var(--sp-3); }
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.stats-table th, .stats-table td {
+  padding: var(--sp-3) var(--sp-2);
+  border-bottom: 1px solid var(--line);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.stats-table th:first-child,
+.leaderboard-table th:nth-child(2) { text-align: start; }
+.stats-table thead { color: var(--text-2); }
+.stats-table tbody tr:last-child > * { border-bottom: 0; }
+.leaderboard-table th[scope='row'] { width: 48%; }
+.stats-table .leader-rank { text-align: start; font-weight: 800; color: var(--accent-text); }
+.account-link .btn-text { display: block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) {
+  .app-header-actions .account-link .btn-text { display: none; }
+  .stats-table th, .stats-table td { padding-inline: var(--sp-1); }
+}

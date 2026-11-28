@@ -40,11 +40,16 @@ def validate_song(song_id):
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", song_id):
         raise ValueError(f"Invalid song ID: {song_id}")
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))["catalog"]
-    if not any(song["id"] == song_id for song in catalog):
+    song = next((song for song in catalog if song["id"] == song_id), None)
+    if song is None:
         raise ValueError(f"Unknown song ID: {song_id}")
+    opening_track = song.get("openingTrack", "drums")
+    if opening_track not in TRACKS:
+        raise ValueError(f"Invalid opening track for {song_id}")
+    return opening_track
 
 
-def stem_sources(track, source):
+def stem_sources(track, source, opening_track):
     if track != "all":
         if not source.is_file():
             raise ValueError(f"Stem file not found: {source}")
@@ -58,8 +63,8 @@ def stem_sources(track, source):
             raise ValueError(f"Expected at most one {instrument} stem in {source}, found {len(matches)}")
         if matches:
             sources[instrument] = matches[0]
-    if "drums" not in sources:
-        raise ValueError(f"Expected a drums stem in {source}")
+    if opening_track not in sources:
+        raise ValueError(f"Expected a {opening_track} stem in {source}")
     return sources
 
 
@@ -149,8 +154,8 @@ def main():
     source = args.source.expanduser().resolve()
 
     try:
-        validate_song(args.song_id)
-        sources = stem_sources(args.track, source)
+        opening_track = validate_song(args.song_id)
+        sources = stem_sources(args.track, source, opening_track)
         AUDIO_DIRECTORY.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix=".prepare-track-", dir=AUDIO_DIRECTORY) as directory:
             encoded_files = {track: Path(directory) / (track + ".webm") for track in sources}

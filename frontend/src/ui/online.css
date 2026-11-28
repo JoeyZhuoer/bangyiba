@@ -57,6 +57,16 @@
 }
 .status-opponent { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text-3); }
 .btn.is-static { cursor: default; opacity: 0.8; }
+.song-sync-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  color: var(--text);
+  font-weight: 700;
+}
+.song-sync-status + .song-player { margin-block-start: var(--sp-2); }
 
 /* ---------- 匹配中 ---------- */
 .queue-card,
@@ -162,6 +172,78 @@
 }
 .seat[data-filled='false'] .seat-avatar { background: var(--surface-3); color: var(--text-3); }
 .seats-vs { font-family: var(--font-display); font-style: italic; font-weight: 900; color: var(--text-3); }
+
+.matchup {
+  display: grid;
+  justify-items: center;
+  align-self: center;
+  gap: var(--sp-4);
+  width: min(46rem, 100%);
+  margin-block: auto;
+  padding: clamp(var(--sp-3), 4vw, var(--sp-8));
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background:
+    linear-gradient(115deg, var(--accent-soft), transparent 52%),
+    linear-gradient(295deg, color-mix(in oklab, var(--band-alt) 12%, transparent), transparent 54%),
+    var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.matchup-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+}
+.matchup-table thead th { padding: var(--sp-3) var(--sp-1) var(--sp-4); }
+.matchup-name {
+  display: block;
+  color: var(--text);
+  font-weight: 800;
+  font-size: clamp(1rem, 2.7vw, 1.65rem);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+.matchup-you {
+  display: block;
+  margin-block-start: var(--sp-1);
+  color: var(--accent-text);
+  font-size: var(--fs-xs);
+}
+.matchup-sample {
+  display: block;
+  margin-block-start: var(--sp-2);
+  color: var(--text-2);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+}
+.matchup-table .matchup-center { width: clamp(5.1rem, 23%, 8rem); }
+.matchup-vs {
+  display: inline-block;
+  color: var(--accent-text);
+  font: italic 900 clamp(2.15rem, 6.5vw, 4.35rem) / 1 var(--font-display);
+  letter-spacing: -0.09em;
+  padding-inline-end: 0.09em;
+}
+.matchup-table tbody tr > * {
+  border-top: 1px solid var(--line);
+  padding: var(--sp-3) var(--sp-1);
+}
+.matchup-table tbody th { color: var(--text-2); font-size: var(--fs-sm); }
+.matchup-table td {
+  color: var(--text);
+  font: 800 clamp(1.1rem, 3vw, 1.6rem) / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.matchup-table td[data-missing] { color: var(--text-3); }
+.matchup-countdown {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
 
 /* ---------- 对局：比分板 ---------- */
 .match { display: grid; gap: var(--sp-4); }

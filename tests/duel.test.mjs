@@ -7,6 +7,7 @@ import {
   duelView,
   forfeitDuel,
   readyDuel,
+  readyDuelAudio,
   ROUND_MS,
   submitDuelGuess,
 } from '../server/duel.mjs';
@@ -156,38 +157,86 @@ test('forfeiting an active round or intermission awards the series to the oppone
   assert.deepEqual(betweenForfeit.players.map(player => player.score), [1, 0]);
 });
 
-test('new song rounds unlock the same clip in three stages for each player', () => {
-  const entries = [
-    { id: 'partial-song', tracks: { bass: './audio/catalog/bass.mp3' } },
-    { id: 'complete-song', tracks: {
-      drums: './audio/catalog/drums.mp3',
-      bass: './audio/catalog/bass.mp3',
-      guitar: './audio/catalog/guitar.mp3',
-    } },
-    { id: 'other-title' },
-    { id: 'last-title' },
-  ];
-  let duel = createDuel({ ...options, mode: 'song', bestOf: 1, players, entries });
-  assert.equal(duel.round.answerId, 'complete-song');
-  const roundFor = playerId => duelView(duel, { playerId }).round;
-  const tryGuess = (playerId, id) => guess(duel, playerId, id, { entries });
-  assert.equal(roundFor('alice').guessLimit, 3);
-  assert.equal(roundFor('alice').clipLength, 15);
-  assert.deepEqual(roundFor('alice').tracks, ['drums']);
-  assert.strictEqual(tryGuess('alice', 'unknown-title'), duel);
+const songEntries = [
+  { id: 'partial-song', tracks: { bass: './audio/catalog/bass.mp3' } },
+  { id: 'complete-song', tracks: {
+    drums: './audio/catalog/drums.mp3', bass: './audio/catalog/bass.mp3', guitar: './audio/catalog/guitar.mp3',
+  } },
+  { id: 'other-title' },
+];
+const songOptions = { ...options, entries: songEntries };
 
-  duel = tryGuess('alice', 'partial-song');
-  assert.deepEqual(roundFor('alice').tracks, ['drums', 'bass']);
-  assert.deepEqual(roundFor('bob').tracks, ['drums']);
-  assert.strictEqual(tryGuess('alice', 'partial-song'), duel);
-  duel = tryGuess('alice', 'other-title');
-  assert.equal(roundFor('alice').clipLength, 15);
-  assert.deepEqual(roundFor('alice').tracks, ['drums', 'bass', 'guitar']);
-  duel = tryGuess('alice', 'last-title');
-  assert.strictEqual(tryGuess('alice', 'complete-song'), duel);
-  duel = tryGuess('bob', 'complete-song');
-  assert.equal(duel.winnerId, 'bob');
-  assert.deepEqual(roundFor('bob').tracks, ['drums']);
+function activateSong(duel, playerId, at) {
+  return readyDuelAudio(duel, { ...songOptions, playerId, now: at, roundNumber: duel.round.number });
+}
+
+test('song stages give both players one answer after the shared clip ends', () => {
+  const initial = createDuel({ ...songOptions, mode: 'song', bestOf: 1, players });
+  assert.equal(initial.round.answerId, 'complete-song');
+  assert.deepEqual(duelView(initial, { playerId: 'alice' }).round.tracks, []);
+  assert.strictEqual(advanceDuel(initial, { ...songOptions, now: now + ROUND_MS }), initial);
+  const waiting = activateSong(initial, 'alice', now + 100);
+  assert.strictEqual(activateSong(waiting, 'alice', now + 200), waiting);
+  assert.strictEqual(activateSong(waiting, 'outsider', now + 200), waiting);
+
+  const first = activateSong(waiting, 'bob', now + 200);
+  const firstRound = duelView(first, { playerId: 'alice' }).round;
+  assert.equal(firstRound.guessLimit, 3);
+  assert.equal(firstRound.clipLength, 15);
+  assert.deepEqual(firstRound.tracks, ['drums']);
+  assert.deepEqual(firstRound.songTiming, {
+    stage: 1, playAt: now + 3200, answerAt: now + 18200, deadlineAt: now + 48200,
+    readyPlayerIds: ['alice', 'bob'], answered: false,
+  });
+  const { answerAt, deadlineAt } = firstRound.songTiming;
+  const answer = (duel, playerId, entryId, at, songStage = 1) => guess(duel, playerId, entryId, {
+    ...songOptions, now: at, songStage,
+  });
+  assert.strictEqual(answer(first, 'alice', 'complete-song', answerAt - 1), first);
+  assert.strictEqual(answer(first, 'alice', 'unknown-title', answerAt), first);
+  const missed = answer(first, 'alice', 'partial-song', answerAt);
+  assert.strictEqual(answer(missed, 'alice', 'complete-song', answerAt), missed);
+  const bothMissed = answer(missed, 'bob', 'other-title', answerAt + 100);
+  assert.strictEqual(advanceDuel(bothMissed, { ...songOptions, now: deadlineAt - 1 }), bothMissed);
+  assert.deepEqual(duelView(bothMissed, { playerId: 'alice' }).round.tracks, ['drums']);
+
+  const second = answer(bothMissed, 'alice', 'complete-song', deadlineAt);
+  const secondRound = duelView(second, { playerId: 'alice' }).round;
+  assert.deepEqual(secondRound.tracks, ['drums', 'bass']);
+  assert.deepEqual(secondRound.songTiming, {
+    stage: 2, playAt: deadlineAt + 3000, answerAt: deadlineAt + 18000, deadlineAt: deadlineAt + 48000,
+    readyPlayerIds: ['alice', 'bob'], answered: false,
+  });
+  assert.strictEqual(answer(second, 'alice', 'complete-song', secondRound.songTiming.answerAt), second);
+  const won = answer(second, 'bob', 'complete-song', secondRound.songTiming.answerAt, 2);
+  assert.equal(won.status, 'finished');
+  assert.equal(won.winnerId, 'bob');
+  assert.deepEqual(won.players.map(player => player.score), [0, 1]);
+  assert.equal(won.history.length, 1);
+  assert.strictEqual(answer(won, 'alice', 'complete-song', secondRound.songTiming.answerAt, 2), won);
+});
+
+test('a late poll catches up to the scheduled next round and draws a fully unanswered series', () => {
+  const initial = createDuel({ ...songOptions, mode: 'song', bestOf: 3, players });
+  const duel = activateSong(activateSong(initial, 'alice', now), 'bob', now);
+  const stageLength = 48_000;
+  const roundLength = 3 * stageLength;
+  const nextStartedAt = now + roundLength + BETWEEN_ROUNDS_MS;
+  const secondRound = advanceDuel(duel, { ...songOptions, now: nextStartedAt + 7000 });
+  const view = duelView(secondRound, { playerId: 'bob' });
+  assert.equal(view.status, 'playing');
+  assert.equal(view.round.number, 2);
+  assert.equal(view.round.songTiming.stage, 1);
+  assert.equal(view.round.songTiming.playAt, nextStartedAt + 3000);
+  assert.deepEqual(view.round.songTiming.readyPlayerIds, ['alice', 'bob']);
+  assert.equal(view.history[0].winnerId, null);
+
+  const finished = advanceDuel(duel, { ...songOptions, now: now + 3 * roundLength + 2 * BETWEEN_ROUNDS_MS });
+  assert.equal(finished.status, 'finished');
+  assert.equal(finished.reason, 'draw');
+  assert.equal(finished.winnerId, null);
+  assert.deepEqual(finished.players.map(player => player.score), [0, 0]);
+  assert.deepEqual(finished.history.map(round => [round.number, round.winnerId]), [[1, null], [2, null], [3, null]]);
 });
 
 test('legacy song rounds retain the single stem and progressive clip length', () => {

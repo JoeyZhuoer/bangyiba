@@ -12,6 +12,26 @@ function record(row) {
   return row ? { revision: row.revision, room: JSON.parse(row.payload) } : null;
 }
 
+function onlineResults(room) {
+  const { duel } = room;
+  const results = [];
+  for (const player of duel.players) {
+    if (!player.id.startsWith('account:')) continue;
+    let guesses = 0;
+    let correct = 0;
+    for (const round of duel.history) {
+      for (const guess of round.guesses?.[player.id] ?? []) {
+        if (typeof guess.entryId !== 'string' || !guess.entryId) continue;
+        guesses += 1;
+        correct += Number(guess.entryId === round.answerId);
+      }
+    }
+    const outcome = !duel.winnerId ? 'draw' : duel.winnerId === player.id ? 'win' : 'loss';
+    results.push({ accountId: player.id.slice('account:'.length), outcome, guesses, correct });
+  }
+  return results;
+}
+
 export class OnlineStore {
   constructor(db) {
     this.db = db;
@@ -63,7 +83,7 @@ export class OnlineStore {
   async save(previous, room, now, change = {}) {
     const payload = JSON.stringify(room);
     const params = [room.code, previous.revision + 1, payload];
-    // Dependent membership writes run only if this exact revision and payload won the room update.
+    // Dependent writes run only for the exact revision and payload saved by this update.
     const saved = 'EXISTS (SELECT 1 FROM online_rooms WHERE code = ? AND revision = ? AND payload = ?)';
     const update = this.statement(
       'UPDATE online_rooms SET revision = revision + 1, payload = ?, expires_at = ? WHERE code = ? AND revision = ? AND expires_at > ?',
@@ -85,6 +105,15 @@ export class OnlineStore {
     }
     if (room.duel?.status === 'finished') {
       statements.push(this.statement('DELETE FROM online_members WHERE room_code = ? AND ' + saved, room.code, ...params));
+      if (room.resultId && previous.room.duel?.status !== 'finished') {
+        for (const { accountId, outcome, guesses, correct } of onlineResults(room)) {
+          statements.push(this.statement(`
+            INSERT INTO game_results (account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at)
+            SELECT id, ?, 'online', ?, ?, ?, ?, ? FROM accounts WHERE id = ? AND ${saved}
+            ON CONFLICT (account_id, play_type, match_id) DO NOTHING
+          `, room.resultId, room.mode, outcome, guesses, correct, now, accountId, ...params));
+        }
+      }
     }
     const [result] = await this.db.batch(statements);
     return result.meta.changes > 0;

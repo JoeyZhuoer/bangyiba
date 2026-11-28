@@ -2,6 +2,9 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Search, SendHorizontal } from 'lucide-react';
 import { searchEntries } from '../../../dist/game.mjs';
+import { searchSongEntries } from '../../../dist/song-search.mjs';
+import { useI18n, type Messages } from '../i18n';
+import type { QuizMode } from '../types';
 
 export interface GuessEntry {
   id: string;
@@ -22,7 +25,17 @@ interface Props<T extends GuessEntry> {
   buttonText?: string;
   usedIds?: ReadonlySet<string> | readonly string[];
   renderOption?: (entry: T) => ReactNode;
+  searchMode?: QuizMode;
 }
+
+const messages: Messages = {
+  '输入名字或别名': ['名前または別名を入力', 'Enter a name or alias'],
+  '输入曲名或乐队名': ['曲名またはバンド名を入力', 'Enter a song or band'],
+  '猜测未提交，请重试。': ['回答を送信できません。再試行してください。', 'Could not submit your guess. Try again.'],
+  '没有可选的匹配项。': ['一致する候補がありません。', 'No matching choices.'],
+  '提交中…': ['送信中…', 'Submitting…'],
+  '跳过未提交，请重试。': ['スキップを送信できません。再試行してください。', 'Could not skip. Try again.'],
+};
 
 function displayName(entry: GuessEntry) {
   return entry.zh ?? entry.title ?? entry.jp ?? entry.id;
@@ -39,7 +52,10 @@ export default function GuessInputBar<T extends GuessEntry>({
   buttonText = '提交',
   usedIds,
   renderOption,
+  searchMode,
 }: Props<T>) {
+  const { t } = useI18n(messages);
+  const inputLabel = t(searchMode === 'song' && placeholder === '输入曲名' ? '输入曲名或乐队名' : placeholder);
   const [text, setText] = useState('');
   const [items, setItems] = useState<T[]>([]);
   const [active, setActive] = useState(0);
@@ -64,11 +80,14 @@ export default function GuessInputBar<T extends GuessEntry>({
       setOpen(false);
       return;
     }
-    const next = (searchEntries(entries, query) as T[]).filter(entry => !excluded.has(entry.id)).slice(0, 8);
+    const result = searchMode === 'song' ? searchSongEntries(entries, query)
+      : { entries: searchEntries(entries, query), bandOnly: false };
+    const matches = (result.entries as T[]).filter(entry => !excluded.has(entry.id));
+    const next = result.bandOnly ? matches : matches.slice(0, 8);
     setItems(next);
     setActive(current => resetActive ? 0 : Math.min(current, Math.max(0, next.length - 1)));
     setOpen(wasOpen => focused.current && next.length > 0 && (resetActive || wasOpen));
-  }, [entries, excluded]);
+  }, [entries, excluded, searchMode]);
 
   useEffect(() => { applyQuery(textRef.current, false); }, [applyQuery]);
 
@@ -150,7 +169,7 @@ export default function GuessInputBar<T extends GuessEntry>({
   return (
     <>
       {listOpen && (
-        <ul className="autocomplete-list" role="listbox" id={listId} ref={list} aria-label={placeholder}>
+        <ul className="autocomplete-list" role="listbox" id={listId} ref={list} aria-label={inputLabel}>
           {items.map((item, index) => (
             <li
               key={item.id}
@@ -174,8 +193,8 @@ export default function GuessInputBar<T extends GuessEntry>({
           className="input guess-input"
           value={text}
           disabled={disabled}
-          placeholder={placeholder}
-          aria-label={placeholder}
+          placeholder={inputLabel}
+          aria-label={inputLabel}
           autoComplete="off"
           spellCheck={false}
           maxLength={100}
@@ -239,15 +258,15 @@ export default function GuessInputBar<T extends GuessEntry>({
           onMouseDown={event => event.preventDefault()}
         >
           {submitting ? <span className="spinner" aria-hidden="true" /> : <SendHorizontal size={18} aria-hidden="true" />}
-          <span className="guess-submit-text">{submitting ? '提交中…' : buttonText}</span>
+          <span className="guess-submit-text">{t(submitting ? '提交中…' : buttonText)}</span>
         </button>
         {onSkip && <button className="btn btn-secondary guess-skip" type="button" disabled={disabled || submitting}
           onMouseDown={event => event.preventDefault()}
           onClick={() => void commit(onSkip, '跳过未提交，请重试。', focused.current)}>
-          跳过
+          {t('跳过')}
         </button>}
       </form>
-      {message && <div className="guess-input-feedback" role="status" aria-live="polite">{message}</div>}
+      {message && <div className="guess-input-feedback" role="status" aria-live="polite">{t(message)}</div>}
     </>
   );
 }

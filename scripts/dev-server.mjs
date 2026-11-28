@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { mkdir, realpath, stat } from 'node:fs/promises';
+import { mkdir, readdir, realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import worker from '../server/index.mjs';
 import { openLocalD1 } from './dev-d1.mjs';
 import { localSongPack } from './local-song-pack.mjs';
+import { BAND_NAMES } from '../dist/bands.mjs';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -96,6 +97,7 @@ async function main() {
       db: { type: 'string', default: ':memory:' },
       'assets-dir': { type: 'string' },
       'song-pack': { type: 'string', multiple: true, default: [] },
+      'song-pack-root': { type: 'string' },
     },
   });
   const port = Number(values.port);
@@ -109,7 +111,14 @@ async function main() {
     throw new Error('Missing preview assets. Run node scripts/build-worker.mjs or set --assets-dir.');
   }
   const assets = localAssetBinding(assetRoot);
-  const packs = await Promise.all(values['song-pack'].map(async path => {
+  const packPaths = [...values['song-pack']];
+  if (values['song-pack-root']) {
+    const packRoot = await realpath(resolve(values['song-pack-root']));
+    const children = await readdir(packRoot, { withFileTypes: true });
+    packPaths.unshift(...children.filter(entry => entry.isDirectory() && Object.hasOwn(BAND_NAMES, entry.name))
+      .map(entry => resolve(packRoot, entry.name)));
+  }
+  const packs = await Promise.all(packPaths.map(async path => {
     const root = await realpath(resolve(path));
     const preview = resolve(root, 'preview');
     await mkdir(preview, { recursive: true });
@@ -119,10 +128,14 @@ async function main() {
   const databasePath = values.db === ':memory:' ? values.db : resolve(values.db);
   if (databasePath !== ':memory:') await mkdir(dirname(databasePath), { recursive: true });
   const DB = await openLocalD1(databasePath);
+  const accountEmail = Object.fromEntries(['CLOUDFLARE_EMAIL_ACCOUNT_ID', 'CLOUDFLARE_EMAIL_API_TOKEN', 'ACCOUNT_EMAIL_FROM', 'ACCOUNT_EMAIL_CODE_SECRET']
+    .filter(key => process.env[key]).map(key => [key, process.env[key]]));
   const host = '127.0.0.1';
   const server = createServer(async (incoming, outgoing) => {
     try {
-      const url = new URL(incoming.url, `http://${host}:${server.address().port}`);
+      const port = server.address().port;
+      const requestHost = incoming.headers.host === `localhost:${port}` ? 'localhost' : host;
+      const url = new URL(incoming.url, `http://${requestHost}:${port}`);
       const body = ['GET', 'HEAD'].includes(incoming.method) ? null : Readable.toWeb(incoming);
       const request = new Request(url, {
         method: incoming.method,
@@ -130,7 +143,7 @@ async function main() {
         body,
         duplex: 'half',
       });
-      const response = await worker.fetch(request, { ASSETS: await getAssets(), DB }, {
+      const response = await worker.fetch(request, { ASSETS: await getAssets(), DB, ...accountEmail }, {
         waitUntil(promise) {
           Promise.resolve(promise).catch(error => console.error(error));
         },

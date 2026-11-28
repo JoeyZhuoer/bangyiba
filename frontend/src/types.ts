@@ -6,6 +6,9 @@ export interface Entry {
   title?: string;
   aliases: string[];
   albums?: string[];
+  debutCompilation?: string;
+  gameRelease?: true;
+  openingTrack?: Track;
   releaseYear?: number;
   birthday?: string;
   instruments?: string[];

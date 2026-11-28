@@ -5,9 +5,15 @@ import { normalizeCharacterPool, normalizeSongPool, SONG_POOLS } from '../../dis
 import Page from './components/Page';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
 import SongPoolPicker from './components/SongPoolPicker';
+import { useI18n, type Messages } from './i18n';
 import type { Entry, QuizMode } from './types';
 
 const POOL_KEYS = { song: 'bangyiba.songPool', character: 'bangyiba.characterPool' };
+const messages: Messages = {
+  '暂无可用曲池': ['利用できる楽曲プールがありません', 'No song pool available'],
+  '选择角色题库': ['出題するキャラクターを選択', 'Choose a Character Pool'],
+  '选择曲池': ['楽曲プールを選択', 'Choose a Song Pool'],
+};
 
 function savedPool(mode: QuizMode, initialPool: string): string | null {
   try {
@@ -25,6 +31,7 @@ export default function PoolLobby({ mode, countEntries, initialPool, characters,
   characters: readonly Entry[];
   nav: ReactNode;
 }) {
+  const { t } = useI18n(messages);
   const isCharacter = mode === 'character';
   const key = POOL_KEYS[mode];
   const pools = isCharacter ? [] : SONG_POOLS.map(pool => ({ ...pool, count: countEntries(pool.id) }));
@@ -47,20 +54,20 @@ export default function PoolLobby({ mode, countEntries, initialPool, characters,
   const action = (
     <div className="dock-actions">
       <span className="dock-hint" data-warn={!selectedPool}>
-        {selectedPool ? '' : isCharacter ? '至少选择一支乐队' : '暂无可用曲池'}
+        {selectedPool ? '' : t(isCharacter ? '至少选择一支乐队' : '暂无可用曲池')}
       </span>
       <button type="button" className="btn btn-lg btn-primary" onClick={start} disabled={!selectedPool}>
         <Play size={18} aria-hidden="true" fill="currentColor" />
-        开始{selectedPool && <span className="btn-count">{count} {isCharacter ? '人' : '首'}</span>}
+        {t('开始')}{selectedPool && <span className="btn-count">{t(isCharacter ? '{count} 人' : '{count} 首', { count })}</span>}
       </button>
     </div>
   );
 
   return (
-    <Page title={isCharacter ? '猜角色' : '分轨猜曲'} nav={nav} className={'pool-lobby ' + mode + '-lobby'} dock={action}
+    <Page title={t(isCharacter ? '猜角色' : '分轨猜曲')} nav={nav} className={'pool-lobby ' + mode + '-lobby'} dock={action}
       icon={isCharacter ? <User size={18} aria-hidden="true" /> : <Disc3 size={18} aria-hidden="true" />}>
       <header className="picker-intro">
-        <h2>{isCharacter ? '选择角色题库' : '选择曲池'}</h2>
+        <h2>{t(isCharacter ? '选择角色题库' : '选择曲池')}</h2>
       </header>
       {isCharacter
         ? <CharacterPoolPicker pool={selected} onChange={choose} countEntries={countEntries} characters={characters} />

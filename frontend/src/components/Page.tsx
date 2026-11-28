@@ -1,6 +1,7 @@
 // Adapted from csgofriberg client/src/components/Page.tsx at 4ef158e (AGPL-3.0).
 import { type ReactNode, useEffect, useRef } from 'react';
 import { BrandMark } from '../BandArtwork';
+import { useI18n } from '../i18n';
 
 interface Props {
   title: string;
@@ -16,13 +17,16 @@ interface Props {
 }
 
 export default function Page({ title, className, icon, actions, statusBar, children, dock, nav, isHome = false }: Props) {
+  const { t } = useI18n();
   const main = useRef<HTMLElement>(null);
+  const brandName = t('邦一把');
+  const pageTitle = t(title);
 
   useEffect(() => {
-    document.title = isHome ? '邦一把' : `${title} · 邦一把`;
-  }, [title, isHome]);
+    document.title = isHome ? brandName : `${pageTitle} · ${brandName}`;
+  }, [brandName, pageTitle, isHome]);
 
-  const brand = <><BrandMark /><span className="app-brand-text">邦一把</span></>;
+  const brand = <><BrandMark /><span className="app-brand-text">{brandName}</span></>;
 
   return (
     <div className={`page${className ? ` ${className}` : ''}`}>
@@ -30,15 +34,15 @@ export default function Page({ title, className, icon, actions, statusBar, child
         event.preventDefault();
         main.current?.focus();
       }}>
-        跳转到主要内容
+        {t('跳转到主要内容')}
       </a>
       <header className="app-header">
         <div className="app-header-start">
           {isHome ? <span className="app-brand">{brand}</span>
-            : <a className="app-brand" href="#home" aria-label="邦一把首页" title="返回首页">{brand}</a>}
+            : <a className="app-brand" href="#home" aria-label={t('邦一把首页')} title={t('返回首页')}>{brand}</a>}
           {!isHome && <>
             <span className="app-header-divider" aria-hidden="true" />
-            <h1 className="app-title">{icon}<span>{title}</span></h1>
+            <h1 className="app-title">{icon}<span>{pageTitle}</span></h1>
           </>}
         </div>
         <div className="app-header-actions">

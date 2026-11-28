@@ -1,22 +1,36 @@
-import { Code2, Disc3, Swords, User } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Disc3, Globe2, Swords, Trophy, User, UserRound } from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
-import Appearance, { BandThemeOptions, initialBandTheme, saveBandTheme, THEME_OPTIONS } from './Appearance';
+import Appearance, { initialBandTheme, saveBandTheme } from './Appearance';
 import BandArtwork, { type BandTheme, cardArt, CharacterAvatar } from './BandArtwork';
 import { INSTRUMENT_NAMES } from '../../dist/bands.mjs';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
+import AccountPage, { accountRequest, type Account } from './Account';
+import Leaderboard from './Leaderboard';
+import { LANGUAGES, LanguageProvider, localBandName, localEntryName, useI18n, type Language, type Messages } from './i18n';
 import Online from './Online';
 import Solo, { previousCharacterPool } from './Solo';
 import PoolLobby from './SongLobby';
 import type { QuizCatalog, QuizMode } from './types';
 import './ui/index.css';
+import './ui/account.css';
 
-const ROUTES = ['home', 'character', 'daily', 'song', 'online'] as const;
+const ROUTES = ['home', 'character', 'daily', 'song', 'online', 'account', 'leaderboard'] as const;
 type Route = { view: typeof ROUTES[number]; pool?: string };
 const UPSTREAM = 'https://github.com/shnlfriberg/csgofriberg/tree/4ef158e81cad607bbea1d52764a55a688a0fdc39/client';
 const SOURCE = import.meta.env.VITE_SOURCE_OFFER === '1' ? '/source/bangyiba-source.tar.gz' : UPSTREAM;
+const messages: Messages = {
+  '语言': ['言語', 'Language'],
+  '{band} 成员': ['{band} メンバー', '{band} members'],
+  '开始游戏': ['ゲームを始める', 'Play'],
+  '源代码 · AGPL-3.0': ['ソースコード · AGPL-3.0', 'Source Code · AGPL-3.0'],
+  '无法加载登录状态。': ['ログイン状態を取得できません。', 'Could not check your sign-in status.'],
+  '正在加载登录状态…': ['ログイン状態を確認中…', 'Checking sign-in…'],
+  '题库加载失败，请刷新页面重试。': ['出題データを読み込めません。ページを更新してください。', 'Could not load the quiz data. Reload to try again.'],
+  '正在加载题库…': ['出題データを読み込み中…', 'Loading quiz data…'],
+};
 
 function routeFromLocation(): Route {
   const route = location.hash.replace(/^#\/?/, '');
@@ -46,48 +60,51 @@ async function loadAsset<T>(name: string): Promise<T> {
   return response.json();
 }
 
-function Home({ nav, band, onBandChange, catalog }: {
-  nav: ReactNode; band: BandTheme; onBandChange: (band: BandTheme) => void; catalog: QuizCatalog;
+function Home({ nav, band, catalog }: {
+  nav: ReactNode; band: BandTheme; catalog: QuizCatalog;
 }) {
+  const { t, language } = useI18n(messages);
   const roster = band === 'blast' ? [] : catalog.characters.filter(entry => entry.band === band);
-  const theme = THEME_OPTIONS[band];
 
-  return <Page title="邦一把" isHome className="home-page" nav={nav}>
+  return <Page title={t('邦一把')} isHome className="home-page" nav={nav}>
     <section className="home-hero" aria-labelledby="home-title">
       <div className="home-hero-copy">
-        <h1 id="home-title" className="home-title">邦一把</h1>
+        <h1 id="home-title" className="home-title">{t('邦一把')}</h1>
       </div>
       <div className="home-hero-art">
         <BandArtwork band={band} />
-        {roster.length > 0 ? <ul className="home-roster" aria-label={theme.name + ' 成员'}>
+        {roster.length > 0 ? <ul className="home-roster" aria-label={t('{band} 成员', { band: localBandName(band, language) })}>
           {roster.map(entry => <li key={entry.id}>
             <CharacterAvatar entry={entry} />
-            <span className="home-roster-name">{entry.zh}</span>
-            <span className="home-roster-role">{(entry.instruments ?? []).map(role => INSTRUMENT_NAMES[role] ?? role).join(' · ')}</span>
+            <span className="home-roster-name">{localEntryName(entry, language)}</span>
+            <span className="home-roster-role">{(entry.instruments ?? []).map(role => t(INSTRUMENT_NAMES[role] ?? role)).join(' · ')}</span>
           </li>)}
         </ul> : <div className="home-cast" aria-hidden="true">
           {catalog.characters.map(entry => <CharacterAvatar key={entry.id} entry={entry} size="sm" />)}
         </div>}
       </div>
     </section>
-    <nav className="home-modes" aria-label="开始游戏">
-      <MenuCard href="#character" title="猜角色" color="#5ed39b" icon={<User size={26} />} art={cardArt(band, 0)} />
-      <MenuCard href="#song" title="分轨猜曲" color="#f48db4" icon={<Disc3 size={26} />} art={cardArt(band, 1)} />
-      <MenuCard href="#online" title="联机对战" color="#a993f2" icon={<Swords size={26} />} art={cardArt(band, 2)} />
+    <nav className="home-modes" aria-label={t('开始游戏')}>
+      <MenuCard href="#character" title={t('猜角色')} color="#5ed39b" icon={<User size={26} />} art={cardArt(band, 0)} />
+      <MenuCard href="#song" title={t('分轨猜曲')} color="#f48db4" icon={<Disc3 size={26} />} art={cardArt(band, 1)} />
+      <MenuCard href="#online" title={t('联机对战')} color="#a993f2" icon={<Swords size={26} />} art={cardArt(band, 2)} />
+      <MenuCard href="#leaderboard" title={t('排行榜')} color="#f6c56a" icon={<Trophy size={26} />} art={cardArt(band, 3)} />
     </nav>
-    <section className="home-bands" aria-labelledby="home-bands-title">
-      <h2 id="home-bands-title" className="section-title">乐队主题</h2>
-      <BandThemeOptions band={band} onBandChange={onBandChange} className="band-strip" />
-    </section>
+    <footer className="home-footer"><a href={SOURCE}>{t('源代码 · AGPL-3.0')}</a></footer>
   </Page>;
 }
 
 function App() {
+  const { t, language, setLanguage } = useI18n(messages);
   const [route, setRoute] = useState(routeFromLocation);
   const [band, setBandState] = useState(initialBandTheme);
   const setBand = (next: BandTheme) => { setBandState(next); saveBandTheme(next); };
   const [catalog, setCatalog] = useState<QuizCatalog>();
   const [dataError, setDataError] = useState(false);
+  const [account, setAccount] = useState<Account | null>();
+  const [accountError, setAccountError] = useState(false);
+  const [sessionCheck, setSessionCheck] = useState(0);
+  const accountChannel = useRef<BroadcastChannel | null>(null);
 
   useEffect(() => {
     const routeChanged = () => setRoute(routeFromLocation());
@@ -116,6 +133,40 @@ function App() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    accountRequest<{ account: Account | null }>('session', { signal: controller.signal }).then(
+      result => { if (!controller.signal.aborted) setAccount(result.account); },
+      () => { if (!controller.signal.aborted) setAccountError(true); },
+    );
+    return () => controller.abort();
+  }, [sessionCheck]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel('bangyiba-account');
+    accountChannel.current = channel;
+    channel.onmessage = () => {
+      setAccount(undefined);
+      setAccountError(false);
+      setSessionCheck(count => count + 1);
+    };
+    return () => {
+      accountChannel.current = null;
+      channel.close();
+    };
+  }, []);
+
+  function updateAccount(next: Account | null) {
+    setAccount(next);
+    accountChannel.current?.postMessage('changed');
+  }
+
+  function retrySession() {
+    setAccountError(false);
+    setSessionCheck(count => count + 1);
+  }
+
   const pickerView = route.view === 'song' || route.view === 'character' ? route.view : undefined;
   const normalizedPool = normalizedRoutePool(pickerView, route.pool);
   const activePool = pickerView && normalizedPool && catalog && poolCount(catalog, pickerView, normalizedPool) > 0
@@ -130,24 +181,40 @@ function App() {
     }
   }, [pickerView, route.pool, catalog, activePool]);
 
+  const accountLabel = account?.username ?? t('登录');
   const nav = <>
-    <a className="btn btn-ghost btn-sm" href={SOURCE} aria-label="源代码 · AGPL-3.0" title="源代码 · AGPL-3.0">
-      <Code2 size={16} aria-hidden="true" /><span className="btn-text">源代码</span>
+    <a className="btn btn-ghost btn-sm account-link" href="#account" aria-label={t(account ? '我的账号' : '登录')} title={accountLabel}>
+      <UserRound size={16} aria-hidden="true" /><span className="btn-text">{accountLabel}</span>
     </a>
     <Appearance band={band} onBandChange={setBand} />
+    <label className="language-select">
+      <Globe2 size={15} aria-hidden="true" />
+      <select aria-label={t('语言')} value={language} onChange={event => setLanguage(event.target.value as Language)}>
+        {Object.entries(LANGUAGES).map(([value, label]) => <option key={value} value={value} lang={value}>{label}</option>)}
+      </select>
+    </label>
   </>;
-  if (!catalog) return <Page title="邦一把" nav={nav} isHome>
-    <p className="page-loading" role="status">{dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…'}</p>
+  if (route.view === 'leaderboard') return <Leaderboard nav={nav} art={cardArt(band, 3)} />;
+  if (route.view !== 'home' && account === undefined) return <Page title={t('邦一把')} nav={nav}>
+    {accountError ? <p className="notice" role="alert">{t('无法加载登录状态。')}
+      <button className="btn btn-secondary btn-sm" type="button" onClick={retrySession}>{t('重试')}</button>
+    </p> : <p className="page-loading" role="status">{t('正在加载登录状态…')}</p>}
+  </Page>;
+  if (route.view === 'account') return <AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />;
+  if (!catalog) return <Page title={t('邦一把')} nav={nav} isHome>
+    <p className="page-loading" role="status">{t(dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…')}</p>
   </Page>;
 
-  if (route.view === 'online') return <Online {...catalog} nav={nav} />;
+  const identity = account?.id ?? 'guest';
+  if (route.view === 'online') return <Online key={identity} {...catalog} accountId={account?.id} nav={nav} />;
   if (route.view === 'home') {
-    return <Home nav={nav} band={band} onBandChange={setBand} catalog={catalog} />;
+    return <Home nav={nav} band={band} catalog={catalog} />;
   }
   if (pickerView && !activePool) return <PoolLobby key={pickerView} mode={pickerView} nav={nav}
     countEntries={id => poolCount(catalog, pickerView, id)} characters={catalog.characters}
     initialPool={pickerView === 'character' ? previousCharacterPool(catalog.characters) : 'all'} />;
-  return <Solo key={route.view + '/' + (activePool ?? '')} {...catalog} nav={nav} view={route.view} pool={activePool} />;
+  return <Solo key={`${identity}/${route.view}/${activePool ?? ''}`} {...catalog} account={account ?? null}
+    nav={nav} view={route.view} pool={activePool} />;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<LanguageProvider><App /></LanguageProvider>);

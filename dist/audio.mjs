@@ -9,13 +9,19 @@ export function publishedTrackPath(mapping, songId, track) {
   return typeof path === 'string' && /^\.\/audio\/catalog\/[a-z0-9][a-z0-9_.-]*\.(mp3|m4a|wav|ogg|flac|webm)$/i.test(path) ? path : null;
 }
 
-export function songTrackPaths(mapping, songId) {
+export function songTrackOrder(openingTrack = 'drums') {
+  if (openingTrack === 'drums') return SONG_TRACK_ORDER;
+  if (typeof openingTrack !== 'string' || !Object.hasOwn(TRACKS, openingTrack)) return [];
+  return [openingTrack, ...SONG_TRACK_ORDER.filter(track => track !== openingTrack)];
+}
+
+export function songTrackPaths(mapping, songId, openingTrack = 'drums') {
   const paths = {};
-  for (const track of SONG_TRACK_ORDER) {
+  for (const track of songTrackOrder(openingTrack)) {
     const path = publishedTrackPath(mapping, songId, track);
     if (path) paths[track] = path;
   }
-  return paths.drums ? paths : null;
+  return Object.hasOwn(paths, openingTrack) ? paths : null;
 }
 
 export function tracksAfterMisses(tracks, misses) {
@@ -26,6 +32,7 @@ export class ClipPlayer {
   #fetchClip;
   #context;
   #source;
+  #startTimer;
   #revision = 0;
   #buffers = new Map();
 
@@ -36,6 +43,10 @@ export class ClipPlayer {
   #audioContext() {
     this.#context ??= new AudioContext();
     return this.#context;
+  }
+
+  async unlock() {
+    await this.#audioContext().resume();
   }
 
   async #load(input, context) {
@@ -56,6 +67,7 @@ export class ClipPlayer {
 
   stop() {
     this.#revision += 1;
+    clearTimeout(this.#startTimer);
     if (this.#source) {
       this.#source.onended = null;
       this.#source.stop();
@@ -73,7 +85,7 @@ export class ClipPlayer {
     this.#buffers.clear();
   }
 
-  async play(input, seconds, onStart, onEnd) {
+  async play(input, seconds, onStart, onEnd, schedule) {
     this.stop();
     const inputs = Array.isArray(input) ? input : [input];
     if (!inputs.length) throw new Error('No clips to play');
@@ -89,19 +101,32 @@ export class ClipPlayer {
     if (revision !== this.#revision) return;
 
     const buffer = mixClips(buffers, seconds, context);
+    const duration = Math.min(seconds, buffer.duration);
+    const heights = waveform(buffer, duration);
+    const delay = schedule ? schedule.delay() : 0;
+    const offset = Math.max(0, -delay);
+    if (offset >= duration && schedule) {
+      onEnd();
+      return;
+    }
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(context.destination);
-    const duration = Math.min(seconds, buffer.duration);
     source.onended = () => {
       source.disconnect();
       if (this.#source !== source) return;
+      clearTimeout(this.#startTimer);
       this.#source = null;
       onEnd();
     };
     this.#source = source;
-    source.start(0, 0, duration);
-    onStart(duration, waveform(buffer, duration));
+    const wait = Math.max(0, delay);
+    source.start(schedule ? context.currentTime + wait : 0, offset, duration - offset);
+    const announceStart = () => {
+      if (this.#source === source) onStart(duration, heights, offset);
+    };
+    if (wait > 0) this.#startTimer = setTimeout(announceStart, wait * 1000);
+    else announceStart();
   }
 }
 

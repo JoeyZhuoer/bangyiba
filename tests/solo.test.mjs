@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { openLocalD1 } from '../scripts/dev-d1.mjs';
+import { soloResponse } from '../server/solo.mjs';
+
+const origin = 'https://bangyiba.test';
+const catalog = {
+  character: [
+    { id: 'first', band: 'mygo', instruments: ['guitar'], birthday: '01-01' },
+    { id: 'second', band: 'mygo', instruments: ['bass'], birthday: '02-02' },
+    { id: 'out-of-pool', band: 'roselia', instruments: ['drums'], birthday: '03-03' },
+  ],
+  song: [
+    { id: 'drumless', band: 'ave-mujica', openingTrack: 'keys', albums: ['Record'], releaseYear: 2025 },
+    { id: 'unplayable', band: 'ave-mujica', albums: ['Record'], releaseYear: 2024 },
+  ],
+  published: {
+    drumless: { vocals: './audio/catalog/piece-voice.webm', keys: './audio/catalog/piece-keys.webm' },
+    unplayable: { keys: './audio/catalog/partial-keys.webm' },
+  },
+};
+
+async function fixture(t) {
+  const db = await openLocalD1();
+  t.after(() => db.close());
+  const account = { id: randomUUID() };
+  const other = { id: randomUUID() };
+  for (const [index, user] of [account, other].entries()) {
+    await db.prepare('INSERT INTO accounts (id, username, username_key, password_digest, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(user.id, `Fixture ${index}`, `fixture-${index}`, 'fixture', Date.now()).run();
+  }
+  const assets = {
+    fetch(request) {
+      return new Response(new URL(request.url).pathname, { headers: { 'Content-Type': 'audio/webm' } });
+    },
+  };
+  const readBody = request => request.json();
+
+  async function post(action, body, user = account) {
+    const response = await soloResponse(new Request(`${origin}/api/solo/${action}`, {
+      method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
+    }), db, user, catalog, assets, readBody);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, body: await response.json() };
+  }
+  async function audio(id, track, user = account) {
+    const query = new URLSearchParams({ round: id, track });
+    return soloResponse(new Request(`${origin}/api/solo/audio?${query}`), db, user, catalog, assets, readBody);
+  }
+  async function result(id) {
+    return db.prepare('SELECT quiz_mode, outcome, guesses, correct FROM game_results WHERE account_id = ? AND match_id = ?')
+      .bind(account.id, id).all().then(result => result.results);
+  }
+  return { db, post, audio, other, result };
+}
+
+function roundOf(response) {
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  return response.body.round;
+}
+
+test('signed-in character rounds hide the target, settle once, and advance idempotently', async t => {
+  const { db, post, other, result } = await fixture(t);
+  const settings = { mode: 'character', pool: 'mygo' };
+  assert.deepEqual(await post('start', settings, null), { status: 401, body: { error: 'unauthorized' } });
+  assert.deepEqual(await post('start', { mode: 'daily' }), { status: 400, body: { error: 'invalid_settings' } });
+  const [first, resumed] = (await Promise.all([post('start', settings), post('start', settings)])).map(roundOf);
+  assert.deepEqual(first, resumed);
+  assert.deepEqual(first, {
+    id: first.id, ...settings, status: 'playing', guesses: [], feedback: [], songTracks: [], answerId: null,
+  });
+  assert.deepEqual(await post('guess', { roundId: first.id, guessId: 'first' }, other), {
+    status: 404, body: { error: 'round_not_found' },
+  });
+  assert.deepEqual(await post('guess', { roundId: first.id, guessId: 'out-of-pool' }), {
+    status: 400, body: { error: 'invalid_guess' },
+  });
+  const payload = await db.prepare('SELECT payload FROM solo_rounds WHERE round_id = ?').bind(first.id).first('payload');
+  const { answerId } = JSON.parse(payload);
+  const wrong = answerId === 'first' ? 'second' : 'first';
+  const miss = roundOf(await post('guess', { roundId: first.id, guessId: wrong }));
+  assert.equal(miss.answerId, null);
+  assert.deepEqual(miss.guesses, [wrong]);
+  assert.equal(miss.feedback[0].band, 'match');
+  assert.equal(miss.feedback[0].instrument, 'miss');
+  assert.deepEqual(roundOf(await post('guess', { roundId: first.id, guessId: wrong })), miss);
+
+  const won = { roundId: first.id, guessId: answerId, expectedGuesses: 1 };
+  const submissions = (await Promise.all([post('guess', won), post('guess', won)])).map(roundOf);
+  assert.deepEqual(submissions[0], submissions[1]);
+  assert.equal(submissions[0].status, 'won');
+  assert.equal(submissions[0].answerId, answerId);
+  assert.deepEqual(await result(first.id), [{ quiz_mode: 'character', outcome: 'win', guesses: 2, correct: 1 }]);
+  assert.deepEqual(roundOf(await post('start', settings)), submissions[0]);
+  assert.deepEqual(roundOf(await post('reveal', { roundId: first.id })), submissions[0]);
+
+  const next = { ...settings, newRound: true, previousRoundId: first.id };
+  const nextRounds = (await Promise.all([post('start', next), post('start', next)])).map(roundOf);
+  assert.deepEqual(nextRounds[0], nextRounds[1]);
+  assert.notEqual(nextRounds[0].id, first.id);
+  assert.equal(nextRounds[0].answerId, null);
+  const revealed = roundOf(await post('reveal', { roundId: nextRounds[0].id }));
+  assert.equal(revealed.answerId, wrong);
+  assert.equal(revealed.status, 'revealed');
+  assert.deepEqual(await result(revealed.id), [{ quiz_mode: 'character', outcome: 'loss', guesses: 0, correct: 0 }]);
+});
+
+test('signed-in song rounds gate the ordered stems and skip without counting a guess in stats', async t => {
+  const { post, audio, other, result } = await fixture(t);
+  assert.deepEqual(await post('start', { mode: 'song', pool: 'mygo' }), { status: 409, body: { error: 'no_song_tracks' } });
+  const initial = roundOf(await post('start', { mode: 'song', pool: 'ave-mujica' }));
+  assert.equal(initial.answerId, null);
+  assert.deepEqual(initial.songTracks, ['keys', 'vocals']);
+  const keys = await audio(initial.id, 'keys');
+  assert.equal(keys.status, 200);
+  assert.equal(keys.headers.get('cache-control'), 'no-store');
+  assert.equal(await keys.text(), '/audio/catalog/piece-keys.webm');
+  assert.equal((await audio(initial.id, 'vocals')).status, 404);
+  assert.equal((await audio(initial.id, 'keys', other)).status, 404);
+
+  const skip = { roundId: initial.id, guessId: null, expectedGuesses: 0 };
+  const skips = (await Promise.all([post('guess', skip), post('guess', skip)])).map(roundOf);
+  assert.deepEqual(skips[0], skips[1]);
+  assert.deepEqual(skips[0].guesses, [null]);
+  assert.deepEqual(skips[0].feedback, [null]);
+  assert.equal(skips[0].answerId, null);
+  assert.deepEqual(roundOf(await post('guess', skip)), skips[0]);
+  assert.equal((await audio(initial.id, 'vocals')).status, 200);
+  assert.deepEqual(await result(initial.id), []);
+
+  const lost = roundOf(await post('guess', { roundId: initial.id, guessId: 'unplayable', expectedGuesses: 1 }));
+  assert.equal(lost.status, 'lost');
+  assert.equal(lost.answerId, 'drumless');
+  assert.deepEqual(lost.feedback, [null, { correct: false, band: 'match', album: 'match', year: 'later' }]);
+  assert.deepEqual(await result(initial.id), [{ quiz_mode: 'song', outcome: 'loss', guesses: 1, correct: 0 }]);
+});

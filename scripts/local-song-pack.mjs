@@ -1,6 +1,6 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { SONG_TRACK_ORDER } from '../dist/audio.mjs';
+import { songTrackOrder, TRACKS } from '../dist/audio.mjs';
 import { BAND_NAMES } from '../dist/bands.mjs';
 
 const SONG_DATA = '/data/songs.json';
@@ -22,17 +22,22 @@ async function readBaseJson(assets, pathname) {
 function addPackEntries(songs, entries) {
   if (!Array.isArray(entries)) throw new Error('Local song catalog must be an array');
   const seen = new Set();
-  for (const { id, title, band, aliases, source, albums, releaseYear } of entries) {
+  for (const { id, title, band, aliases, source, albums, debutCompilation, gameRelease, openingTrack, releaseYear } of entries) {
     if (typeof id !== 'string' || !SONG_ID.test(id) || typeof title !== 'string' || !title.trim() || !Object.hasOwn(BAND_NAMES, band)
       || !Array.isArray(aliases) || !aliases.every(alias => typeof alias === 'string') || typeof source !== 'string' || !source
       || (albums !== undefined && (!Array.isArray(albums) || !albums.every(album => typeof album === 'string' && album.trim())))
+      || (debutCompilation !== undefined && (typeof debutCompilation !== 'string' || !debutCompilation.trim()))
+      || (gameRelease !== undefined && gameRelease !== true)
+      || (openingTrack !== undefined && (typeof openingTrack !== 'string' || !Object.hasOwn(TRACKS, openingTrack)))
       || (releaseYear !== undefined && !Number.isInteger(releaseYear))) {
       throw new Error('Invalid local song catalog entry: ' + id);
     }
     if (seen.has(id)) throw new Error('Duplicate local song ID: ' + id);
     seen.add(id);
     songs.set(id, { ...songs.get(id), id, title, band, aliases, source,
-      ...(albums !== undefined && { albums }), ...(releaseYear !== undefined && { releaseYear }) });
+      ...(albums !== undefined && { albums }), ...(debutCompilation !== undefined && { debutCompilation }),
+      ...(gameRelease && { gameRelease }), ...(openingTrack !== undefined && { openingTrack }),
+      ...(releaseYear !== undefined && { releaseYear }) });
   }
 }
 
@@ -78,9 +83,10 @@ export function localSongPack(baseAssets, packs) {
 
     const selected = new Map();
     for (const { assets, available } of localSources) {
-      for (const id of songs.keys()) {
-        if (!available.has(id + '-drums.webm')) continue;
-        const tracks = SONG_TRACK_ORDER.filter(track => available.has(id + '-' + track + '.webm'));
+      for (const { id, openingTrack = 'drums' } of songs.values()) {
+        if (!available.has(`${id}-${openingTrack}.webm`)) continue;
+        const tracks = songTrackOrder(openingTrack).filter(track => available.has(`${id}-${track}.webm`));
+        if (!tracks.length) continue;
         // Choose one pack per song so all clips come from the same mix and timestamp.
         if (tracks.length >= (selected.get(id)?.tracks.length ?? 0)) selected.set(id, { assets, tracks });
       }

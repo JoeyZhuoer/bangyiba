@@ -1,16 +1,19 @@
 import { ORIGINAL_SONG_TRACKS, publishedTrackPath, songTrackPaths } from '../dist/audio.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, songPoolEntries } from '../dist/song-pools.mjs';
+import { accountFor, accountResponse, isSameOriginMutation, matchComparison } from './accounts.mjs';
 import {
-  advanceDuel, BEST_OF_OPTIONS, createDuel, duelView, forfeitDuel, isPlayableSong, readyDuel,
+  advanceDuel, BEST_OF_OPTIONS, createDuel, duelView, forfeitDuel, isPlayableSong, readyDuel, readyDuelAudio,
   submitDuelGuess, unlockedSongTracks,
 } from './duel.mjs';
 import { OnlineStore } from './rooms.mjs';
+import { soloResponse } from './solo.mjs';
 
 const PREFIX = '/api/online/';
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_BODY_BYTES = 4096;
 const MAX_ATTEMPTS = 6;
 const catalogCache = new WeakMap();
+export const MATCH_INTRO_MS = 8_000;
 
 class ApiError extends Error {
   constructor(code, status = 400) {
@@ -94,7 +97,7 @@ function playEntries(catalog, mode, track, pool = 'all') {
   if (mode === 'character') return characterPoolEntries(catalog.character, pool);
   const songs = songPoolEntries(catalog.song, pool);
   if (track == null) {
-    return songs.map(song => ({ ...song, tracks: songTrackPaths(catalog.published, song.id) }));
+    return songs.map(song => ({ ...song, tracks: songTrackPaths(catalog.published, song.id, song.openingTrack) }));
   }
   const candidates = track === 'random' ? ORIGINAL_SONG_TRACKS : [track];
   return songs.map(song => {
@@ -137,11 +140,11 @@ function newPlayer(id, index) {
 function newRoom(options, players) {
   return {
     code: roomCode(), mode: options.mode, bestOf: options.bestOf, track: options.track, pool: options.pool,
-    hostId: players[0].id, players, duel: null,
+    resultId: crypto.randomUUID(), hostId: players[0].id, players, duel: null,
   };
 }
 
-function present(room, playerId, now) {
+function present(room, playerId) {
   const pool = room.pool ?? 'all';
   const view = room.duel ? duelView(room.duel, { playerId }) : {
     mode: room.mode, status: 'waiting', bestOf: room.bestOf, winnerId: null, round: null,
@@ -149,7 +152,8 @@ function present(room, playerId, now) {
   };
   return { room: {
     ...view, code: room.code, selfId: playerId, hostId: room.hostId,
-    track: room.track, pool: room.mode === 'character' ? normalizeCharacterPool(pool) : normalizeSongPool(pool), serverNow: now,
+    ...(!room.duel && room.players.length === 2 && room.intro && { intro: room.intro }),
+    track: room.track, pool: room.mode === 'character' ? normalizeCharacterPool(pool) : normalizeSongPool(pool), serverNow: Date.now(),
   } };
 }
 
@@ -159,18 +163,18 @@ function uniqueConflict(error) {
 
 async function create(store, playerId, body, catalog, now) {
   const active = await store.active(playerId, now);
-  if (active) return present(active.room, playerId, now);
+  if (active) return present(active.room, playerId);
   const options = settings(body, catalog);
   await store.releaseExpiredMembership(playerId, now);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const room = newRoom(options, [newPlayer(playerId, 1)]);
     try {
       await store.create(room, playerId, now);
-      return present(room, playerId, now);
+      return present(room, playerId);
     } catch (error) {
       if (!uniqueConflict(error)) throw error;
       const concurrent = await store.active(playerId, now);
-      if (concurrent) return present(concurrent.room, playerId, now);
+      if (concurrent) return present(concurrent.room, playerId);
     }
   }
   throw new ApiError('please_retry', 409);
@@ -182,13 +186,15 @@ async function join(store, playerId, code, now) {
     const result = await store.read(code, now);
     if (!result) throw new ApiError('room_not_found', 404);
     const { room } = result;
-    if (room.players.some(player => player.id === playerId)) return present(room, playerId, now);
+    if (room.players.some(player => player.id === playerId)) return present(room, playerId);
     if (room.duel || room.players.length !== 1) throw new ApiError('room_full', 409);
     const active = await store.active(playerId, now);
     if (active) throw new ApiError('active_room', 409);
-    const next = { ...room, players: [...room.players, newPlayer(playerId, 2)] };
+    const players = [...room.players, newPlayer(playerId, 2)];
+    const comparison = await matchComparison(store.db, players, room.mode);
+    const next = { ...room, players, intro: { autoStartAt: null, players: comparison } };
     try {
-      if (await store.save(result, next, now, { add: playerId })) return present(next, playerId, now);
+      if (await store.save(result, next, now, { add: playerId })) return present(next, playerId);
     } catch (error) {
       if (!uniqueConflict(error)) throw error;
     }
@@ -198,7 +204,7 @@ async function join(store, playerId, code, now) {
 
 async function match(store, playerId, body, catalog, now) {
   const active = await store.active(playerId, now);
-  if (active) return present(active.room, playerId, now);
+  if (active) return present(active.room, playerId);
   const options = settings(body, catalog);
   // Keep matching existing all-character queue records with the original key.
   const matchPool = options.mode === 'character' && options.pool === 'all' ? 'random' : options.pool;
@@ -210,26 +216,34 @@ async function match(store, playerId, body, catalog, now) {
     if (!opponent) break;
     const players = [newPlayer(opponent, 1), newPlayer(playerId, 2)];
     const room = newRoom(options, players);
-    room.duel = createDuel({ ...options, players, now, random });
+    const comparison = await matchComparison(store.db, players, room.mode);
+    const pairedAt = Date.now();
+    room.intro = { autoStartAt: pairedAt + MATCH_INTRO_MS, players: comparison };
     try {
-      if (await store.claimPair(room, playerId, opponent, key, now)) return present(room, playerId, now);
+      if (await store.claimPair(room, playerId, opponent, key, pairedAt)) return present(room, playerId);
     } catch (error) {
       if (!uniqueConflict(error)) throw error;
     }
     const assigned = await store.active(playerId, now);
-    if (assigned) return present(assigned.room, playerId, now);
+    if (assigned) return present(assigned.room, playerId);
   }
   const assigned = await store.active(playerId, now);
-  return assigned ? present(assigned.room, playerId, now) : { queued: true };
+  return assigned ? present(assigned.room, playerId) : { queued: true };
 }
 
 function setWaitingAction(action, room, playerId, opts) {
-  if (action === 'room') return room;
-  if (action !== 'start') throw new ApiError('room_waiting', 409);
-  if (playerId !== room.hostId) throw new ApiError('not_host', 403);
+  const autoStartAt = room.intro?.autoStartAt;
+  if (action === 'room') {
+    if (autoStartAt == null || opts.now < autoStartAt) return room;
+  } else {
+    if (action !== 'start' || autoStartAt != null) throw new ApiError('room_waiting', 409);
+    if (playerId !== room.hostId) throw new ApiError('not_host', 403);
+  }
   if (room.players.length !== 2) throw new ApiError('waiting_for_player', 409);
   validateEntries(room.mode, opts.entries, opts.legacySong);
-  return { ...room, duel: createDuel({ ...opts, mode: room.mode, bestOf: room.bestOf, players: room.players }) };
+  return { ...room, intro: undefined, duel: createDuel({
+    ...opts, now: autoStartAt ?? opts.now, mode: room.mode, bestOf: room.bestOf, players: room.players,
+  }) };
 }
 
 function setDuelAction(action, duel, body, opts) {
@@ -239,7 +253,9 @@ function setDuelAction(action, duel, body, opts) {
     if (!Number.isInteger(body.roundNumber) || typeof body.guessId !== 'string' || !opts.entries.some(entry => entry.id === body.guessId)) {
       throw new ApiError('invalid_guess');
     }
-    return submitDuelGuess(next, { ...opts, entryId: body.guessId, roundNumber: body.roundNumber });
+    return submitDuelGuess(next, {
+      ...opts, entryId: body.guessId, roundNumber: body.roundNumber, songStage: body.songStage,
+    });
   }
   if (action === 'skip') {
     if (next.mode !== 'song' || !Number.isInteger(body.roundNumber)) throw new ApiError('invalid_guess');
@@ -248,6 +264,10 @@ function setDuelAction(action, duel, body, opts) {
   if (action === 'ready') {
     if (!Number.isInteger(body.roundNumber)) throw new ApiError('invalid_request');
     return readyDuel(next, { ...opts, roundNumber: body.roundNumber });
+  }
+  if (action === 'audio-ready') {
+    if (!Number.isInteger(body.roundNumber)) throw new ApiError('invalid_request');
+    return readyDuelAudio(next, { ...opts, roundNumber: body.roundNumber });
   }
   return next;
 }
@@ -266,23 +286,23 @@ async function roomAction(store, action, body, playerId, catalog) {
       entries: playEntries(catalog, room.mode, room.track, room.pool ?? 'all'),
     };
     if (action === 'leave' && !room.duel) {
-      if (playerId === room.hostId) {
+      if (playerId === room.hostId || room.intro?.autoStartAt != null) {
         if (await store.close(previous)) return { left: true };
       } else {
-        const next = { ...room, players: room.players.filter(player => player.id !== playerId) };
+        const next = { ...room, intro: undefined, players: room.players.filter(player => player.id !== playerId) };
         if (await store.save(previous, next, now, { remove: playerId })) return { left: true };
       }
       continue;
     }
     if (!room.duel) {
       const next = setWaitingAction(action, room, playerId, opts);
-      if (next === room || await store.save(previous, next, now)) return present(next, playerId, now);
+      if (next === room || await store.save(previous, next, now)) return present(next, playerId);
       continue;
     }
     const duel = setDuelAction(action, room.duel, body, opts);
     const next = duel === room.duel ? room : { ...room, duel };
     if (next !== room && !(await store.save(previous, next, now))) continue;
-    return action === 'leave' ? { left: true } : present(next, playerId, now);
+    return action === 'leave' ? { left: true } : present(next, playerId);
   }
   throw new ApiError('please_retry', 409);
 }
@@ -298,7 +318,10 @@ async function streamAudio(env, store, playerId, url, catalog) {
   if (room.mode !== 'song' || !round || String(round.number) !== url.searchParams.get('round')) {
     throw new ApiError('audio_unavailable', 404);
   }
-  if (!round.track && (round.status !== 'playing' || now >= round.deadlineAt)) {
+  if (!round.track && (round.status !== 'playing' || round.deadlineAt === null || now >= round.deadlineAt)) {
+    throw new ApiError('audio_unavailable', 404);
+  }
+  if (round.songTiming && String(round.songTiming.stage) !== url.searchParams.get('stage')) {
     throw new ApiError('audio_unavailable', 404);
   }
   const unlocked = unlockedSongTracks(room.duel, playerId);
@@ -313,20 +336,31 @@ async function streamAudio(env, store, playerId, url, catalog) {
   });
 }
 
-const ROOM_ACTIONS = new Set(['room', 'start', 'guess', 'skip', 'ready', 'leave']);
+const ROOM_ACTIONS = new Set(['room', 'start', 'guess', 'skip', 'ready', 'audio-ready', 'leave']);
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
+    const accountRoute = url.pathname.startsWith('/api/account/') || url.pathname === '/api/leaderboard';
+    const soloRoute = url.pathname.startsWith('/api/solo/');
+    if (!accountRoute && !soloRoute && !url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
     const action = url.pathname.slice(PREFIX.length);
     try {
+      if (accountRoute) return await accountResponse(request, env.DB, readBody, env, ctx);
+      if (soloRoute) {
+        const account = await accountFor(request, env.DB);
+        if (!account) throw new ApiError('unauthorized', 401);
+        if (request.method === 'POST' && !isSameOriginMutation(request)) throw new ApiError('invalid_origin', 403);
+        return await soloResponse(request, env.DB, account, await catalogFor(env, url), env.ASSETS, readBody);
+      }
       if (action === 'health' && request.method === 'GET') {
         await env.DB.prepare('SELECT code FROM online_rooms LIMIT 1').first();
         return json({ online: true });
       }
       if (request.method !== (action === 'audio' ? 'GET' : 'POST')) throw new ApiError('invalid_method', 405);
-      const playerId = await authenticate(request);
+      const account = await accountFor(request, env.DB);
+      if (account && request.method === 'POST' && !isSameOriginMutation(request)) throw new ApiError('invalid_origin', 403);
+      const playerId = account ? `account:${account.id}` : await authenticate(request);
       const store = new OnlineStore(env.DB);
       const now = Date.now();
       const catalog = await catalogFor(env, url);
@@ -341,13 +375,13 @@ export default {
       if (action === 'cancel') {
         await store.cancel(playerId);
         const active = await store.active(playerId, now);
-        return json(active ? present(active.room, playerId, now) : { queued: false });
+        return json(active ? present(active.room, playerId) : { queued: false });
       }
       if (ROOM_ACTIONS.has(action)) return json(await roomAction(store, action, body, playerId, catalog));
       throw new ApiError('not_found', 404);
     } catch (error) {
       if (error instanceof ApiError) return json({ error: error.message }, error.status);
-      console.error('Online API error:', error);
+      console.error('Quiz API error:', error);
       return json({ error: 'server_error' }, 500);
     }
   },

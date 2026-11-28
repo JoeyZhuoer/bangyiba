@@ -1,15 +1,18 @@
 import { CLIP_LENGTHS, characterComparison, createRound, songComparison } from '../dist/game.mjs';
-import { ORIGINAL_SONG_TRACKS, SONG_CLIP_SECONDS, SONG_TRACK_ORDER, tracksAfterMisses } from '../dist/audio.mjs';
+import { ORIGINAL_SONG_TRACKS, SONG_CLIP_SECONDS, songTrackOrder, tracksAfterMisses } from '../dist/audio.mjs';
 
 export const ROUND_MS = 120_000;
 export const BETWEEN_ROUNDS_MS = 8_000;
 export const BEST_OF_OPTIONS = Object.freeze([1, 3, 5, 7]);
+export const SONG_PREP_MS = 3_000;
+export const SONG_ANSWER_MS = 30_000;
 
 const LEGACY_SINGLE_TRACKS = ['guitar', 'bass', 'drums'];
 
 export function isPlayableSong(entry, legacySong) {
   if (legacySong) return LEGACY_SINGLE_TRACKS.some(track => entry.tracks?.[track]);
-  return Boolean(entry.tracks?.drums);
+  const openingTrack = entry.openingTrack ?? 'drums';
+  return Boolean(entry.tracks && Object.hasOwn(entry.tracks, openingTrack) && entry.tracks[openingTrack]);
 }
 
 function guessLimitFor(duel) {
@@ -24,8 +27,20 @@ export function unlockedSongTracks(duel, playerId) {
   const guesses = round.guesses[playerId];
   if (!guesses) return [];
   if (round.track) return [round.track];
+  if (round.songTiming) {
+    return round.songTiming.playAt === null ? [] : round.availableTracks.slice(0, round.songTiming.stage);
+  }
   const wrongGuesses = guesses.filter(guess => guess.feedback.correct === false).length;
   return tracksAfterMisses(round.availableTracks ?? ORIGINAL_SONG_TRACKS, wrongGuesses);
+}
+
+function songStageTiming(stage, readyPlayerIds, prepareAt) {
+  const playAt = readyPlayerIds.length === 2 ? prepareAt + SONG_PREP_MS : null;
+  const answerAt = playAt === null ? null : playAt + SONG_CLIP_SECONDS * 1_000;
+  return {
+    songTiming: { stage, playAt, answerAt, readyPlayerIds, answeredPlayerIds: [] },
+    deadlineAt: answerAt === null ? null : answerAt + SONG_ANSWER_MS,
+  };
 }
 
 function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.round?.track)) {
@@ -41,10 +56,13 @@ function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.
       const tracks = LEGACY_SINGLE_TRACKS.filter(track => answer.tracks[track]);
       track = tracks[Math.floor(random() * tracks.length)];
     } else {
-      availableTracks = SONG_TRACK_ORDER.filter(track => answer.tracks[track]);
+      availableTracks = songTrackOrder(answer.openingTrack).filter(track => answer.tracks[track]);
     }
   }
 
+  const timing = availableTracks
+    ? songStageTiming(1, duel.round?.songTiming?.readyPlayerIds ?? [], startedAt)
+    : { deadlineAt: startedAt + ROUND_MS };
   return {
     ...duel,
     status: 'playing',
@@ -54,8 +72,8 @@ function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.
       answerId: target.answerId,
       track,
       ...(availableTracks && { availableTracks }),
+      ...timing,
       startedAt,
-      deadlineAt: startedAt + ROUND_MS,
       nextRoundAt: null,
       winnerId: null,
       reason: null,
@@ -120,8 +138,15 @@ function endRound(duel, winnerId, reason, endedAt) {
 export function advanceDuel(duel, { entries, now, random = Math.random }) {
   let current = duel;
   while (true) {
-    if (current.status === 'playing' && now >= current.round.deadlineAt) {
-      current = endRound(current, null, 'timeout', current.round.deadlineAt);
+    const { round } = current;
+    if (current.status === 'playing' && round.deadlineAt !== null && now >= round.deadlineAt) {
+      const timing = round.songTiming;
+      if (timing && timing.stage < round.availableTracks.length) {
+        const next = songStageTiming(timing.stage + 1, timing.readyPlayerIds, round.deadlineAt);
+        current = { ...current, round: { ...round, ...next } };
+      } else {
+        current = endRound(current, null, 'timeout', round.deadlineAt);
+      }
     } else if (current.status === 'between' && now >= current.round.nextRoundAt) {
       current = startRound(current, entries, current.round.nextRoundAt, random);
     } else {
@@ -135,7 +160,7 @@ function opponentOf(duel, playerId) {
   return duel.players.find(player => player.id !== playerId);
 }
 
-export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.round.number, entries, now, random }) {
+export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.round.number, songStage, entries, now, random }) {
   const current = advanceDuel(duel, { entries, now, random });
   const { round } = current;
   const opponent = opponentOf(current, playerId);
@@ -145,6 +170,9 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
   const previous = round.guesses[playerId];
   if (previous.length >= guessLimit) return current;
   const skipped = entryId === null && current.mode === 'song';
+  const timing = round.songTiming;
+  if (timing && (timing.stage !== songStage || timing.answerAt === null || now < timing.answerAt
+      || skipped || timing.answeredPlayerIds.includes(playerId))) return current;
   if (!skipped && previous.some(guess => guess.entryId === entryId)) return current;
   const entry = entries.find(candidate => candidate.id === entryId);
   if (!skipped && !entry) return current;
@@ -156,12 +184,24 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
   else if (current.mode === 'song') feedback = songComparison(entry, answer);
   else feedback = characterComparison(entry, answer);
   const guesses = [...previous, { entryId, feedback }];
-  const next = { ...current, round: { ...round, guesses: { ...round.guesses, [playerId]: guesses } } };
+  const nextRound = { ...round, guesses: { ...round.guesses, [playerId]: guesses } };
+  if (timing) nextRound.songTiming = { ...timing, answeredPlayerIds: [...timing.answeredPlayerIds, playerId] };
+  const next = { ...current, round: nextRound };
   if (correct) return endRound(next, playerId, 'correct', now);
-  if (guesses.length === guessLimit && round.guesses[opponent.id].length === guessLimit) {
+  if (!timing && guesses.length === guessLimit && round.guesses[opponent.id].length === guessLimit) {
     return endRound(next, null, 'exhausted', now);
   }
   return next;
+}
+
+export function readyDuelAudio(duel, { playerId, roundNumber = duel.round.number, entries, now, random = Math.random }) {
+  const current = advanceDuel(duel, { entries, now, random });
+  const { round } = current;
+  const timing = round.songTiming;
+  if (!opponentOf(current, playerId) || current.status !== 'playing' || round.number !== roundNumber
+      || !timing || timing.readyPlayerIds.includes(playerId)) return current;
+  const next = songStageTiming(timing.stage, [...timing.readyPlayerIds, playerId], now);
+  return { ...current, round: { ...round, ...next } };
 }
 
 export function readyDuel(duel, { playerId, roundNumber = duel.round.number, entries, now, random = Math.random }) {
@@ -230,6 +270,13 @@ export function duelView(duel, { playerId }) {
     winnerId: round.winnerId,
     reason: round.reason,
   };
+  if (round.songTiming) {
+    const { stage, playAt, answerAt, readyPlayerIds, answeredPlayerIds } = round.songTiming;
+    view.songTiming = {
+      stage, playAt, answerAt, deadlineAt: round.deadlineAt, readyPlayerIds: [...readyPlayerIds],
+      answered: answeredPlayerIds.includes(playerId),
+    };
+  }
   if (round.status === 'ended') {
     view.answerId = round.answerId;
     view.opponentGuesses = publicGuesses(other);

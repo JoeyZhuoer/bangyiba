@@ -7,10 +7,18 @@ import { openLocalD1 } from '../scripts/dev-d1.mjs';
 import { localAssetBinding } from '../scripts/dev-server.mjs';
 import online from '../server/index.mjs';
 import { OnlineStore } from '../server/rooms.mjs';
+import { testAccountMail } from './helpers/account-mail.mjs';
 
 const origin = 'https://bangyiba.test';
 const characterSettings = { mode: 'character', bestOf: 1 };
 const assetDirectory = await realpath(fileURLToPath(new URL('../dist/', import.meta.url)));
+const testStart = 1700000000000;
+
+function controlClock(t) {
+  let current = testStart;
+  t.mock.method(Date, 'now', () => current);
+  return time => { current = time; };
+}
 
 async function fixture(t, { characters, songs, published = {} } = {}) {
   const database = await openLocalD1(':memory:');
@@ -19,7 +27,9 @@ async function fixture(t, { characters, songs, published = {} } = {}) {
   const audioPaths = new Set(
     Object.values(published).flatMap(tracks => Object.values(tracks).map(path => new URL(path, origin).pathname)),
   );
+  const mail = testAccountMail();
   const env = {
+    ...mail.env,
     DB: database,
     ASSETS: {
       fetch(request) {
@@ -33,22 +43,42 @@ async function fixture(t, { characters, songs, published = {} } = {}) {
     },
   };
 
-  async function action(name, token, body = {}) {
-    const headers = new Headers({ 'Content-Type': 'application/json' });
+  async function action(name, token, body = {}, cookie) {
+    const headers = new Headers({ 'Content-Type': 'application/json', Origin: origin });
     if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (cookie) headers.set('Cookie', cookie);
     const response = await online.fetch(new Request(`${origin}/api/online/${name}`, {
       method: 'POST', headers, body: JSON.stringify(body),
     }), env);
     return { status: response.status, body: await response.json() };
   }
 
+  async function register(username) {
+    const email = `${username.toLowerCase()}@example.test`;
+    const mailResponse = await online.fetch(new Request(`${origin}/api/account/send-code`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin },
+      body: JSON.stringify({ email, purpose: 'register' }),
+    }), env);
+    assert.equal(mailResponse.status, 200);
+    const response = await online.fetch(new Request(`${origin}/api/account/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin },
+      body: JSON.stringify({ email, code: mail.codeFor(email), username, password: 'online-test-password' }),
+    }), env);
+    const cookie = response.headers.get('set-cookie')?.split(';')[0];
+    const { account } = await response.json();
+    assert.equal(response.status, 201);
+    assert.ok(cookie);
+    return { account, cookie, action: (name, body) => action(name, null, body, cookie) };
+  }
+
   async function count(table) {
     return database.prepare(`SELECT COUNT(*) AS total FROM ${table}`).first('total');
   }
 
-  async function audio(token, code, track, round = 1) {
+  async function audio(token, code, track, round = 1, stage) {
     const query = new URLSearchParams({ code, round });
     if (track) query.set('track', track);
+    if (stage !== undefined) query.set('stage', stage);
     const response = await online.fetch(new Request(`${origin}/api/online/audio?${query}`, {
       headers: { Authorization: `Bearer ${token}` },
     }), env);
@@ -58,7 +88,7 @@ async function fixture(t, { characters, songs, published = {} } = {}) {
     };
   }
 
-  return { action, audio, count, database, env };
+  return { action, audio, count, database, env, register };
 }
 
 function assertError(result, status, error) {
@@ -73,6 +103,7 @@ function roomOf(response) {
 }
 
 test('simultaneous queue requests assign four browsers to two unique two-player matches', async t => {
+  const setTime = controlClock(t);
   const { action, count } = await fixture(t);
   const clients = Array.from({ length: 4 }, () => randomUUID());
   const initial = await Promise.all([...clients, ...clients].map(token => action('queue', token, characterSettings)));
@@ -84,11 +115,17 @@ test('simultaneous queue requests assign four browsers to two unique two-player 
   assert.equal(codes.size, 2);
   assert.equal(playerIds.size, 4);
   for (const room of rooms) {
-    assert.equal(room.status, 'playing');
+    assert.equal(room.status, 'waiting');
+    assert.equal(room.round, null);
     assert.equal(room.players.length, 2);
     assert.equal(room.players.some(player => player.id === room.selfId), true);
     const other = rooms.find(candidate => candidate.code === room.code && candidate.selfId !== room.selfId);
     assert.deepEqual(room.players, other.players);
+    assert.deepEqual(room.intro, {
+      autoStartAt: testStart + 8000,
+      players: room.players.map(player => ({ id: player.id, username: null, soloAccuracy: null,
+        soloWinRate: null, onlineWinRate: null, soloGames: 0, onlineGames: 0 })),
+    });
   }
   for (const response of initial) {
     if (!response.body.room) continue;
@@ -98,6 +135,25 @@ test('simultaneous queue requests assign four browsers to two unique two-player 
   assert.equal(await count('online_members'), 4);
   assert.equal(await count('online_rooms'), 2);
   assert.equal(await count('online_queue'), 0);
+
+  const hostIndex = rooms.findIndex(room => room.selfId === room.hostId);
+  const hostCode = rooms[hostIndex].code;
+  assertError(await action('start', clients[hostIndex], { code: hostCode }), 409, 'room_waiting');
+  assertError(await action('guess', clients[hostIndex], { code: hostCode, guessId: 'ran', roundNumber: 1 }), 409, 'room_waiting');
+  const readRooms = () => Promise.all(clients.map((token, index) => action('room', token, { code: rooms[index].code })));
+  setTime(testStart + 7999);
+  const almost = (await readRooms()).map(roomOf);
+  assert.ok(almost.every((room, index) => room.status === 'waiting' && room.round === null && room.intro.autoStartAt === rooms[index].intro.autoStartAt));
+  setTime(testStart + 8000);
+  const started = (await readRooms()).map(roomOf);
+  for (const [index, room] of started.entries()) {
+    assert.equal(room.status, 'playing');
+    assert.equal(room.code, rooms[index].code);
+    assert.equal(room.round.startedAt, testStart + 8000);
+    assert.equal(room.round.number, 1);
+    assert.equal(Object.hasOwn(room.round, 'answerId'), false);
+    assert.equal(room.intro ?? null, null);
+  }
 });
 
 test('cancel and pair agree with the transaction order under overlapping requests', async t => {
@@ -166,6 +222,56 @@ test('create is idempotent and room joining enforces codes, capacity and members
   assertError(await action('room', null, { code }), 401, 'unauthorized');
   assertError(await action('start', guests[acceptedIndex], { code }), 403, 'not_host');
   assert.equal(roomOf(await action('start', host, { code })).status, 'playing');
+});
+
+test('private room introductions expose only mode-specific comparison data and await the host', async t => {
+  const setTime = controlClock(t);
+  const { register, database } = await fixture(t);
+  const host = await register('IntroHost');
+  const guest = await register('IntroGuest');
+  const history = [
+    ['solo-char-win', 'solo', 'character', 'win', 3, 1],
+    ['solo-char-loss', 'solo', 'character', 'loss', 2, 0],
+    ['online-char-win', 'online', 'character', 'win', 1, 1],
+    ['online-char-loss', 'online', 'character', 'loss', 2, 0],
+    ['online-char-draw', 'online', 'character', 'draw', 0, 0],
+    ['solo-song-win', 'solo', 'song', 'win', 1, 1],
+    ['online-song-win', 'online', 'song', 'win', 1, 1],
+  ];
+  await database.batch(history.map(row => database.prepare(`
+    INSERT INTO game_results (account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(host.account.id, ...row, testStart)));
+
+  const created = roomOf(await host.action('create', characterSettings));
+  const { code } = created;
+  assert.equal(created.intro ?? null, null);
+  const joined = roomOf(await guest.action('join', { code }));
+  assert.equal(joined.status, 'waiting');
+  assert.equal(joined.round, null);
+  const intro = {
+    autoStartAt: null,
+    players: [
+      { id: created.selfId, username: 'IntroHost', soloAccuracy: 0.2, soloWinRate: 0.5,
+        onlineWinRate: 1 / 3, soloGames: 2, onlineGames: 3 },
+      { id: joined.selfId, username: 'IntroGuest', soloAccuracy: null, soloWinRate: null,
+        onlineWinRate: null, soloGames: 0, onlineGames: 0 },
+    ],
+  };
+  assert.deepEqual(joined.intro, intro);
+  assert.equal(JSON.stringify(joined).includes(host.cookie), false);
+  assert.equal(JSON.stringify(joined).includes(guest.cookie), false);
+  assertError(await guest.action('start', { code }), 403, 'not_host');
+  setTime(testStart + 9000);
+  const waiting = roomOf(await host.action('room', { code }));
+  assert.equal(waiting.status, 'waiting');
+  assert.equal(waiting.round, null);
+  assert.deepEqual(waiting.intro, intro);
+  const started = roomOf(await host.action('start', { code }));
+  assert.equal(started.status, 'playing');
+  assert.equal(started.round.startedAt, testStart + 9000);
+  assert.equal(started.intro ?? null, null);
+  assert.equal(Object.hasOwn(started.round, 'answerId'), false);
 });
 
 test('resumed requests get private round state and a finished player can create another room', async t => {
@@ -362,7 +468,43 @@ const published = {
   'roselia-complete': stems('roselia-complete'),
 };
 
-test('audio access follows only the requesting player’s valid in-pool guesses', async t => {
+test('an opted-in drumless song starts on keys and adds vocals on the shared timeline', async t => {
+  const setTime = controlClock(t);
+  const { action, audio } = await fixture(t, {
+    songs: [{ id: 'piano', band: 'ave-mujica', openingTrack: 'keys' }, { id: 'partial', band: 'ave-mujica' }],
+    published: { piano: stems('piano', ['vocals', 'keys']), partial: stems('partial', ['keys']) },
+  });
+  const host = randomUUID();
+  const guest = randomUUID();
+  const code = roomOf(await action('create', host, { mode: 'song', bestOf: 1, pool: 'ave-mujica' })).code;
+  await action('join', guest, { code });
+  const waiting = roomOf(await action('start', host, { code })).round;
+  assert.deepEqual(waiting.tracks, []);
+  assert.equal(waiting.songTiming.playAt, null);
+  await action('audio-ready', host, { code, roundNumber: 1 });
+  const opening = roomOf(await action('audio-ready', guest, { code, roundNumber: 1 })).round;
+  assert.deepEqual(opening.tracks, ['keys']);
+  assert.equal(opening.guessLimit, 2);
+  assert.equal((await audio(host, code, 'keys', 1, 1)).status, 200);
+  assertError(await audio(host, code, 'vocals', 1, 1), 404, 'audio_unavailable');
+  setTime(opening.songTiming.deadlineAt);
+  const after = roomOf(await action('room', host, { code })).round;
+  assert.deepEqual(after.tracks, ['keys', 'vocals']);
+  assert.equal(after.songTiming.stage, 2);
+  assert.equal((await audio(host, code, 'vocals', 1, 2)).status, 200);
+  assert.equal((await audio(guest, code, 'vocals', 1, 2)).status, 200);
+  setTime(after.songTiming.deadlineAt);
+  const result = roomOf(await action('room', guest, { code }));
+  assert.equal(result.status, 'finished');
+  assert.equal(result.reason, 'draw');
+  assert.equal(result.winnerId, null);
+  assert.equal(result.round.reason, 'timeout');
+  assert.equal(result.round.answerId, 'piano');
+  assertError(await audio(guest, code, 'vocals', 1, 2), 404, 'audio_unavailable');
+});
+
+test('both players get the same timed song stages and can only answer during their shared answer window', async t => {
+  const setTime = controlClock(t);
   const { action, audio } = await fixture(t, { songs, published });
   const host = randomUUID();
   const guest = randomUUID();
@@ -374,47 +516,97 @@ test('audio access follows only the requesting player’s valid in-pool guesses'
   assert.equal(started.track, null);
   assert.equal(started.round.clipLength, 15);
   assert.equal(started.round.guessLimit, 5);
-  assert.deepEqual(started.round.tracks, ['drums']);
+  assert.deepEqual(started.round.tracks, []);
+  assert.equal(started.round.songTiming.playAt, null);
   assert.equal(Object.hasOwn(started.round, 'answerId'), false);
   assert.equal(Object.hasOwn(started.round, 'availableTracks'), false);
-  assert.deepEqual(await audio(host, code), { status: 200, body: 'fixture audio' });
-  assertError(await audio(outsider, code, 'drums'), 403, 'not_in_room');
-  assertError(await audio(host, code, 'drums', 2), 404, 'audio_unavailable');
-  assertError(await audio(host, code, 'bass'), 404, 'audio_unavailable');
+  assertError(await audio(outsider, code, 'drums', 1, 1), 403, 'not_in_room');
 
-  const guess = (token, guessId) => action('guess', token, { code, roundNumber: 1, guessId });
+  const audioReady = token => action('audio-ready', token, { code, roundNumber: 1 });
+  assertError(await audioReady(outsider), 403, 'not_in_room');
+  const waiting = roomOf(await audioReady(host)).round;
+  assert.deepEqual(waiting.songTiming.readyPlayerIds, [started.selfId]);
+  assertError(await audio(host, code, 'drums', 1, 1), 404, 'audio_unavailable');
+  assert.deepEqual(roomOf(await audioReady(host)).round, waiting);
+  setTime(testStart + 1000);
+  const opening = roomOf(await audioReady(guest)).round;
+  assert.deepEqual(opening.tracks, ['drums']);
+  assert.equal(opening.songTiming.playAt, testStart + 4000);
+  assert.equal(opening.songTiming.answerAt - opening.songTiming.playAt, 15000);
+  assert.equal(opening.songTiming.deadlineAt - opening.songTiming.answerAt, 30000);
+  assert.deepEqual(roomOf(await audioReady(host)).round.songTiming, opening.songTiming);
+  assert.equal(roomOf(await action('room', host, { code })).round.songTiming.playAt, opening.songTiming.playAt);
+  assert.deepEqual(await audio(host, code, 'drums', 1, 1), { status: 200, body: 'fixture audio' });
+  assert.equal((await audio(guest, code, 'drums', 1, 1)).status, 200);
+  assertError(await audio(host, code, 'drums'), 404, 'audio_unavailable');
+  assertError(await audio(host, code, 'drums', 2, 1), 404, 'audio_unavailable');
+  assertError(await audio(host, code, 'drums', 1, 2), 404, 'audio_unavailable');
+  assertError(await audio(host, code, 'bass', 1, 1), 404, 'audio_unavailable');
+
+  const guess = (token, guessId, songStage = 1) => action('guess', token, { code, roundNumber: 1, guessId, songStage });
+  setTime(opening.songTiming.answerAt - 1);
+  assert.deepEqual(roomOf(await guess(guest, 'mygo-complete')).round.myGuesses, []);
+  setTime(opening.songTiming.answerAt);
   assertError(await guess(host, 'roselia-complete'), 400, 'invalid_guess');
-  assertError(await audio(host, code, 'bass'), 404, 'audio_unavailable');
-  assert.deepEqual(roomOf(await guess(host, 'mygo-partial')).round.tracks, ['drums', 'bass']);
-  assert.equal((await audio(host, code, 'bass')).status, 200);
-  assertError(await audio(guest, code, 'bass'), 404, 'audio_unavailable');
-  assert.deepEqual(roomOf(await guess(host, 'mygo-partial')).round.tracks, ['drums', 'bass']);
-  assertError(await audio(host, code, 'guitar'), 404, 'audio_unavailable');
-  assertError(await audio(host, code, 'keys'), 404, 'audio_unavailable');
-  assert.deepEqual(roomOf(await guess(host, 'mygo-other')).round.tracks, ['drums', 'bass', 'keys']);
-  assert.equal((await audio(host, code, 'keys')).status, 200);
-  assertError(await audio(host, code, 'guitar'), 404, 'audio_unavailable');
-  assert.deepEqual(roomOf(await guess(host, 'mygo-another')).round.tracks, ['drums', 'bass', 'keys', 'guitar']);
-  assert.equal((await audio(host, code, 'guitar')).status, 200);
-  assertError(await audio(guest, code, 'guitar'), 404, 'audio_unavailable');
-  assertError(await audio(host, code, 'vocals'), 404, 'audio_unavailable');
-  assert.deepEqual(roomOf(await guess(host, 'mygo-last')).round.tracks, ['drums', 'bass', 'keys', 'guitar', 'vocals']);
-  assert.equal((await audio(host, code, 'vocals')).status, 200);
-  assertError(await audio(guest, code, 'vocals'), 404, 'audio_unavailable');
+  const missed = roomOf(await guess(host, 'mygo-partial')).round;
+  assert.deepEqual(missed.tracks, ['drums']);
+  assert.equal(missed.songTiming.answered, true);
+  assert.deepEqual(missed.myGuesses, [{ entryId: 'mygo-partial', feedback: {
+    correct: false, band: 'match', album: 'match', year: 'later',
+  } }]);
+  assert.deepEqual(roomOf(await guess(host, 'mygo-complete')).round.myGuesses, missed.myGuesses);
+  const skipped = roomOf(await action('skip', guest, { code, roundNumber: 1, songStage: 1 })).round;
+  assert.deepEqual(skipped.myGuesses, []);
+  assert.deepEqual(skipped.songTiming, opening.songTiming);
+  const other = roomOf(await action('room', guest, { code })).round;
+  assert.equal(other.songTiming.answered, false);
+  assert.equal(other.opponentGuessCount, 1);
+  assert.equal(Object.hasOwn(other, 'opponentGuesses'), false);
+  assert.equal(Object.hasOwn(missed, 'answerId'), false);
+  assertError(await audio(host, code, 'bass', 1, 1), 404, 'audio_unavailable');
 
-  const finished = roomOf(await guess(guest, 'mygo-complete'));
-  assert.equal(finished.status, 'finished');
-  assert.deepEqual(finished.round.tracks, ['drums']);
-  assertError(await audio(guest, code, 'drums'), 404, 'audio_unavailable');
+  const order = ['drums', 'bass', 'keys', 'guitar', 'vocals'];
+  let timing = opening.songTiming;
+  for (let stage = 2; stage <= order.length; stage++) {
+    setTime(timing.deadlineAt);
+    const responses = await Promise.all([host, guest].map(token => action('room', token, { code })));
+    const [hostRound, guestRound] = responses.map(response => roomOf(response).round);
+    assert.equal(hostRound.songTiming.playAt, timing.deadlineAt + 3000);
+    assert.deepEqual(hostRound.songTiming, guestRound.songTiming);
+    assert.equal(hostRound.songTiming.stage, stage);
+    assert.deepEqual(hostRound.tracks, order.slice(0, stage));
+    assert.deepEqual(guestRound.tracks, hostRound.tracks);
+    assertError(await audio(host, code, 'drums', 1, stage - 1), 404, 'audio_unavailable');
+    for (const token of [host, guest]) assert.equal((await audio(token, code, order[stage - 1], 1, stage)).status, 200);
+    timing = hostRound.songTiming;
+  }
+
+  setTime(timing.answerAt);
+  assert.deepEqual(roomOf(await guess(guest, 'mygo-complete', 4)).round.myGuesses, []);
+  const results = (await Promise.all([host, guest].map(token => guess(token, 'mygo-complete', 5)))).map(roomOf);
+  assert.equal(results.filter(room => room.winnerId === room.selfId).length, 1);
+  for (const finished of results) {
+    assert.equal(finished.status, 'finished');
+    assert.equal(finished.winnerId, results[0].winnerId);
+    assert.equal(finished.round.answerId, 'mygo-complete');
+    assert.equal(finished.history.length, 1);
+  }
+  assertError(await audio(guest, code, 'drums', 1, 5), 404, 'audio_unavailable');
 });
 
-test('skipping spends only one song attempt and does not reveal an album clue', async t => {
-  const { action } = await fixture(t, { songs, published });
+test('a saved song round without a timeline retains private skip and clue behavior', async t => {
+  const { action, database } = await fixture(t, { songs, published });
+  const store = new OnlineStore(database);
   const host = randomUUID();
   const guest = randomUUID();
   const code = roomOf(await action('create', host, { mode: 'song', bestOf: 1, pool: 'mygo' })).code;
   await action('join', guest, { code });
   await action('start', host, { code });
+  const saved = await store.read(code, Date.now());
+  const round = saved.room.duel.round;
+  delete round.songTiming;
+  round.deadlineAt = round.startedAt + 120000;
+  assert.ok(await store.save(saved, saved.room, Date.now()));
   const skipped = roomOf(await action('skip', host, { code, roundNumber: 1 })).round;
   assert.deepEqual(skipped.tracks, ['drums', 'bass']);
   assert.deepEqual(skipped.myGuesses, [{ entryId: null, feedback: { correct: false } }]);
@@ -445,6 +637,7 @@ test('song queue pairs only the same pool and refuses pools without a drum clip'
 });
 
 test('song combinations match independent of their order and remain separate from other pools and modes', async t => {
+  const setTime = controlClock(t);
   const { action, count } = await fixture(t, {
     characters: characterRoster,
     songs: [...songs, { id: 'ave-outside', band: 'ave-mujica' }],
@@ -469,16 +662,21 @@ test('song combinations match independent of their order and remain separate fro
   const paired = roomOf(await queue(pairedSecond, 'roselia+mygo'));
   assert.equal(paired.mode, 'song');
   assert.equal(paired.pool, 'roselia+mygo');
-  assert.equal(roomOf(await action('room', pairedFirst, { code: paired.code })).pool, paired.pool);
-  assertError(await action('guess', pairedFirst, { code: paired.code, roundNumber: 1, guessId: 'ave-outside' }), 400, 'invalid_guess');
-  const accepted = roomOf(await action('guess', pairedFirst, { code: paired.code, roundNumber: 1, guessId: 'mygo-complete' }));
-  assert.equal(accepted.round.myGuesses[0].entryId, 'mygo-complete');
-
   assert.deepEqual(await queue(presetPlayer, 'our-notes'), waiting);
   const preset = roomOf(await queue(randomUUID(), 'millsage+ikka-dumb-rock+ave-mujica+yumemita+mygo'));
   assert.equal(preset.pool, 'our-notes');
   assert.notEqual(preset.code, paired.code);
   assert.equal(await count('online_queue'), 2);
+
+  setTime(paired.intro.autoStartAt);
+  assert.equal(roomOf(await action('room', pairedFirst, { code: paired.code })).pool, paired.pool);
+  const round = { code: paired.code, roundNumber: 1 };
+  await action('audio-ready', pairedFirst, round);
+  const timed = roomOf(await action('audio-ready', pairedSecond, round));
+  setTime(timed.round.songTiming.answerAt);
+  assertError(await action('guess', pairedFirst, { ...round, songStage: 1, guessId: 'ave-outside' }), 400, 'invalid_guess');
+  const accepted = roomOf(await action('guess', pairedFirst, { ...round, songStage: 1, guessId: 'mygo-complete' }));
+  assert.equal(accepted.round.myGuesses[0].entryId, 'mygo-complete');
 });
 
 test('a saved legacy song room starts with its existing stem and defaults to all songs', async t => {

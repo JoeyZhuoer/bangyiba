@@ -21,6 +21,19 @@ test('song rounds use a fixed duration and order, skip missing stems, and start 
   assert.deepEqual(tracksAfterMisses(available, 4), available);
 });
 
+test('a song marked for a different opening requires that stem and unlocks the others in order', () => {
+  const piano = { id: 'piano', band: 'ave-mujica', openingTrack: 'keys' };
+  const partial = { id: 'partial', band: 'ave-mujica' };
+  const stems = { vocals: './audio/catalog/piano-vocals.webm', keys: './audio/catalog/piano-keys.webm' };
+  const published = { piano: stems, partial: stems };
+  assert.equal(songTrackPaths(published, piano.id), null);
+  assert.equal(songTrackPaths({ piano: { vocals: stems.vocals } }, piano.id, piano.openingTrack), null);
+  const tracks = Object.keys(songTrackPaths(published, piano.id, piano.openingTrack));
+  assert.deepEqual(tracksAfterMisses(tracks, 0), ['keys']);
+  assert.deepEqual(tracksAfterMisses(tracks, 1), ['keys', 'vocals']);
+  assert.equal(playableSongCount([piano, partial], published, 'ave-mujica'), 1);
+});
+
 test('song pools follow both rosters and count songs with a drum clip', () => {
   const entries = Object.keys(BAND_NAMES).map(band => ({ id: band, band }));
   assert.deepEqual(SONG_POOLS.slice(0, 3).map(pool => pool.id), ['all', 'bangdream', 'our-notes']);
@@ -143,6 +156,59 @@ test('playback adds aligned stems at the same offset and only decodes new stems'
 
     await player.play('loud', SONG_CLIP_SECONDS, () => {}, () => {});
     assert.deepEqual(starts.at(-1).samples, limited);
+  } finally {
+    player.dispose();
+    delete globalThis.AudioContext;
+  }
+});
+
+test('synchronized playback starts on the audio clock, catches up when late, and can be cancelled', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const starts = [];
+  const reports = [];
+  let activations = 0;
+  let stops = 0;
+  let finishes = 0;
+  globalThis.AudioContext = class {
+    currentTime = 10;
+    sampleRate = 8;
+    destination = {};
+
+    createBuffer(channels, length, sampleRate) { return new TestBuffer(channels, length, sampleRate); }
+    decodeAudioData() { return this.createBuffer(1, 120, this.sampleRate); }
+    createBufferSource() {
+      return {
+        connect() {}, disconnect() {},
+        stop() { stops += 1; },
+        start(...timing) { starts.push(timing); },
+      };
+    }
+
+    async resume() { activations += 1; }
+    async close() {}
+  };
+  const player = new ClipPlayer(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
+  const play = delay => player.play('drums', 15, (duration, _heights, offset) => reports.push([duration, offset]),
+    () => { finishes += 1; }, { delay: () => delay });
+
+  try {
+    await player.unlock();
+    assert.equal(activations, 1);
+    await play(2);
+    assert.deepEqual(starts, [[12, 0, 15]]);
+    t.mock.timers.tick(1999);
+    assert.deepEqual(reports, []);
+    player.stop();
+    t.mock.timers.tick(1);
+    assert.equal(stops, 1);
+    assert.deepEqual(reports, []);
+
+    await play(-3.5);
+    assert.deepEqual(starts.at(-1), [10, 3.5, 11.5]);
+    assert.deepEqual(reports, [[15, 3.5]]);
+    await play(-15);
+    assert.equal(starts.length, 2);
+    assert.equal(finishes, 1);
   } finally {
     player.dispose();
     delete globalThis.AudioContext;

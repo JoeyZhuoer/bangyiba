@@ -1,17 +1,18 @@
 // Character pool cards adapted from csgofriberg SingleLobby.tsx at 4ef158e (AGPL-3.0).
 import { Layers3 } from 'lucide-react';
 import { useId } from 'react';
-import { BAND_THEMES } from '../../../dist/bands.mjs';
 import { characterPoolBands, characterPoolId, SONG_POOLS } from '../../../dist/song-pools.mjs';
 import { BandGlyph, type BandTheme, bandColors, CharacterAvatar } from '../BandArtwork';
 import bangdreamLogo from '../assets/pool-logos/bangdream.png?url&no-inline';
 import ourNotesLogo from '../assets/pool-logos/our-notes.webp?url&no-inline';
+import { localBandName, localPoolName, useI18n, type Messages } from '../i18n';
 import type { Entry } from '../types';
 import ChoiceCard from './ChoiceCard';
 
 const PRESETS = SONG_POOLS.filter(option => !option.band);
 const BANDS = SONG_POOLS.filter(option => option.band);
 export const PRESET_LOGOS: Partial<Record<string, string>> = { bangdream: bangdreamLogo, 'our-notes': ourNotesLogo };
+const messages: Messages = { '已选 {count} 人': ['{count}人を選択中', 'Selected {count} characters'] };
 
 export default function CharacterPoolPicker({ pool, onChange, countEntries, characters = [], disabled }: {
   pool: string | null;
@@ -20,9 +21,11 @@ export default function CharacterPoolPicker({ pool, onChange, countEntries, char
   characters?: readonly Entry[];
   disabled?: boolean;
 }) {
+  const { t, language } = useI18n(messages);
   const name = useId();
   const selected = new Set<string>(characterPoolBands(pool) ?? []);
   const total = pool ? countEntries(pool) : 0;
+  const [beforeCount, afterCount] = t('已选 {count} 人').split('{count}');
 
   function toggleBand(band: string, checked: boolean) {
     if (checked) selected.add(band);
@@ -33,7 +36,7 @@ export default function CharacterPoolPicker({ pool, onChange, countEntries, char
   return (
     <div className="pool-picker">
       <div className="pool-toolbar">
-        <div className="pool-presets" role="group" aria-label="快速选择">
+        <div className="pool-presets" role="group" aria-label={t('快速选择')}>
           {PRESETS.map(preset => {
             const logo = PRESET_LOGOS[preset.id];
             const count = countEntries(preset.id);
@@ -41,19 +44,19 @@ export default function CharacterPoolPicker({ pool, onChange, countEntries, char
               <button key={preset.id} type="button" className="preset-chip" aria-pressed={pool === preset.id}
                 disabled={disabled || count === 0} onClick={() => onChange(preset.id)}>
                 {logo ? <img src={logo} alt="" decoding="async" /> : <Layers3 size={16} aria-hidden="true" />}
-                <span>{preset.id === 'all' ? '全部角色' : preset.name}</span>
+                <span>{localPoolName(preset.id, 'character', language)}</span>
                 <span className="preset-count">{count}</span>
               </button>
             );
           })}
         </div>
         <div className="pool-summary" data-empty={total === 0}>
-          <span role="status">{total ? <>已选 <strong>{total}</strong> 人</> : '至少选择一支乐队'}</span>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={disabled || !pool} onClick={() => onChange(null)}>清空</button>
+          <span role="status">{total ? <>{beforeCount}<strong>{total}</strong>{afterCount}</> : t('至少选择一支乐队')}</span>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={disabled || !pool} onClick={() => onChange(null)}>{t('清空')}</button>
         </div>
       </div>
       <fieldset className="choice-grid" disabled={disabled}>
-        <legend className="sr-only">乐队</legend>
+        <legend className="sr-only">{t('乐队')}</legend>
         {BANDS.map(option => {
           const band = option.id as Exclude<BandTheme, 'blast'>;
           const count = countEntries(band);
@@ -62,7 +65,7 @@ export default function CharacterPoolPicker({ pool, onChange, countEntries, char
             <ChoiceCard key={band} type="checkbox" name={name} value={band} checked={selected.has(band)}
               disabled={count === 0} onChange={checked => toggleBand(band, checked)}
               style={bandColors(band)} media={<BandGlyph band={band} />}
-              title={BAND_THEMES[band].name} meta={count + ' 人'}
+              title={localBandName(band, language)} meta={t('{count} 人', { count })}
               extra={<span className="choice-avatars" aria-hidden="true">
                 {members.slice(0, 5).map(entry => <CharacterAvatar key={entry.id} entry={entry} size="sm" />)}
               </span>} />
