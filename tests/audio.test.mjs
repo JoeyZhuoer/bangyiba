@@ -214,3 +214,115 @@ test('synchronized playback starts on the audio clock, catches up when late, and
     delete globalThis.AudioContext;
   }
 });
+
+const stageUrl = (stage, track) => `/audio?stage=${stage}&track=${track}`;
+const clipResponse = url => ({ ok: true, arrayBuffer: async () => url });
+
+function scopedPlayback(t, fetchClip = clipResponse) {
+  const fetched = [];
+  const decoded = [];
+  const starts = [];
+  globalThis.AudioContext = class {
+    sampleRate = 8;
+    destination = {};
+
+    createBuffer(channels, length, sampleRate) { return new TestBuffer(channels, length, sampleRate); }
+    decodeAudioData(url) {
+      decoded.push(url);
+      return this.createBuffer(1, 120, this.sampleRate);
+    }
+    createBufferSource() {
+      return { connect() {}, disconnect() {}, stop() {}, start() { starts.push(true); } };
+    }
+    async resume() {}
+    async close() {}
+  };
+  const player = new ClipPlayer((url, { signal }) => {
+    fetched.push(url);
+    return fetchClip(url, signal);
+  });
+  t.after(() => {
+    player.dispose();
+    delete globalThis.AudioContext;
+  });
+  const play = (stage, ...tracks) => player.play(
+    tracks.map(track => ({ cacheKey: track, url: stageUrl(stage, track) })), SONG_CLIP_SECONDS, () => {}, () => {},
+  );
+  return { player, play, fetched, decoded, starts };
+}
+
+test('a room round reuses decoded stems across stage URLs and clears them at scope changes', async t => {
+  const { player, play, fetched, decoded, starts } = scopedPlayback(t);
+  player.setCacheScope('owner:room:1');
+  await play(1, 'drums');
+  player.stop();
+  player.setCacheScope('owner:room:1');
+  await play(2, 'drums', 'bass');
+  await play(3, 'drums', 'bass', 'guitar');
+
+  const firstRound = [stageUrl(1, 'drums'), stageUrl(2, 'bass'), stageUrl(3, 'guitar')];
+  assert.deepEqual(fetched, firstRound);
+  assert.deepEqual(decoded, firstRound);
+
+  player.setCacheScope('owner:room:2');
+  await play(1, 'drums');
+  player.setCacheScope(null);
+  player.setCacheScope('owner:room:2');
+  await play(1, 'drums');
+  player.setCacheScope('newOwner:room:2');
+  await play(1, 'drums');
+  assert.deepEqual(fetched, [...firstRound, ...Array(3).fill(stageUrl(1, 'drums'))]);
+  assert.deepEqual(decoded, fetched);
+  assert.equal(starts.length, 6);
+});
+
+test('a new stage replaces a stale pending authorization and failed stems can retry', async t => {
+  const stale = Promise.withResolvers();
+  let staleSignal;
+  let bassAttempts = 0;
+  const { player, play, fetched, decoded, starts } = scopedPlayback(t, (url, signal) => {
+    if (url === stageUrl(1, 'drums')) {
+      staleSignal = signal;
+      return stale.promise;
+    }
+    if (url === stageUrl(2, 'bass') && ++bassAttempts === 1) return { ok: false };
+    return clipResponse(url);
+  });
+  player.setCacheScope('owner:room:1');
+  const oldPlayback = assert.rejects(play(1, 'drums'), /authorization/);
+  await assert.rejects(play(2, 'drums', 'bass'), /Could not load the clip/);
+  assert.equal(staleSignal.aborted, true);
+  stale.reject(new Error('Expired authorization'));
+  await oldPlayback;
+
+  await play(2, 'drums', 'bass');
+  await play(3, 'drums', 'bass', 'guitar');
+  assert.deepEqual(fetched, [
+    stageUrl(1, 'drums'), stageUrl(2, 'drums'), stageUrl(2, 'bass'), stageUrl(2, 'bass'), stageUrl(3, 'guitar'),
+  ]);
+  assert.deepEqual(decoded, [stageUrl(2, 'drums'), stageUrl(2, 'bass'), stageUrl(3, 'guitar')]);
+  assert.equal(starts.length, 2);
+});
+
+test('leaving a room aborts pending stems and a late response cannot restore playback or the cache', async t => {
+  const pending = Promise.withResolvers();
+  let abandonedSignal;
+  const { player, play, fetched, starts } = scopedPlayback(t, (url, signal) => {
+    if (!abandonedSignal) {
+      abandonedSignal = signal;
+      return pending.promise;
+    }
+    return clipResponse(url);
+  });
+  player.setCacheScope('owner:room:1');
+  const oldPlayback = play(1, 'drums');
+  player.setCacheScope(null);
+  assert.equal(abandonedSignal.aborted, true);
+  player.setCacheScope('owner:anotherRoom:1');
+  await play(1, 'drums');
+  pending.resolve(clipResponse(stageUrl(1, 'drums')));
+  await oldPlayback;
+  await play(2, 'drums', 'bass');
+  assert.deepEqual(fetched, [stageUrl(1, 'drums'), stageUrl(1, 'drums'), stageUrl(2, 'bass')]);
+  assert.equal(starts.length, 2);
+});

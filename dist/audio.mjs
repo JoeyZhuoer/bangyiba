@@ -34,9 +34,10 @@ export class ClipPlayer {
   #source;
   #startTimer;
   #revision = 0;
+  #cacheScope = null;
   #buffers = new Map();
 
-  constructor(fetchClip = input => fetch(input)) {
+  constructor(fetchClip = (input, options) => fetch(input, options)) {
     this.#fetchClip = fetchClip;
   }
 
@@ -49,20 +50,45 @@ export class ClipPlayer {
     await this.#audioContext().resume();
   }
 
-  async #load(input, context) {
-    const response = await this.#fetchClip(input);
+  async #load(url, context, signal) {
+    const response = await this.#fetchClip(url, { signal });
     if (!response.ok) throw new Error('Could not load the clip');
     return context.decodeAudioData(await response.arrayBuffer());
   }
 
-  #decode(input, context) {
-    if (this.#buffers.has(input)) return this.#buffers.get(input);
-    const pending = this.#load(input, context).catch(error => {
-      if (this.#buffers.get(input) === pending) this.#buffers.delete(input);
+  #decode({ url, cacheKey }, context) {
+    const cached = this.#buffers.get(cacheKey);
+    if (cached?.decoded || cached?.url === url) return cached.promise;
+    // A pending request for an older stage may no longer be authorized.
+    cached?.controller.abort();
+    const controller = new AbortController();
+    const clip = { url, controller, decoded: false, promise: null };
+    clip.promise = this.#load(url, context, controller.signal).then(buffer => {
+      clip.decoded = true;
+      return buffer;
+    }, error => {
+      if (this.#buffers.get(cacheKey) === clip) this.#buffers.delete(cacheKey);
       throw error;
     });
-    this.#buffers.set(input, pending);
-    return pending;
+    this.#buffers.set(cacheKey, clip);
+    return clip.promise;
+  }
+
+  #removeBuffer(key, clip) {
+    this.#buffers.delete(key);
+    if (!clip.decoded) clip.controller.abort();
+  }
+
+  #clearBuffers() {
+    for (const [key, clip] of this.#buffers) this.#removeBuffer(key, clip);
+  }
+
+  setCacheScope(scope) {
+    if (this.#cacheScope === scope) return false;
+    this.#cacheScope = scope;
+    this.stop();
+    this.#clearBuffers();
+    return true;
   }
 
   stop() {
@@ -78,25 +104,29 @@ export class ClipPlayer {
 
   dispose() {
     this.stop();
+    this.#clearBuffers();
+    this.#cacheScope = null;
     if (this.#context && this.#context.state !== 'closed') {
       void this.#context.close().catch(() => {});
     }
     this.#context = undefined;
-    this.#buffers.clear();
   }
 
   async play(input, seconds, onStart, onEnd, schedule) {
     this.stop();
-    const inputs = Array.isArray(input) ? input : [input];
+    const inputs = (Array.isArray(input) ? input : [input]).map(clip => (
+      typeof clip === 'string' ? { url: clip, cacheKey: clip } : clip
+    ));
     if (!inputs.length) throw new Error('No clips to play');
-    for (const cached of this.#buffers.keys()) {
-      if (!inputs.includes(cached)) this.#buffers.delete(cached);
+    const activeKeys = new Set(inputs.map(clip => clip.cacheKey));
+    for (const [key, clip] of this.#buffers) {
+      if (!activeKeys.has(key)) this.#removeBuffer(key, clip);
     }
 
     const revision = this.#revision;
     const context = this.#audioContext();
     const [, buffers] = await Promise.all([
-      context.resume(), Promise.all(inputs.map(path => this.#decode(path, context))),
+      context.resume(), Promise.all(inputs.map(clip => this.#decode(clip, context))),
     ]);
     if (revision !== this.#revision) return;
 

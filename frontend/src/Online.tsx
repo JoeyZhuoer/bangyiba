@@ -2,7 +2,7 @@
 // Lobby cards, Countdown, and round-review markup adapted from csgofriberg
 // client/src/pages/SingleLobby.tsx, MultiLobby.tsx, and MultiRoom.tsx at 4ef158e81cad607bbea1d52764a55a688a0fdc39.
 // The data, actions, and presentation below have been modified for 邦一把.
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Disc3, DoorOpen, Hourglass, Link2, LogIn, Play, Plus, Shuffle, Square, Swords, Timer, UsersRound } from 'lucide-react';
 import Page from './components/Page';
@@ -15,7 +15,7 @@ import CharacterPoolPicker from './components/CharacterPoolPicker';
 import ChoiceCard from './components/ChoiceCard';
 import SongDifficultyPicker from './components/SongDifficultyPicker';
 import SongPoolPicker from './components/SongPoolPicker';
-import { formatPercent } from './Account';
+import { formatPercent } from './accountClient';
 import { ensureGuestToken, GUEST_SESSION_KEY, guestHeaders, newGuestToken } from './guestSession';
 import { localBandName, localEntryName, localPoolName, useI18n, type Language, type Translator } from './i18n';
 import { ONLINE_MESSAGES } from './onlineMessages';
@@ -42,6 +42,8 @@ type SongTiming = {
 };
 type SongClock = { playAt: number; answerAt: number; deadlineAt: number };
 type ClockSample = { code: string; offset: number; latency: number };
+type AudioState = 'idle' | 'loading' | 'playing' | 'complete';
+type WaveformPlayback = { heights: number[]; duration: number; startedAt: number };
 type Round = {
   number: number; deadlineAt: number | null; nextRoundAt: number | null; clipLength: number | null;
   track: Track | null; tracks?: Track[]; guessLimit: number; myGuesses: Guess[]; opponentGuessCount: number;
@@ -85,6 +87,36 @@ const SONG_COLUMNS = [...SONG_CLUE_COLUMNS, { key: 'result', label: '结果' }];
 const INTRO_STATS = [
   ['soloAccuracy', '单人正确率'], ['soloWinRate', '单人胜率'], ['onlineWinRate', '联机胜率'],
 ] as const;
+const WAVEFORM_PLACEHOLDER = Array.from({ length: 52 }, (_item, index) =>
+  14 + 67 * Math.abs(Math.sin(index * .61) * Math.cos(index * .23)));
+
+const OnlineWaveform = memo(function OnlineWaveform({ playback, state }: {
+  playback: WaveformPlayback | null; state: AudioState;
+}) {
+  const levels = playback?.heights ?? WAVEFORM_PLACEHOLDER;
+  const [progress, setProgress] = useState<{ playback: WaveformPlayback; count: number } | null>(null);
+  useEffect(() => {
+    if (!playback || state !== 'playing') return;
+    let frame = 0;
+    let heard = -1;
+    const step = (now: number) => {
+      const fraction = Math.min(1, Math.max(0, (now - playback.startedAt) / (playback.duration * 1000)));
+      const count = Math.ceil(levels.length * fraction);
+      if (count !== heard) {
+        heard = count;
+        setProgress({ playback, count });
+      }
+      if (fraction < 1) frame = requestAnimationFrame(step);
+    };
+    step(performance.now());
+    return () => cancelAnimationFrame(frame);
+  }, [levels.length, playback, state]);
+  const heard = state === 'complete' ? levels.length
+    : state === 'playing' && progress && progress.playback === playback ? progress.count : 0;
+  return <div className="waveform" aria-hidden="true">{levels.map((height, index) => (
+    <i key={index} className={index < heard ? 'heard' : undefined} style={{ height: `${height}%` }} />
+  ))}</div>;
+});
 
 class OnlineError extends Error {
   status: number;
@@ -350,14 +382,24 @@ function Replay({ room, entries }: { room: Room; entries: Map<string, Entry> }) 
 
 export default function Online({ characters, songs, published, nav, accountId }: QuizCatalog & { nav?: ReactNode; accountId?: string }) {
   const { t, language } = useI18n(ONLINE_MESSAGES);
+  const countSongs = useMemo(() => {
+    const counts = new Map<string, number>();
+    return (poolId: string) => {
+      const known = counts.get(poolId);
+      if (known !== undefined) return known;
+      const count = playableSongCount(songs.catalog, published, poolId);
+      counts.set(poolId, count);
+      return count;
+    };
+  }, [published, songs.catalog]);
   const songPools = useMemo(() => (
-    SONG_POOLS.map(pool => ({ ...pool, count: playableSongCount(songs.catalog, published, pool.id) }))
-  ), [published, songs.catalog]);
+    SONG_POOLS.map(pool => ({ ...pool, count: countSongs(pool.id) }))
+  ), [countSongs]);
   const hasSongTracks = songPools.some(pool => pool.count > 0);
   const storageKey = accountId ? `${GUEST_SESSION_KEY}.${accountId}` : GUEST_SESSION_KEY;
   const [session, setSession] = useState(() => {
     const stored = storedSession(storageKey, Boolean(accountId));
-    if (stored.queue?.mode === 'song' && !playableSongCount(songs.catalog, published, stored.queue.pool)) {
+    if (stored.queue?.mode === 'song' && !countSongs(stored.queue.pool)) {
       return { ...stored, queue: null, queueStarted: null };
     }
     return stored;
@@ -381,13 +423,12 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const [cooldownAt, setCooldownAt] = useState<number | null>(null);
   const [expired, setExpired] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
-  const [audioState, setAudioState] = useState<'idle' | 'loading' | 'playing'>('idle');
+  const [audioState, setAudioState] = useState<AudioState>('idle');
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [audioUnlocking, setAudioUnlocking] = useState(false);
   const [audioFailed, setAudioFailed] = useState(false);
   const [audioRetry, setAudioRetry] = useState(0);
-  const [waveform, setWaveform] = useState<number[] | null>(null);
-  const [progress, setProgress] = useState(0);
+  const [waveform, setWaveform] = useState<WaveformPlayback | null>(null);
   const [keyboard, setKeyboard] = useState(false);
   const action = useRef(false);
   const inviteRead = useRef(false);
@@ -396,14 +437,17 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const polling = useRef<AbortController | null>(null);
   const revision = useRef(0);
   const audioRevision = useRef(0);
-  const animationFrame = useRef(0);
   const previousPhase = useRef('');
   const latestRoom = useRef<Room | null>(null);
   const clockSample = useRef<ClockSample>(null);
   const token = session.token;
 
   const headers = useMemo(() => guestHeaders(accountId ? null : token), [accountId, token]);
-  const player = useMemo(() => new ClipPlayer((url: string) => fetch(url, { headers, cache: 'no-store' })), [headers]);
+  const player = useMemo(() => new ClipPlayer((url: string, { signal }: { signal: AbortSignal }) =>
+    fetch(url, { headers, cache: 'no-store', signal })), [headers]);
+  const setAudioScope = useCallback((scope: string | null) => {
+    if (player.setCacheScope(scope)) audioRevision.current += 1;
+  }, [player]);
 
   const remember = useCallback((next: Session) => {
     remembered.current = next;
@@ -413,6 +457,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
   useEffect(() => { persistSession(storageKey, remembered.current); }, [storageKey]);
 
   const resetRoom = useCallback(() => {
+    setAudioScope(null);
     latestRoom.current = null;
     clockSample.current = null;
     setRoom(null);
@@ -421,7 +466,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
     setAutoStartAt(null);
     setResultOpen(false);
     remember({ ...remembered.current, code: '', queue: null, queueStarted: null });
-  }, [remember]);
+  }, [remember, setAudioScope]);
 
   const request = useCallback(async (name: string, data: object, signal?: AbortSignal) => {
     const sentAt = performance.now();
@@ -438,6 +483,8 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const acceptRoom = useCallback((next: Room, receivedAt: number, latency: number) => {
     const clockAnchor = Number.isFinite(next.serverNow) ? next.serverNow : Date.now();
     const previous = latestRoom.current;
+    setAudioScope(next.status === 'playing' && next.mode === 'song' && next.round
+      ? `${next.selfId}:${next.code}:${next.round.number}` : null);
     latestRoom.current = next;
     setRoom(next);
     const roundChanged = previous?.code !== next.code || previous?.round?.number !== next.round?.number || previous?.status !== next.status;
@@ -469,7 +516,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
     if (saved.code !== next.code || saved.queue) {
       remember({ ...saved, code: next.code, queue: null, queueStarted: null });
     }
-  }, [remember]);
+  }, [remember, setAudioScope]);
 
   const operate = useCallback(async (name: string, payload: object) => {
     if (action.current) return false;
@@ -562,14 +609,11 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const stopAudio = useCallback(() => {
     audioRevision.current += 1;
     player.stop();
-    cancelAnimationFrame(animationFrame.current);
-    setProgress(0);
     setAudioState('idle');
   }, [player]);
   useEffect(() => () => {
-    player.dispose();
-    cancelAnimationFrame(animationFrame.current);
     audioRevision.current += 1;
+    player.dispose();
   }, [player]);
   const activeRound = room?.round;
   const roomCode = room?.code;
@@ -588,11 +632,14 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const beginAudio = useCallback(async (
     code: string, round: number, seconds: number, tracks: string, timing?: { stage: number; playAt: number },
   ) => {
+    const current = latestRoom.current;
+    if (current?.code !== code || current.status !== 'playing' || current.round?.number !== round
+      || current.round.songTiming?.stage !== timing?.stage) return;
     const next = ++audioRevision.current;
     const inputs = tracks.split(',').map(track => {
       const query = new URLSearchParams({ code, round: String(round), track });
       if (timing) query.set('stage', String(timing.stage));
-      return sitePath(`api/online/audio?${query}`);
+      return { url: sitePath(`api/online/audio?${query}`), cacheKey: track };
     });
     setAudioState('loading');
     setAudioFailed(false);
@@ -600,22 +647,12 @@ export default function Online({ characters, songs, published, nav, accountId }:
     try {
       await player.play(inputs, seconds, (duration: number, heights: number[]) => {
         if (next !== audioRevision.current) return;
-        setWaveform(heights);
+        setWaveform({ heights, duration, startedAt: timing?.playAt ?? performance.now() });
         setAudioState('playing');
-        const started = timing?.playAt ?? performance.now();
-        const step = (now: number) => {
-          if (next !== audioRevision.current) return;
-          const fraction = Math.min(1, Math.max(0, (now - started) / (duration * 1000)));
-          setProgress(fraction);
-          if (fraction < 1) animationFrame.current = requestAnimationFrame(step);
-        };
-        animationFrame.current = requestAnimationFrame(step);
       }, () => {
         if (next !== audioRevision.current) return;
         if (!timing) { stopAudio(); return; }
-        cancelAnimationFrame(animationFrame.current);
-        setProgress(1);
-        setAudioState('idle');
+        setAudioState('complete');
       }, timing && { delay: () => (timing.playAt - performance.now()) / 1000 });
     } catch {
       if (next !== audioRevision.current) return;
@@ -662,7 +699,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const connecting = Boolean(session.code && !room);
   const setup = !room && !queued && !connecting;
   const countCharacters = (pool: string) => characterPoolEntries(characters, pool).length;
-  const songCount = songPool ? playableSongCount(songs.catalog, published, songPool) : 0;
+  const songCount = songPool ? countSongs(songPool) : 0;
   const pool = mode === 'character' ? (characterPool && countCharacters(characterPool) > 0 ? characterPool : null)
     : (songCount > 0 ? songPool : null);
   const settings: Settings | null = pool ? { mode, bestOf, playerCount, pool, difficulty: mode === 'song' ? difficulty : undefined } : null;
@@ -715,7 +752,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
   }
 
   async function playAudio() {
-    if (audioState !== 'idle') { stopAudio(); return; }
+    if (audioState === 'loading' || audioState === 'playing') { stopAudio(); return; }
     if (!roomCode || !roundNumber || !clipLength || !playing || expired || !trackStage) return;
     await beginAudio(roomCode, roundNumber, clipLength, trackStage);
   }
@@ -748,8 +785,6 @@ export default function Online({ characters, songs, published, nav, accountId }:
   };
   const leaveLabel = inSeries ? '认输离开' : '离开房间';
   const selectedGuesses = useMemo(() => new Set(guesses.map(guess => guess.entryId).filter(id => id !== null)), [guesses]);
-  const barLevels = waveform ?? Array.from({ length: 52 }, (_item, index) =>
-    14 + 67 * Math.abs(Math.sin(index * .61) * Math.cos(index * .23)));
   const songCountdown = songPhase === 'answering' ? songClock?.deadlineAt : songPhase === 'listening' ? songClock?.answerAt : songClock?.playAt;
   const scoreStatus = playing && activeRound ? <>
     {songTiming ? <span className="guess-count">{t('第 {number} 段', { number: songTiming.stage })}</span> : <>
@@ -984,9 +1019,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
                     : audioState === 'playing' ? <Square size={22} fill="currentColor" aria-hidden="true" /> : <Play size={24} fill="currentColor" aria-hidden="true" />}
                 </button>}
                 <div className="song-signal">
-                  <div className="waveform" aria-hidden="true">{barLevels.map((height, index) => (
-                    <i key={index} className={index / barLevels.length < progress ? 'heard' : undefined} style={{ height: `${height}%` }} />
-                  ))}</div>
+                  <OnlineWaveform playback={waveform} state={audioState} />
                   <TrackLadder activeTracks={activeTracks} seconds={activeRound.clipLength ?? undefined} />
                 </div>
               </div>}

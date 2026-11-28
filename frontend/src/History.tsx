@@ -1,10 +1,10 @@
 import { ArrowLeft, History as HistoryIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Account } from './Account';
+import type { Account } from './accountClient';
+import { loadCharacters, loadSongNames, useCatalogData } from './catalog';
 import Page from './components/Page';
 import { localEntryName, useI18n, type Language, type Messages } from './i18n';
 import { sitePath } from './sitePath';
-import type { QuizCatalog } from './types';
 import './ui/history.css';
 
 export type HistoryTarget = { play: 'solo' | 'online'; id: string };
@@ -144,11 +144,11 @@ function HistoryResults({ records }: { records: MatchRecord[] }) {
   </table>;
 }
 
-function HistoryGame({ record, detail, catalog }: DetailResponse & { catalog?: QuizCatalog }) {
+function HistoryGame({ record, detail }: DetailResponse) {
   const { t, language } = useI18n(messages);
   const formats = dateFormats(language);
   const online = record.play === 'online';
-  const entries = record.mode === 'character' ? catalog?.characters : catalog?.songs.catalog;
+  const { data: entries } = useCatalogData(!!detail, record.mode === 'character' ? loadCharacters : loadSongNames);
   const byId = new Map(entries?.map(entry => [entry.id, entry]));
   const names = detail?.players.map((player, index) => {
     const name = player.name?.trim();
@@ -205,8 +205,8 @@ function HistoryGame({ record, detail, catalog }: DetailResponse & { catalog?: Q
   </>;
 }
 
-export default function HistoryPage({ nav, account, catalog, target, revision }: {
-  nav?: ReactNode; account: Account | null; catalog?: QuizCatalog; target?: HistoryTarget; revision: number;
+export default function HistoryPage({ nav, account, target, revision }: {
+  nav?: ReactNode; account: Account | null; target?: HistoryTarget; revision: number;
 }) {
   const { t } = useI18n(messages);
   const panel = useRef<HTMLElement>(null);
@@ -222,7 +222,7 @@ export default function HistoryPage({ nav, account, catalog, target, revision }:
     <section ref={panel} tabIndex={target ? -1 : undefined} className="stats-panel card history-panel" aria-label={heading}>
       {!account ? <SignIn /> : target ? (
         <HistoryRequest<DetailResponse> path={'api/account/history-detail?' + new URLSearchParams(target)} detail revision={revision}>
-          {data => <HistoryGame {...data} catalog={catalog} />}
+          {data => <HistoryGame key={data.record.mode} {...data} />}
         </HistoryRequest>
       ) : (
         <HistoryRequest<{ records: MatchRecord[] }> path="api/account/history" revision={revision}>

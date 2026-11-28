@@ -1,6 +1,6 @@
 import { Trophy } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { formatPercent, type ResultTotals } from './Account';
+import { formatPercent, type ResultTotals } from './accountClient';
 import { CharacterArt, type CardArt } from './BandArtwork';
 import Page from './components/Page';
 import { useI18n, type Messages } from './i18n';

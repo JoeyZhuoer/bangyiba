@@ -8,7 +8,7 @@ import { BAND_NAMES } from '../../dist/bands.mjs';
 import { dailyKey, newDailyRound } from '../../dist/daily.mjs';
 import { chooseSong } from '../../dist/song-difficulty.mjs';
 import { characterPoolEntries, songPoolEntries } from '../../dist/song-pools.mjs';
-import type { Account } from './Account';
+import type { Account } from './accountClient';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type CharacterFeedback } from './characterClues';
 import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS, type SongFeedback } from './songClues';
@@ -20,6 +20,7 @@ import Page from './components/Page';
 import { ensureGuestToken, guestHeaders } from './guestSession';
 import { localBandName, localEntryName, useI18n, type Messages } from './i18n';
 import { sitePath } from './sitePath';
+import { legacyCharacterPool, readState, STORAGE_KEY } from './soloStorage';
 import { songHash, SONG_DIFFICULTY_LABELS } from './songDifficulty';
 import type { Entry, QuizCatalog, SongDifficulty, Track } from './types';
 
@@ -35,7 +36,6 @@ type Round = {
 };
 type SoloState = { round: Round | null; date: string };
 
-const STORAGE_KEY = 'bangyiba.rounds.v1';
 const LEGACY_SONG_ATTEMPTS = 4;
 const SONG_COLUMNS = [{ key: 'stage', label: '音轨' }, ...SONG_CLUE_COLUMNS, { key: 'outcome', label: '结果' }];
 const RESULTS = { won: '猜对了！', lost: '机会用完了', revealed: '答案揭晓' };
@@ -84,29 +84,9 @@ async function requestRound(action: string, body: object, { difficulty, guestTok
   return result.round;
 }
 
-function readState() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-  } catch { return {}; }
-}
-
 function savedRounds(saved: ReturnType<typeof readState>, key: 'characterPools' | 'songPools') {
   const rounds = saved[key];
   return rounds && typeof rounds === 'object' && !Array.isArray(rounds) ? rounds : {};
-}
-
-function legacyCharacterPool(saved: ReturnType<typeof readState>, characters: Entry[]) {
-  const band = Object.hasOwn(BAND_NAMES, saved.characterBand) ? saved.characterBand : 'all';
-  const round = saved.character;
-  if (!round || band === 'all') return band;
-  const ids = new Set(characterPoolEntries(characters, band).map((entry: Entry) => entry.id));
-  // Older rounds could include guesses from other bands. Keep that history in the full pool.
-  return Array.isArray(round.guesses) && [round.answerId, ...round.guesses].every(id => ids.has(id)) ? band : 'all';
-}
-
-export function previousCharacterPool(characters: Entry[]) {
-  return legacyCharacterPool(readState(), characters);
 }
 
 function characterRounds(saved: ReturnType<typeof readState>, characters: Entry[]) {

@@ -1,5 +1,5 @@
 import { Disc3, Gamepad2, History, Swords, Trophy, User, UserRound } from 'lucide-react';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
 import Appearance, { initialBandTheme, saveBandTheme } from './Appearance';
@@ -8,18 +8,22 @@ import { INSTRUMENT_NAMES } from '../../dist/bands.mjs';
 import LanguageMenu from './components/LanguageMenu';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
-import AccountPage, { accountRequest, claimGuestGames, type Account } from './Account';
-import HistoryPage, { type HistoryTarget } from './History';
-import Leaderboard from './Leaderboard';
+import { accountRequest, claimGuestGames, type Account } from './accountClient';
+import { loadCharacters, loadSongAssets, useCatalogData } from './catalog';
+import type { HistoryTarget } from './History';
 import { LanguageProvider, localBandName, localEntryName, useI18n, type Messages } from './i18n';
-import Online from './Online';
-import Solo, { previousCharacterPool } from './Solo';
-import PoolLobby from './SongLobby';
-import { sitePath } from './sitePath';
+import { previousCharacterPool } from './soloStorage';
 import { songHash } from './songDifficulty';
 import type { QuizCatalog, QuizMode, SongDifficulty } from './types';
 import './ui/index.css';
 import './ui/account.css';
+
+const AccountPage = lazy(() => import('./Account'));
+const HistoryPage = lazy(() => import('./History'));
+const Leaderboard = lazy(() => import('./Leaderboard'));
+const Online = lazy(() => import('./Online'));
+const Solo = lazy(() => import('./Solo'));
+const PoolLobby = lazy(() => import('./SongLobby'));
 
 const ROUTES = ['home', 'solo', 'character', 'daily', 'song', 'online', 'account', 'leaderboard', 'history'] as const;
 type Route = { view: typeof ROUTES[number]; pool?: string; difficulty?: SongDifficulty; historyTarget?: HistoryTarget };
@@ -34,6 +38,7 @@ const messages: Messages = {
   '正在加载登录状态…': ['ログイン状態を確認中…', 'Checking sign-in…'],
   '题库加载失败，请刷新页面重试。': ['出題データを読み込めません。ページを更新してください。', 'Could not load the quiz data. Reload to try again.'],
   '正在加载题库…': ['出題データを読み込み中…', 'Loading quiz data…'],
+  '正在加载页面…': ['ページを読み込み中…', 'Loading page…'],
 };
 
 function routeFromLocation(): Route {
@@ -70,12 +75,6 @@ function normalizedRoutePool(view: QuizMode | undefined, pool: string | undefine
   } catch { return null; }
 }
 
-async function loadAsset<T>(name: string): Promise<T> {
-  const response = await fetch(sitePath(`data/${name}.json`));
-  if (!response.ok) throw new Error('Could not load ' + name);
-  return response.json();
-}
-
 function HomeCast({ characters }: { characters: QuizCatalog['characters'] }) {
   const cast = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
@@ -100,11 +99,11 @@ function HomeCast({ characters }: { characters: QuizCatalog['characters'] }) {
   </div>;
 }
 
-function Home({ nav, band, catalog }: {
-  nav: ReactNode; band: BandTheme; catalog: QuizCatalog;
+function Home({ nav, band, characters }: {
+  nav: ReactNode; band: BandTheme; characters: QuizCatalog['characters'];
 }) {
   const { t, language } = useI18n(messages);
-  const roster = band === 'blast' ? [] : catalog.characters.filter(entry => entry.band === band);
+  const roster = band === 'blast' ? [] : characters.filter(entry => entry.band === band);
 
   return <Page title={t('邦一把')} isHome className="home-page" nav={nav}>
     <section className="home-hero" aria-labelledby="home-title">
@@ -119,7 +118,7 @@ function Home({ nav, band, catalog }: {
             <span className="home-roster-name">{localEntryName(entry, language)}</span>
             <span className="home-roster-role">{(entry.instruments ?? []).map(role => t(INSTRUMENT_NAMES[role] ?? role)).join(' · ')}</span>
           </li>)}
-        </ul> : <HomeCast characters={catalog.characters} />}
+        </ul> : <HomeCast characters={characters} />}
       </div>
     </section>
     <nav className="home-modes" aria-label={t('主菜单')}>
@@ -147,8 +146,17 @@ function App() {
   const [route, setRoute] = useState(routeFromLocation);
   const [band, setBandState] = useState(initialBandTheme);
   const setBand = (next: BandTheme) => { setBandState(next); saveBandTheme(next); };
-  const [catalog, setCatalog] = useState<QuizCatalog>();
-  const [dataError, setDataError] = useState(false);
+  const needsCharacters = ['home', 'character', 'daily', 'online'].includes(route.view);
+  const needsSongs = route.view === 'song' || route.view === 'online';
+  const { data: characters, failed: charactersFailed } = useCatalogData(needsCharacters, loadCharacters);
+  const { data: songAssets, failed: songsFailed } = useCatalogData(needsSongs, loadSongAssets);
+  const catalog = useMemo<QuizCatalog>(() => ({
+    characters: characters ?? [],
+    songs: songAssets?.songs ?? { catalog: [] },
+    published: songAssets?.published ?? {},
+  }), [characters, songAssets]);
+  const catalogReady = (!needsCharacters || !!characters) && (!needsSongs || !!songAssets);
+  const dataError = (needsCharacters && charactersFailed) || (needsSongs && songsFailed);
   const [account, setAccount] = useState<Account | null>();
   const [accountError, setAccountError] = useState(false);
   const [sessionCheck, setSessionCheck] = useState<{ account?: Account | null }>({});
@@ -168,18 +176,6 @@ function App() {
     sync();
     viewport.addEventListener('resize', sync);
     return () => viewport.removeEventListener('resize', sync);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      loadAsset<QuizCatalog['characters']>('characters'),
-      loadAsset<QuizCatalog['songs']>('songs'),
-      loadAsset<QuizCatalog['published']>('published-tracks'),
-    ]).then(([characters, songs, published]) => {
-      if (active) setCatalog({ characters, songs, published });
-    }).catch(() => { if (active) setDataError(true); });
-    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -236,19 +232,19 @@ function App() {
   const pickerView = route.view === 'song' || route.view === 'character' ? route.view : undefined;
   const difficulty = route.difficulty ?? 'normal';
   const normalizedPool = normalizedRoutePool(pickerView, route.pool);
-  const activePool = pickerView && normalizedPool && catalog && poolCount(catalog, pickerView, normalizedPool) > 0
+  const activePool = pickerView && normalizedPool && catalogReady && poolCount(catalog, pickerView, normalizedPool) > 0
     ? normalizedPool : undefined;
 
   useEffect(() => {
     const current = routeFromLocation();
-    if (pickerView && catalog && route.pool !== undefined && route.pool !== activePool
+    if (pickerView && catalogReady && route.pool !== undefined && route.pool !== activePool
       && current.view === pickerView && current.pool === route.pool && current.difficulty === route.difficulty) {
       const hash = pickerView === 'song' ? songHash(difficulty, activePool)
         : '#character' + (activePool ? '/' + activePool : '');
       history.replaceState(history.state, '', hash);
       setRoute(routeFromLocation());
     }
-  }, [pickerView, route.pool, route.difficulty, catalog, activePool, difficulty]);
+  }, [pickerView, route.pool, route.difficulty, catalogReady, activePool, difficulty]);
 
   const accountLabel = account?.username ?? t('登录');
   const nav = <>
@@ -258,34 +254,35 @@ function App() {
     <Appearance band={band} onBandChange={setBand} />
     <LanguageMenu />
   </>;
-  if (route.view === 'leaderboard') return <Leaderboard nav={nav} art={cardArt(band, 3)} revision={resultsRevision} />;
+  const loadPage = (page: ReactNode) => <Suspense fallback={<Page title={t('邦一把')} nav={nav}>
+    <p className="page-loading" role="status">{t('正在加载页面…')}</p>
+  </Page>}>{page}</Suspense>;
+  if (route.view === 'home') return <Home nav={nav} band={band} characters={catalog.characters} />;
+  if (route.view === 'leaderboard') return loadPage(<Leaderboard nav={nav} art={cardArt(band, 3)} revision={resultsRevision} />);
   if (route.view === 'solo') return <SoloModeMenu nav={nav} band={band} />;
-  if (route.view !== 'home' && account === undefined) return <Page title={t('邦一把')} nav={nav}>
+  if (account === undefined) return <Page title={t('邦一把')} nav={nav}>
     {accountError ? <p className="notice" role="alert">{t('无法加载登录状态。')}
       <button className="btn btn-secondary btn-sm" type="button" onClick={retrySession}>{t('重试')}</button>
     </p> : <p className="page-loading" role="status">{t('正在加载登录状态…')}</p>}
   </Page>;
-  if (route.view === 'account') return <AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />;
-  if (route.view === 'history') return <HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav}
-    target={route.historyTarget} catalog={catalog} revision={resultsRevision} />;
-  if (!catalog) return <Page title={t('邦一把')} nav={nav} isHome>
+  if (route.view === 'account') return loadPage(<AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />);
+  if (route.view === 'history') return loadPage(<HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav}
+    target={route.historyTarget} revision={resultsRevision} />);
+  if (!catalogReady) return <Page title={t('邦一把')} nav={nav}>
     <p className="page-loading" role="status">{t(dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…')}</p>
   </Page>;
 
   const identity = account?.id ?? 'guest';
-  if (route.view === 'online') return <Online key={identity} {...catalog} accountId={account?.id} nav={nav} />;
-  if (route.view === 'home') {
-    return <Home nav={nav} band={band} catalog={catalog} />;
-  }
-  if (pickerView && !activePool) return <PoolLobby key={pickerView} mode={pickerView} nav={nav}
+  if (route.view === 'online') return loadPage(<Online key={identity} {...catalog} accountId={account?.id} nav={nav} />);
+  if (pickerView && !activePool) return loadPage(<PoolLobby key={pickerView} mode={pickerView} nav={nav}
     countEntries={id => poolCount(catalog, pickerView, id)} characters={catalog.characters}
     initialPool={pickerView === 'character' ? previousCharacterPool(catalog.characters) : 'all'}
     difficulty={difficulty} onDifficultyChange={next => {
       history.replaceState(history.state, '', songHash(next));
       setRoute({ view: 'song', difficulty: next });
-    }} />;
-  return <Solo key={`${identity}/${route.view}/${activePool ?? ''}/${route.difficulty ?? ''}`} {...catalog} account={account ?? null}
-    nav={nav} view={route.view} pool={activePool} difficulty={difficulty} />;
+    }} />);
+  return loadPage(<Solo key={`${identity}/${route.view}/${activePool ?? ''}/${route.difficulty ?? ''}`} {...catalog} account={account ?? null}
+    nav={nav} view={route.view} pool={activePool} difficulty={difficulty} />);
 }
 
 createRoot(document.getElementById('root')!).render(<LanguageProvider><App /></LanguageProvider>);
