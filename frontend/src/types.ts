@@ -20,6 +20,7 @@ export interface Entry {
 }
 
 export type QuizMode = 'character' | 'song';
+export type SongDifficulty = 'normal' | 'veteran';
 export type Track = 'drums' | 'bass' | 'keys' | 'guitar' | 'vocals';
 export type TrackChoice = Track | 'random';
 export type PublishedTracks = Record<string, Partial<Record<Track, string>>>;

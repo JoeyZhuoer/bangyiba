@@ -10,8 +10,10 @@ const sourcePaths = [
   'dist/bands.mjs',
   'dist/daily.mjs',
   'dist/game.mjs',
+  'dist/song-difficulty.mjs',
   'dist/song-pools.mjs',
   'dist/song-search.mjs',
+  'dist/song-weights.mjs',
   'dist/data/',
 ];
 

@@ -14,12 +14,13 @@ import Online from './Online';
 import Solo, { previousCharacterPool } from './Solo';
 import PoolLobby from './SongLobby';
 import { sitePath } from './sitePath';
-import type { QuizCatalog, QuizMode } from './types';
+import { songHash } from './songDifficulty';
+import type { QuizCatalog, QuizMode, SongDifficulty } from './types';
 import './ui/index.css';
 import './ui/account.css';
 
 const ROUTES = ['home', 'character', 'daily', 'song', 'online', 'account', 'leaderboard'] as const;
-type Route = { view: typeof ROUTES[number]; pool?: string };
+type Route = { view: typeof ROUTES[number]; pool?: string; difficulty?: SongDifficulty };
 const SOURCE_REPOSITORY = 'https://github.com/JoeyZhuoer/bangyiba';
 const sourceRevision = import.meta.env.VITE_SOURCE_REVISION;
 const SOURCE = sourceRevision ? `${SOURCE_REPOSITORY}/tree/${sourceRevision}` : SOURCE_REPOSITORY;
@@ -35,12 +36,16 @@ const messages: Messages = {
 };
 
 function routeFromLocation(): Route {
-  const route = location.hash.replace(/^#\/?/, '');
-  const [view] = route.split('/', 1);
-  if (route.length > view.length && (view === 'song' || view === 'character')) {
-    return { view, pool: route.slice(view.length + 1) };
+  const [path, query] = location.hash.replace(/^#\/?/, '').split('?', 2);
+  const [view] = path.split('/', 1);
+  const pool = path.length > view.length ? path.slice(view.length + 1) : undefined;
+  if (view === 'song') {
+    const saved = new URLSearchParams(query).get('difficulty');
+    const difficulty = saved === 'veteran' || (saved === null && pool) ? 'veteran' : 'normal';
+    return { view, pool, difficulty };
   }
-  return { view: ROUTES.find(candidate => candidate === route) ?? 'home' };
+  if (view === 'character' && pool !== undefined) return { view, pool };
+  return { view: ROUTES.find(candidate => candidate === path) ?? 'home' };
 }
 
 function poolCount(catalog: QuizCatalog, mode: QuizMode, pool: string) {
@@ -170,18 +175,21 @@ function App() {
   }
 
   const pickerView = route.view === 'song' || route.view === 'character' ? route.view : undefined;
+  const difficulty = route.difficulty ?? 'normal';
   const normalizedPool = normalizedRoutePool(pickerView, route.pool);
   const activePool = pickerView && normalizedPool && catalog && poolCount(catalog, pickerView, normalizedPool) > 0
     ? normalizedPool : undefined;
 
   useEffect(() => {
-    const currentPath = location.hash.replace(/^#\/?/, '');
+    const current = routeFromLocation();
     if (pickerView && catalog && route.pool !== undefined && route.pool !== activePool
-      && currentPath === pickerView + '/' + route.pool) {
-      history.replaceState(history.state, '', '#' + pickerView + (activePool ? '/' + activePool : ''));
-      setRoute({ view: pickerView, pool: activePool });
+      && current.view === pickerView && current.pool === route.pool && current.difficulty === route.difficulty) {
+      const hash = pickerView === 'song' ? songHash(difficulty, activePool)
+        : '#character' + (activePool ? '/' + activePool : '');
+      history.replaceState(history.state, '', hash);
+      setRoute(routeFromLocation());
     }
-  }, [pickerView, route.pool, catalog, activePool]);
+  }, [pickerView, route.pool, route.difficulty, catalog, activePool, difficulty]);
 
   const accountLabel = account?.username ?? t('登录');
   const nav = <>
@@ -214,9 +222,13 @@ function App() {
   }
   if (pickerView && !activePool) return <PoolLobby key={pickerView} mode={pickerView} nav={nav}
     countEntries={id => poolCount(catalog, pickerView, id)} characters={catalog.characters}
-    initialPool={pickerView === 'character' ? previousCharacterPool(catalog.characters) : 'all'} />;
-  return <Solo key={`${identity}/${route.view}/${activePool ?? ''}`} {...catalog} account={account ?? null}
-    nav={nav} view={route.view} pool={activePool} />;
+    initialPool={pickerView === 'character' ? previousCharacterPool(catalog.characters) : 'all'}
+    difficulty={difficulty} onDifficultyChange={next => {
+      history.replaceState(history.state, '', songHash(next));
+      setRoute({ view: 'song', difficulty: next });
+    }} />;
+  return <Solo key={`${identity}/${route.view}/${activePool ?? ''}/${route.difficulty ?? ''}`} {...catalog} account={account ?? null}
+    nav={nav} view={route.view} pool={activePool} difficulty={difficulty} />;
 }
 
 createRoot(document.getElementById('root')!).render(<LanguageProvider><App /></LanguageProvider>);

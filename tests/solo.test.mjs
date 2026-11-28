@@ -21,7 +21,7 @@ const catalog = {
   },
 };
 
-async function fixture(t) {
+async function fixture(t, testCatalog = catalog) {
   const db = await openLocalD1();
   t.after(() => db.close());
   const account = { id: randomUUID() };
@@ -40,7 +40,7 @@ async function fixture(t) {
   async function post(action, body, user = account) {
     const response = await soloResponse(new Request(`${origin}/api/solo/${action}`, {
       method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
-    }), db, user, catalog, assets, readBody);
+    }), db, user, testCatalog, assets, readBody);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     return { status: response.status, body: await response.json() };
   }
@@ -52,7 +52,7 @@ async function fixture(t) {
     return db.prepare('SELECT quiz_mode, outcome, guesses, correct FROM game_results WHERE account_id = ? AND match_id = ?')
       .bind(account.id, id).all().then(result => result.results);
   }
-  return { db, post, audio, other, result };
+  return { account, db, post, audio, other, result };
 }
 
 function roundOf(response) {
@@ -134,4 +134,55 @@ test('signed-in song rounds gate the ordered stems and skip without counting a g
   assert.equal(lost.answerId, 'drumless');
   assert.deepEqual(lost.feedback, [null, { correct: false, band: 'match', album: 'match', year: 'later' }]);
   assert.deepEqual(await result(initial.id), [{ quiz_mode: 'song', outcome: 'loss', guesses: 1, correct: 0 }]);
+});
+
+test('signed-in song difficulties draw playable songs and resume separately in the same pool', async t => {
+  t.mock.method(crypto, 'getRandomValues', values => values.fill(2 ** 31));
+  const { account, db, post } = await fixture(t, {
+    ...catalog,
+    song: [
+      { id: 'fire-bird', band: 'roselia' },
+      { id: 'no-opening-clip', band: 'roselia' },
+      { id: 'fixture-plain', band: 'roselia' },
+    ],
+    published: {
+      'fire-bird': { drums: './audio/catalog/fire-drums.webm' },
+      'no-opening-clip': { bass: './audio/catalog/partial-bass.webm' },
+      'fixture-plain': { drums: './audio/catalog/plain-drums.webm' },
+    },
+  });
+  const settings = { mode: 'song', pool: 'roselia' };
+  for (const difficulty of [null, '', 'expert', 1, ['normal']]) {
+    assert.deepEqual(await post('start', { ...settings, difficulty }), {
+      status: 400, body: { error: 'invalid_settings' },
+    });
+  }
+
+  const savedId = randomUUID();
+  const oldPayload = { answerId: 'fire-bird', status: 'playing', guesses: [], feedback: [], songTracks: ['drums'] };
+  await db.prepare('INSERT INTO solo_rounds (account_id, quiz_mode, pool, round_id, payload) VALUES (?, ?, ?, ?, ?)')
+    .bind(account.id, 'song', 'all', savedId, JSON.stringify(oldPayload)).run();
+  const saved = roundOf(await post('start', { ...settings, pool: 'all', difficulty: 'veteran' }));
+  assert.equal(saved.id, savedId);
+  assert.equal(saved.difficulty, 'veteran');
+
+  // Legacy requests still read the original pool slot and draw uniformly.
+  const legacy = roundOf(await post('start', settings));
+  const normalSettings = { ...settings, difficulty: 'normal' };
+  const [normal, duplicate] = (await Promise.all([
+    post('start', normalSettings), post('start', normalSettings),
+  ])).map(roundOf);
+  assert.deepEqual(normal, duplicate);
+  assert.equal(normal.difficulty, 'normal');
+  assert.equal(normal.pool, settings.pool);
+  assert.equal(normal.answerId, null);
+  assert.equal(legacy.difficulty, 'veteran');
+  assert.notEqual(normal.id, legacy.id);
+  assert.deepEqual(roundOf(await post('start', { ...settings, difficulty: 'veteran' })), legacy);
+  assert.equal(roundOf(await post('reveal', { roundId: normal.id })).answerId, 'fire-bird');
+  assert.equal(roundOf(await post('reveal', { roundId: legacy.id })).answerId, 'fixture-plain');
+  const next = roundOf(await post('start', { ...normalSettings, newRound: true, previousRoundId: normal.id }));
+  assert.equal(next.difficulty, 'normal');
+  assert.equal(roundOf(await post('reveal', { roundId: next.id })).answerId, 'fixture-plain');
+  assert.equal(roundOf(await post('start', settings)).id, legacy.id);
 });

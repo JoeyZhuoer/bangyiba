@@ -1,5 +1,6 @@
 import { CLIP_LENGTHS, characterComparison, createRound, songComparison } from '../dist/game.mjs';
 import { ORIGINAL_SONG_TRACKS, SONG_CLIP_SECONDS, songTrackOrder, tracksAfterMisses } from '../dist/audio.mjs';
+import { chooseSong, isSongDifficulty } from '../dist/song-difficulty.mjs';
 
 export const ROUND_MS = 120_000;
 export const BETWEEN_ROUNDS_MS = 8_000;
@@ -43,20 +44,29 @@ function songStageTiming(stage, readyPlayerIds, prepareAt) {
   };
 }
 
+function chooseDuelSong(duel, entries, legacySong, random) {
+  const playable = entries.filter(entry => isPlayableSong(entry, legacySong));
+  const drawn = new Set(duel.history.map(({ answerId }) => answerId));
+  const unseen = playable.filter(({ id }) => !drawn.has(id));
+  return chooseSong(unseen.length ? unseen : playable, {
+    difficulty: duel.difficulty ?? 'veteran', previousId: duel.round?.answerId, random,
+  });
+}
+
 function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.round?.track)) {
-  const candidates = duel.mode === 'song' ? entries.filter(entry => isPlayableSong(entry, legacySong)) : entries;
-  const target = createRound(candidates, duel.round?.answerId, random);
-  if (!target) throw new RangeError('Cannot start a duel without a playable answer');
+  const songMode = duel.mode === 'song';
+  const song = songMode ? chooseDuelSong(duel, entries, legacySong, random) : null;
+  const answerId = songMode ? song?.id : createRound(entries, duel.round?.answerId, random)?.answerId;
+  if (!answerId) throw new RangeError('Cannot start a duel without a playable answer');
 
   let track = null;
   let availableTracks;
-  if (duel.mode === 'song') {
-    const answer = candidates.find(entry => entry.id === target.answerId);
+  if (song) {
     if (legacySong) {
-      const tracks = LEGACY_SINGLE_TRACKS.filter(track => answer.tracks[track]);
+      const tracks = LEGACY_SINGLE_TRACKS.filter(track => song.tracks[track]);
       track = tracks[Math.floor(random() * tracks.length)];
     } else {
-      availableTracks = songTrackOrder(answer.openingTrack).filter(track => answer.tracks[track]);
+      availableTracks = songTrackOrder(song.openingTrack).filter(track => song.tracks[track]);
     }
   }
 
@@ -69,7 +79,7 @@ function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.
     round: {
       number: (duel.round?.number ?? 0) + 1,
       status: 'playing',
-      answerId: target.answerId,
+      answerId,
       track,
       ...(availableTracks && { availableTracks }),
       ...timing,
@@ -83,8 +93,9 @@ function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.
   };
 }
 
-export function createDuel({ mode, bestOf, players, entries, now, random = Math.random, legacySong = false }) {
+export function createDuel({ mode, bestOf, players, entries, now, difficulty = 'veteran', random = Math.random, legacySong = false }) {
   if (!['character', 'song'].includes(mode)) throw new RangeError('Unknown duel mode');
+  if (mode === 'song' && !isSongDifficulty(difficulty)) throw new RangeError('Unknown song difficulty');
   if (!BEST_OF_OPTIONS.includes(bestOf)) throw new RangeError('Unsupported duel series length');
   if (players.length !== 2 || players.some(player => !player.id) || players[0].id === players[1].id) {
     throw new RangeError('A duel requires two distinct players');
@@ -93,6 +104,7 @@ export function createDuel({ mode, bestOf, players, entries, now, random = Math.
 
   const duel = {
     mode,
+    ...(mode === 'song' && { difficulty }),
     bestOf,
     players: players.map(({ id, name }) => ({ id, name, score: 0 })),
     winnerId: null,
@@ -291,6 +303,7 @@ export function duelView(duel, { playerId }) {
 
   return {
     mode, bestOf, status, winnerId, reason,
+    ...(mode === 'song' && { difficulty: duel.difficulty ?? 'veteran' }),
     players: players.map(player => ({ ...player })),
     round: view,
     history: duel.history.map(({ guesses, ...result }) => {

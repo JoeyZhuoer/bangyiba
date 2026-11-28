@@ -1,11 +1,14 @@
 import { publishedTrackPath, songTrackPaths, tracksAfterMisses } from '../dist/audio.mjs';
 import { characterComparison, createRound, revealRound, skipSongGuess, songComparison, submitGuess } from '../dist/game.mjs';
+import { chooseSong, isSongDifficulty } from '../dist/song-difficulty.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, songPoolEntries } from '../dist/song-pools.mjs';
 
 const PREFIX = '/api/solo/';
 const ROUND_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const CHARACTER_ATTEMPTS = 6;
 const MAX_RETRIES = 6;
+// Store the weighted round beside the legacy uniform round in the existing pool key.
+const NORMAL_POOL_PREFIX = 'normal:';
 
 class SoloError extends Error {
   constructor(code, status = 400) {
@@ -23,43 +26,60 @@ function validateRoundId(id) {
 }
 
 function roundRecord(row) {
-  return row && {
-    id: row.round_id, mode: row.quiz_mode, pool: row.pool, revision: row.revision, state: JSON.parse(row.payload),
+  if (!row) return row;
+  const mode = row.quiz_mode;
+  const normal = mode === 'song' && row.pool.startsWith(NORMAL_POOL_PREFIX);
+  return {
+    id: row.round_id, mode, pool: normal ? row.pool.slice(NORMAL_POOL_PREFIX.length) : row.pool,
+    ...(mode === 'song' && { difficulty: normal ? 'normal' : 'veteran' }),
+    revision: row.revision, state: JSON.parse(row.payload),
   };
 }
 
 function roundView(record) {
-  const { id, mode, pool, state } = record;
+  const { id, mode, pool, difficulty, state } = record;
   const { answerId, status, guesses, feedback, songTracks } = state;
-  return { round: { id, mode, pool, status, guesses, feedback, songTracks, answerId: status === 'playing' ? null : answerId } };
+  return { round: {
+    id, mode, pool, ...(mode === 'song' && { difficulty }), status, guesses, feedback, songTracks,
+    answerId: status === 'playing' ? null : answerId,
+  } };
 }
 
 function quizEntries(catalog, mode, pool) {
   return mode === 'song' ? songPoolEntries(catalog.song, pool) : characterPoolEntries(catalog.character, pool);
 }
 
-function chooseRound(entries, published, mode, previousAnswer) {
-  const candidates = mode === 'song' ? entries.flatMap(entry => {
-    const tracks = songTrackPaths(published, entry.id, entry.openingTrack);
-    return tracks ? [{ id: entry.id, songTracks: Object.keys(tracks) }] : [];
-  }) : entries;
+function chooseRound(entries, published, mode, difficulty, previousId) {
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
-  const state = createRound(candidates, previousAnswer, random);
-  if (!state) throw new SoloError(mode === 'song' ? 'no_song_tracks' : 'no_characters', 409);
-  const answer = candidates.find(entry => entry.id === state.answerId);
-  return { ...state, feedback: [], songTracks: answer.songTracks ?? [] };
+  if (mode === 'character') {
+    const state = createRound(entries, previousId, random);
+    if (!state) throw new SoloError('no_characters', 409);
+    return { ...state, feedback: [], songTracks: [] };
+  }
+  const candidates = entries.flatMap(entry => {
+    const tracks = songTrackPaths(published, entry.id, entry.openingTrack);
+    return tracks ? [{ id: entry.id, band: entry.band, songTracks: Object.keys(tracks) }] : [];
+  });
+  const answer = chooseSong(candidates, { difficulty, previousId, random });
+  if (!answer) throw new SoloError('no_song_tracks', 409);
+  return { answerId: answer.id, status: 'playing', guesses: [], feedback: [], songTracks: answer.songTracks };
 }
 
-async function startRound(db, accountId, catalog, { mode, pool: requestedPool, newRound, previousRoundId }) {
+async function startRound(db, accountId, catalog, {
+  mode, pool: requestedPool, difficulty: requestedDifficulty, newRound, previousRoundId,
+}) {
   if (mode !== 'character' && mode !== 'song') throw new SoloError('invalid_settings');
+  const difficulty = mode === 'song' ? requestedDifficulty : undefined;
+  if (difficulty !== undefined && !isSongDifficulty(difficulty)) throw new SoloError('invalid_settings');
   const pool = (mode === 'song' ? normalizeSongPool : normalizeCharacterPool)(requestedPool ?? 'all');
   if (!pool || (newRound !== undefined && typeof newRound !== 'boolean')) throw new SoloError('invalid_settings');
   if (newRound) validateRoundId(previousRoundId);
+  const storedPool = difficulty === 'normal' ? NORMAL_POOL_PREFIX + pool : pool;
   const entries = quizEntries(catalog, mode, pool);
   for (let retry = 0; retry < MAX_RETRIES; retry++) {
     const current = roundRecord(await db.prepare(
       'SELECT round_id, quiz_mode, pool, revision, payload FROM solo_rounds WHERE account_id = ? AND quiz_mode = ? AND pool = ?',
-    ).bind(accountId, mode, pool).first());
+    ).bind(accountId, mode, storedPool).first());
     if (current) {
       const { state } = current;
       const mayAdvance = newRound && current.id === previousRoundId && state.status !== 'playing';
@@ -68,14 +88,16 @@ async function startRound(db, accountId, catalog, { mode, pool: requestedPool, n
       throw new SoloError('round_not_found', 404);
     }
     const id = crypto.randomUUID();
-    const state = chooseRound(entries, catalog.published, mode, current?.state.answerId);
+    const state = chooseRound(entries, catalog.published, mode, difficulty ?? 'veteran', current?.state.answerId);
     const payload = JSON.stringify(state);
     const write = current
       ? db.prepare('UPDATE solo_rounds SET round_id = ?, revision = 0, payload = ? WHERE account_id = ? AND round_id = ? AND revision = ?')
         .bind(id, payload, accountId, current.id, current.revision)
       : db.prepare('INSERT INTO solo_rounds (account_id, quiz_mode, pool, round_id, payload) VALUES (?, ?, ?, ?, ?) ON CONFLICT (account_id, quiz_mode, pool) DO NOTHING')
-        .bind(accountId, mode, pool, id, payload);
-    if ((await write.run()).meta.changes) return roundView({ id, mode, pool, state });
+        .bind(accountId, mode, storedPool, id, payload);
+    if ((await write.run()).meta.changes) return roundView({
+      id, mode, pool, difficulty: difficulty ?? 'veteran', state,
+    });
   }
   throw new SoloError('please_retry', 409);
 }

@@ -1,4 +1,5 @@
 import { ORIGINAL_SONG_TRACKS, publishedTrackPath, songTrackPaths } from '../dist/audio.mjs';
+import { isSongDifficulty } from '../dist/song-difficulty.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, songPoolEntries } from '../dist/song-pools.mjs';
 import { accountFor, accountResponse, isSameOriginMutation, matchComparison } from './accounts.mjs';
 import {
@@ -117,7 +118,14 @@ function validateEntries(mode, entries, legacySong) {
   }
 }
 
-function settings(body, catalog) {
+function requestedDifficulty({ mode, difficulty }) {
+  if (mode !== 'song') return undefined;
+  if (difficulty === undefined) return 'veteran';
+  if (!isSongDifficulty(difficulty)) throw new ApiError('invalid_settings');
+  return difficulty;
+}
+
+function settings(body, catalog, difficulty) {
   const { mode, bestOf } = body;
   if (!['character', 'song'].includes(mode) || !BEST_OF_OPTIONS.includes(bestOf)) throw new ApiError('invalid_settings');
   // Accept the old client's setting while starting new song rooms with the same track stages.
@@ -130,7 +138,7 @@ function settings(body, catalog) {
   if (!pool) throw new ApiError('invalid_settings');
   const entries = playEntries(catalog, mode, track, pool);
   validateEntries(mode, entries);
-  return { mode, bestOf, track, pool, entries };
+  return { mode, bestOf, track, pool, difficulty };
 }
 
 function newPlayer(id, index) {
@@ -140,6 +148,7 @@ function newPlayer(id, index) {
 function newRoom(options, players) {
   return {
     code: roomCode(), mode: options.mode, bestOf: options.bestOf, track: options.track, pool: options.pool,
+    ...(options.mode === 'song' && { difficulty: options.difficulty }),
     resultId: crypto.randomUUID(), hostId: players[0].id, players, duel: null,
   };
 }
@@ -148,6 +157,7 @@ function present(room, playerId) {
   const pool = room.pool ?? 'all';
   const view = room.duel ? duelView(room.duel, { playerId }) : {
     mode: room.mode, status: 'waiting', bestOf: room.bestOf, winnerId: null, round: null,
+    ...(room.mode === 'song' && { difficulty: room.difficulty ?? 'veteran' }),
     history: [], players: room.players.map(player => ({ ...player, score: 0 })),
   };
   return { room: {
@@ -162,9 +172,10 @@ function uniqueConflict(error) {
 }
 
 async function create(store, playerId, body, catalog, now) {
+  const difficulty = requestedDifficulty(body);
   const active = await store.active(playerId, now);
   if (active) return present(active.room, playerId);
-  const options = settings(body, catalog);
+  const options = settings(body, catalog, difficulty);
   await store.releaseExpiredMembership(playerId, now);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const room = newRoom(options, [newPlayer(playerId, 1)]);
@@ -203,12 +214,15 @@ async function join(store, playerId, code, now) {
 }
 
 async function match(store, playerId, body, catalog, now) {
+  const difficulty = requestedDifficulty(body);
   const active = await store.active(playerId, now);
   if (active) return present(active.room, playerId);
-  const options = settings(body, catalog);
-  // Keep matching existing all-character queue records with the original key.
+  const options = settings(body, catalog, difficulty);
+  // Preserve existing character and uniform song queue keys.
   const matchPool = options.mode === 'character' && options.pool === 'all' ? 'random' : options.pool;
-  const key = [options.mode, options.bestOf, matchPool].join('/');
+  const matchKey = [options.mode, options.bestOf, matchPool];
+  if (options.difficulty === 'normal') matchKey.push('normal');
+  const key = matchKey.join('/');
   await store.releaseExpiredMembership(playerId, now);
   await store.enqueue(playerId, key, now);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
@@ -243,6 +257,7 @@ function setWaitingAction(action, room, playerId, opts) {
   validateEntries(room.mode, opts.entries, opts.legacySong);
   return { ...room, intro: undefined, duel: createDuel({
     ...opts, now: autoStartAt ?? opts.now, mode: room.mode, bestOf: room.bestOf, players: room.players,
+    difficulty: room.difficulty,
   }) };
 }
 

@@ -13,18 +13,20 @@ import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import AnswerOverlay from './components/AnswerOverlay';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
 import ChoiceCard from './components/ChoiceCard';
+import SongDifficultyPicker from './components/SongDifficultyPicker';
 import SongPoolPicker from './components/SongPoolPicker';
 import { formatPercent } from './Account';
 import { localBandName, localEntryName, localPoolName, useI18n, type Language, type Translator } from './i18n';
 import { ONLINE_MESSAGES } from './onlineMessages';
 import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type CharacterFeedback } from './characterClues';
 import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS, type SongFeedback } from './songClues';
+import { SONG_DIFFICULTY_LABELS } from './songDifficulty';
 import { sitePath } from './sitePath';
-import type { Entry, QuizCatalog, QuizMode as Mode, Track } from './types';
+import type { Entry, QuizCatalog, QuizMode as Mode, SongDifficulty, Track } from './types';
 import { ClipPlayer, TRACKS } from '../../dist/audio.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount, SONG_POOLS, songPoolEntries } from '../../dist/song-pools.mjs';
 
-type Settings = { mode: Mode; bestOf: number; pool: string };
+type Settings = { mode: Mode; bestOf: number; pool: string; difficulty?: SongDifficulty };
 type Session = { token: string; code: string; queue: Settings | null; queueStarted: number | null };
 type Guess = { entryId: string | null; feedback: Partial<CharacterFeedback> | Partial<SongFeedback> };
 type Person = { id: string; name: string; score: number };
@@ -99,7 +101,10 @@ function storedSession(storageKey: string, signedIn: boolean): Session {
   try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}') ?? {}; } catch { /* Continue with a new session. */ }
   const savedPool = saved.queue?.pool ?? 'all';
   const pool = saved.queue?.mode === 'character' ? normalizeCharacterPool(savedPool) : normalizeSongPool(savedPool);
-  const queue = saved.queue && pool ? { ...saved.queue, pool } : null;
+  const queue = saved.queue && pool ? {
+    ...saved.queue, pool,
+    difficulty: saved.queue.mode === 'song' ? (saved.queue.difficulty === 'normal' ? 'normal' : 'veteran') : undefined,
+  } : null;
   return {
     token: signedIn ? '' : saved.token || createToken(),
     code: saved.code && ROOM_CODE.test(saved.code) ? saved.code : '',
@@ -317,6 +322,8 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const [bestOf, setBestOf] = useState(() => session.queue?.bestOf ?? 3);
   const [characterPool, setCharacterPool] = useState<string | null>(() => session.queue?.mode === 'character' ? session.queue.pool : 'all');
   const [songPool, setSongPool] = useState<string | null>(() => session.queue?.mode === 'song' ? session.queue.pool : 'all');
+  const [difficulty, setDifficulty] = useState<SongDifficulty>(() => session.queue?.mode === 'song'
+    ? session.queue.difficulty ?? 'veteran' : 'normal');
   const [room, setRoom] = useState<Room | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -585,7 +592,6 @@ export default function Online({ characters, songs, published, nav, accountId }:
     room?.mode === 'song' ? songPoolEntries(songs.catalog, room.pool ?? 'all')
       : characterPoolEntries(characters, room?.pool ?? 'all')
   ), [characters, room?.mode, room?.pool, songs.catalog]);
-  const poolName = room && localPoolName(room.pool ?? 'all', room.mode, language);
   const entriesById = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries]);
   const columns = room?.mode === 'song' ? SONG_COLUMNS : CHARACTER_COLUMNS;
   const answer = activeRound?.answerId ? entriesById.get(activeRound.answerId) : undefined;
@@ -599,7 +605,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const songCount = songPool ? playableSongCount(songs.catalog, published, songPool) : 0;
   const pool = mode === 'character' ? (characterPool && countCharacters(characterPool) > 0 ? characterPool : null)
     : (songCount > 0 ? songPool : null);
-  const settings: Settings | null = pool ? { mode, bestOf, pool } : null;
+  const settings: Settings | null = pool ? { mode, bestOf, pool, difficulty: mode === 'song' ? difficulty : undefined } : null;
   const alreadyReady = Boolean(room && activeRound?.readyPlayerIds.includes(room.selfId));
   const outcome = room && activeRound ? (
     (phase === 'finished' ? room.winnerId : activeRound.winnerId) === room.selfId ? '你赢了' :
@@ -718,10 +724,13 @@ export default function Online({ characters, songs, published, nav, accountId }:
   );
 
   const isHost = Boolean(room && room.hostId === room.selfId);
-  const settingsLine = room ? [
-    t(MODES[room.mode]), `BO${room.bestOf}`, poolName,
-    room.mode === 'song' && room.track ? t(room.track === 'random' ? '随机音轨' : TRACKS[room.track]) : '',
-  ].filter((item): item is string => Boolean(item)) : [];
+  const settingsSummary = (item: Settings) => [
+    t(MODES[item.mode]), `BO${item.bestOf}`, localPoolName(item.pool ?? 'all', item.mode, language),
+    ...(item.mode === 'song' ? [t(SONG_DIFFICULTY_LABELS[item.difficulty ?? 'veteran'])] : []),
+  ];
+  const roomSummary = room ? settingsSummary(room) : [];
+  const settingsLine = room?.mode === 'song' && room.track
+    ? [...roomSummary, t(room.track === 'random' ? '随机音轨' : TRACKS[room.track])] : roomSummary;
   const winsNeeded = room ? Math.ceil(room.bestOf / 2) : 0;
   const waitingDock = room && waiting && intro?.autoStartAt == null && (
     <div className="dock-actions">
@@ -781,17 +790,20 @@ export default function Online({ characters, songs, published, nav, accountId }:
                   meta={hasSongTracks ? undefined : t('音轨准备中')} />
               </div>
             </fieldset>
-            <fieldset className="picker-section" disabled={busy}>
-              <legend>{t('赛制')}</legend>
-              <div className="segmented bo-switch">
-                {BO_OPTIONS.map(option => (
-                  <label key={option}>
-                    <input type="radio" name="online-bo" value={option} checked={bestOf === option} onChange={() => setBestOf(option)} />
-                    BO{option}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <div>
+              <fieldset className="picker-section" disabled={busy}>
+                <legend>{t('赛制')}</legend>
+                <div className="segmented bo-switch">
+                  {BO_OPTIONS.map(option => (
+                    <label key={option}>
+                      <input type="radio" name="online-bo" value={option} checked={bestOf === option} onChange={() => setBestOf(option)} />
+                      BO{option}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {mode === 'song' && <SongDifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />}
+            </div>
           </div>
           <fieldset className="picker-section" disabled={busy}>
             <legend>{t(mode === 'character' ? '角色池' : '曲池')}</legend>
@@ -806,7 +818,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
           <div className="queue-pulse" aria-hidden="true"><Swords size={30} /></div>
           <h2 id="queue-title" role="status">{t('正在匹配对手…')}</h2>
           <p className="queue-settings">
-            {t(MODES[session.queue.mode])} · BO{session.queue.bestOf} · {localPoolName(session.queue.pool, session.queue.mode, language)}
+            {settingsSummary(session.queue).join(' · ')}
           </p>
           <p className="queue-elapsed">{t('已等待')} <QueueElapsed startedAt={session.queueStarted ?? Date.now()} /></p>
           <button ref={cancelButton} type="button" className="btn btn-secondary" disabled={busy} onClick={() => void cancelMatch()}>{t('取消匹配')}</button>
@@ -868,7 +880,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
             })}
             <div className="score-round">
               <strong>{t('第 {number} 局', { number: activeRound.number })}</strong>
-              <span className="muted">{settingsLine.slice(0, 3).join(' · ')}</span>
+              <span className="muted">{roomSummary.join(' · ')}</span>
             </div>
           </div>
           {room.mode === 'song' && playing && (

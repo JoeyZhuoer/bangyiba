@@ -1,11 +1,12 @@
 import { AudioLines, CalendarDays, Layers3, Lightbulb, Play, RotateCcw, Square, Target } from 'lucide-react';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   characterComparison, createRound, revealRound, skipSongGuess, songComparison, submitGuess,
 } from '../../dist/game.mjs';
 import { ClipPlayer, ORIGINAL_SONG_TRACKS, songTrackOrder, songTrackPaths, SONG_CLIP_SECONDS, SONG_TRACK_ORDER, TRACKS, tracksAfterMisses } from '../../dist/audio.mjs';
 import { BAND_NAMES } from '../../dist/bands.mjs';
 import { dailyKey, newDailyRound } from '../../dist/daily.mjs';
+import { chooseSong } from '../../dist/song-difficulty.mjs';
 import { characterPoolEntries, songPoolEntries } from '../../dist/song-pools.mjs';
 import type { Account } from './Account';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
@@ -18,7 +19,8 @@ import TrackLadder from './components/TrackLadder';
 import Page from './components/Page';
 import { localBandName, localEntryName, useI18n, type Messages } from './i18n';
 import { sitePath } from './sitePath';
-import type { Entry, QuizCatalog, Track } from './types';
+import { songHash, SONG_DIFFICULTY_LABELS } from './songDifficulty';
+import type { Entry, QuizCatalog, SongDifficulty, Track } from './types';
 
 type SoloView = 'character' | 'daily' | 'song';
 type Round = {
@@ -26,6 +28,7 @@ type Round = {
   answerId: string | null;
   guesses: (string | null)[];
   status: 'playing' | 'won' | 'lost' | 'revealed';
+  difficulty?: SongDifficulty;
   songTracks?: readonly Track[];
   feedback?: (CharacterFeedback | SongFeedback | null)[];
 };
@@ -67,12 +70,13 @@ class RoundRequestError extends Error {
   }
 }
 
-async function accountRound(action: string, body: object, signal?: AbortSignal): Promise<Round> {
+async function accountRound(action: string, body: object, difficulty?: SongDifficulty, signal?: AbortSignal): Promise<Round> {
   const response = await fetch(sitePath(`api/solo/${action}`), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.round) throw new RoundRequestError(result.error);
+  if (difficulty && (result.round.difficulty ?? 'veteran') !== difficulty) throw new RoundRequestError();
   return result.round;
 }
 
@@ -108,43 +112,50 @@ function characterRounds(saved: ReturnType<typeof readState>, characters: Entry[
   return rounds[pool] ? rounds : { ...rounds, [pool]: saved.character };
 }
 
-function newRound(view: SoloView, entries: Entry[], published: QuizCatalog['published'], date: string, previousId?: string) {
+function songRoundKey(pool: string, difficulty: SongDifficulty) {
+  // Preserve the original pool slots for the previously uniform song rounds.
+  return difficulty === 'veteran' ? pool : difficulty + '/' + pool;
+}
+
+function newRound(view: SoloView, entries: Entry[], published: QuizCatalog['published'], date: string, difficulty: SongDifficulty, previousId?: string) {
   if (view === 'daily') return newDailyRound(entries, date) as Round | null;
   if (view !== 'song') return createRound(entries, previousId) as Round | null;
 
   const playable = entries.flatMap(entry => {
     const paths = songTrackPaths(published, entry.id, entry.openingTrack);
-    return paths ? [{ id: entry.id, tracks: Object.keys(paths) as Track[] }] : [];
+    return paths ? [{ ...entry, tracks: Object.keys(paths) as Track[] }] : [];
   });
-  const round = createRound(playable, previousId) as Round | null;
-  return round && { ...round, songTracks: playable.find(entry => entry.id === round.answerId)!.tracks };
+  const answer = chooseSong(playable, { difficulty, previousId });
+  return answer ? { answerId: answer.id, guesses: [], status: 'playing', songTracks: answer.tracks, difficulty } as Round : null;
 }
 
-function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog['published'], pool: string, characters: Entry[]): SoloState {
+function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog['published'], pool: string, characters: Entry[], difficulty: SongDifficulty): SoloState {
   const saved = readState();
   const rounds = view === 'character' ? characterRounds(saved, characters) : savedRounds(saved, 'songPools');
-  const legacySong = pool === 'all' ? saved.song : null;
-  const round: Round | null = (view === 'daily' ? saved.daily : rounds[pool] ?? (view === 'song' ? legacySong : null)) ?? null;
+  const roundKey = view === 'song' ? songRoundKey(pool, difficulty) : pool;
+  const legacySong = view === 'song' && difficulty === 'veteran' && pool === 'all' ? saved.song : null;
+  const round: Round | null = (view === 'daily' ? saved.daily : rounds[roundKey] ?? legacySong) ?? null;
   const state: SoloState = { round, date: dailyKey() };
   const answer = entries.find(entry => entry.id === round?.answerId);
   const limit = view === 'song' ? (round?.songTracks ? SONG_TRACK_ORDER.length : LEGACY_SONG_ATTEMPTS) : 6;
   const guessedIds = Array.isArray(round?.guesses) ? round.guesses.filter(id => id !== null) : [];
   const isValid = answer && round && Array.isArray(round.guesses)
     && ['playing', 'won', 'lost', 'revealed'].includes(round.status)
+    && (view !== 'song' || (round.difficulty ?? 'veteran') === difficulty)
     && round.guesses.length <= limit
     && (round.status !== 'playing' || round.guesses.length < limit)
     && new Set(guessedIds).size === guessedIds.length
     && round.guesses.every(id => (id === null && view === 'song') || entries.some(entry => entry.id === id))
     && (view !== 'daily' || (saved.dailyDate === state.date && newDailyRound(entries, state.date)?.answerId === round.answerId));
   if (!isValid) {
-    state.round = newRound(view, entries, published, state.date, round?.answerId ?? undefined);
+    state.round = newRound(view, entries, published, state.date, difficulty, round?.answerId ?? undefined);
   } else if (view === 'song') {
     const paths = songTrackPaths(published, round.answerId, answer.openingTrack);
     const priorTracks = round.songTracks;
     const previousOpening = Array.isArray(priorTracks) ? priorTracks[0] ?? 'drums' : 'drums';
     const openingTrack = answer.openingTrack ?? 'drums';
     if (round.status === 'playing' && previousOpening !== openingTrack) {
-      return { ...state, round: newRound(view, entries, published, state.date, round.answerId ?? undefined) };
+      return { ...state, round: newRound(view, entries, published, state.date, difficulty, round.answerId ?? undefined) };
     }
     const savedTracks = Array.isArray(priorTracks)
       ? (songTrackOrder(previousOpening) as readonly Track[]).filter(track => priorTracks.includes(track)) : [];
@@ -154,8 +165,8 @@ function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog[
     const songTracks = savedTracks.length ? savedTracks : fallbackTracks as readonly Track[];
     const status = round.status === 'playing' && round.guesses.length >= songTracks.length ? 'lost' : round.status;
     state.round = status === 'playing' && !songTracks.every(track => paths?.[track])
-      ? newRound(view, entries, published, state.date, round.answerId ?? undefined)
-      : { answerId: round.answerId, guesses: round.guesses, status, songTracks };
+      ? newRound(view, entries, published, state.date, difficulty, round.answerId ?? undefined)
+      : { answerId: round.answerId, guesses: round.guesses, status, songTracks, difficulty };
   }
   return state;
 }
@@ -224,15 +235,17 @@ function SongClip({ paths, tracks, settled }: { paths: string[] | null; tracks: 
   </div>;
 }
 
-export default function Solo({ view, characters, songs, published, nav, pool = 'all', account }: QuizCatalog & {
-  view: SoloView; nav: ReactNode; pool?: string; account?: Account | null;
+export default function Solo({ view, characters, songs, published, nav, pool = 'all', account, difficulty }: QuizCatalog & {
+  view: SoloView; nav: ReactNode; pool?: string; account?: Account | null; difficulty: SongDifficulty;
 }) {
   const { t, language } = useI18n(messages);
   const tracked = Boolean(account && view !== 'daily');
+  const songDifficulty = view === 'song' ? difficulty : undefined;
+  const startSettings = useMemo(() => ({ mode: view, pool, difficulty: songDifficulty }), [view, pool, songDifficulty]);
   const entries: Entry[] = view === 'song' ? songPoolEntries(songs.catalog, pool)
     : view === 'character' ? characterPoolEntries(characters, pool) : characters;
   const [state, setState] = useState<SoloState>(() => tracked ? { round: null, date: dailyKey() }
-    : restoredState(view, entries, published, pool, characters));
+    : restoredState(view, entries, published, pool, characters, difficulty));
   const [loadAttempt, retryLoad] = useState(0);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -253,21 +266,21 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     if (!tracked) return;
     const request = new AbortController();
     setNotice('');
-    accountRound('start', { mode: view, pool }, request.signal).then(round => {
+    accountRound('start', startSettings, songDifficulty, request.signal).then(round => {
       if (!request.signal.aborted) setState(current => ({ ...current, round }));
     }).catch(error => {
       if (!request.signal.aborted) setNotice(error.message);
     });
     return () => request.abort();
-  }, [loadAttempt, pool, tracked, view]);
+  }, [loadAttempt, startSettings, songDifficulty, tracked]);
 
   useEffect(() => {
     if (tracked) return;
     if (view === 'song' && !state.round) return;
     const saved = readState();
     if (view === 'song') {
-      saved.songPools = { ...savedRounds(saved, 'songPools'), [pool]: state.round };
-      if (pool === 'all') {
+      saved.songPools = { ...savedRounds(saved, 'songPools'), [songRoundKey(pool, difficulty)]: state.round };
+      if (pool === 'all' && difficulty === 'veteran') {
         delete saved.song;
         delete saved.track;
       }
@@ -280,7 +293,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       saved.dailyDate = state.date;
     }
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch { /* Play still works. */ }
-  }, [state, view, pool, characters, tracked]);
+  }, [state, view, pool, characters, tracked, difficulty]);
 
   useEffect(() => {
     if (animate) boardEnd.current?.scrollIntoView({ block: 'nearest' });
@@ -292,13 +305,13 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     setBusy(true);
     setNotice('');
     try {
-      const next = await accountRound(action, data);
+      const next = await accountRound(action, data, songDifficulty);
       setState(current => ({ ...current, round: next }));
       return next;
     } catch (error) {
       if (error instanceof RoundRequestError && error.code === 'round_not_found' && action !== 'start') {
         try {
-          const latest = await accountRound('start', { mode: view, pool });
+          const latest = await accountRound('start', startSettings, songDifficulty);
           setState(current => ({ ...current, round: latest }));
           setNotice('已同步到最新一题。');
         } catch (reloadError) {
@@ -320,9 +333,9 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       return;
     }
     if (tracked && round?.id) {
-      if (!await updateAccountRound('start', { mode: view, pool, newRound: true, previousRoundId: round.id })) return;
+      if (!await updateAccountRound('start', { ...startSettings, newRound: true, previousRoundId: round.id })) return;
     } else {
-      setState({ ...state, round: newRound(view, entries, published, state.date, round?.answerId ?? undefined) });
+      setState({ ...state, round: newRound(view, entries, published, state.date, difficulty, round?.answerId ?? undefined) });
     }
     setOverlay(false);
     setAnimate(false);
@@ -385,8 +398,9 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     ? tracks.map(track => sitePath(`api/solo/audio?${new URLSearchParams({ round: round.id!, track })}`))
     : stems && tracks.every(track => stems[track]) ? tracks.map(track => sitePath(stems[track])) : null;
 
+  const poolHref = view === 'song' ? songHash(difficulty) : '#' + view;
   const actions = <>
-    {view !== 'daily' && <a href={'#' + view} className="btn btn-ghost btn-sm"
+    {view !== 'daily' && <a href={poolHref} className="btn btn-ghost btn-sm"
       aria-label={t(view === 'song' ? '返回曲池选择' : '返回角色题库选择')} title={t(view === 'song' ? '曲池' : '题库')}>
       <Layers3 size={16} aria-hidden="true" /><span className="btn-text">{t(view === 'song' ? '曲池' : '题库')}</span>
     </a>}
@@ -403,13 +417,14 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       })}
     </span>
     <span role="status" className="guess-count">{t(gameOver ? '已猜 {count} 次' : '剩余 {count} 次', { count: gameOver ? round.guesses.length : remaining })}</span>
+    {songDifficulty && <span className="status-date">{t(SONG_DIFFICULTY_LABELS[songDifficulty])}</span>}
     {view === 'daily' && <time dateTime={state.date} className="status-date">{state.date}</time>}
   </>;
 
   const next = view === 'daily' ? '返回首页' : '下一题';
   const dock = round && (gameOver
     ? <div className="dock-actions dock-actions-center">
-      {view !== 'daily' && <a className="btn btn-lg btn-secondary" href={'#' + view}><Layers3 size={18} aria-hidden="true" />{t(view === 'song' ? '换曲池' : '换题库')}</a>}
+      {view !== 'daily' && <a className="btn btn-lg btn-secondary" href={poolHref}><Layers3 size={18} aria-hidden="true" />{t(view === 'song' ? '换曲池' : '换题库')}</a>}
       <button className="btn btn-lg btn-primary" type="button" onClick={() => restart()} disabled={busy}>
         <RotateCcw size={18} aria-hidden="true" />{t(next)}
       </button>

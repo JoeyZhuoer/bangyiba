@@ -4,9 +4,11 @@ import { type ReactNode, useState } from 'react';
 import { normalizeCharacterPool, normalizeSongPool, SONG_POOLS } from '../../dist/song-pools.mjs';
 import Page from './components/Page';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
+import SongDifficultyPicker from './components/SongDifficultyPicker';
 import SongPoolPicker from './components/SongPoolPicker';
 import { useI18n, type Messages } from './i18n';
-import type { Entry, QuizMode } from './types';
+import { songHash } from './songDifficulty';
+import type { Entry, QuizMode, SongDifficulty } from './types';
 
 const POOL_KEYS = { song: 'bangyiba.songPool', character: 'bangyiba.characterPool' };
 const messages: Messages = {
@@ -24,12 +26,14 @@ function savedPool(mode: QuizMode, initialPool: string): string | null {
   } catch { return initialPool; }
 }
 
-export default function PoolLobby({ mode, countEntries, initialPool, characters, nav }: {
+export default function PoolLobby({ mode, countEntries, initialPool, characters, nav, difficulty, onDifficultyChange }: {
   mode: QuizMode;
   countEntries: (id: string) => number;
   initialPool: string;
   characters: readonly Entry[];
   nav: ReactNode;
+  difficulty: SongDifficulty;
+  onDifficultyChange: (difficulty: SongDifficulty) => void;
 }) {
   const { t } = useI18n(messages);
   const isCharacter = mode === 'character';
@@ -47,7 +51,7 @@ export default function PoolLobby({ mode, countEntries, initialPool, characters,
   const start = () => {
     if (selectedPool) {
       choose(selectedPool);
-      location.hash = mode + '/' + selectedPool;
+      location.hash = isCharacter ? 'character/' + selectedPool : songHash(difficulty, selectedPool);
     }
   };
 
@@ -69,6 +73,7 @@ export default function PoolLobby({ mode, countEntries, initialPool, characters,
       <header className="picker-intro">
         <h2>{t(isCharacter ? '选择角色题库' : '选择曲池')}</h2>
       </header>
+      {!isCharacter && <SongDifficultyPicker value={difficulty} onChange={onDifficultyChange} />}
       {isCharacter
         ? <CharacterPoolPicker pool={selected} onChange={choose} countEntries={countEntries} characters={characters} />
         : <SongPoolPicker pools={pools} value={selected} count={count} onChange={choose} />}

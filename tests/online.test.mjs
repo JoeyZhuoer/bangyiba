@@ -675,6 +675,53 @@ test('song queue pairs only the same pool and refuses pools without a drum clip'
   assert.deepEqual(await action('queue', roselia, { ...options, pool: 'roselia' }), { status: 200, body: { queued: true } });
 });
 
+test('song matchmaking separates difficulties, honors old queue records, and draws the requested difficulty', async t => {
+  const setTime = controlClock(t);
+  const getRandomValues = crypto.getRandomValues.bind(crypto);
+  t.mock.method(crypto, 'getRandomValues', values =>
+    values instanceof Uint32Array ? values.fill(2 ** 31) : getRandomValues(values));
+  const { action, database } = await fixture(t, {
+    songs: [
+      { id: 'fire-bird', band: 'roselia' },
+      { id: 'not-playable', band: 'roselia' },
+      { id: 'fixture-plain', band: 'roselia' },
+    ],
+    published: {
+      'fire-bird': stems('fire-bird', ['drums']),
+      'not-playable': stems('not-playable', ['bass']),
+      'fixture-plain': stems('fixture-plain', ['drums']),
+    },
+  });
+  const settings = { mode: 'song', pool: 'roselia', bestOf: 1 };
+  const oldClient = randomUUID();
+  const oldId = createHash('sha256').update(oldClient).digest('hex');
+  const [normalFirst, normalSecond, veteran] = Array.from({ length: 3 }, () => randomUUID());
+  const store = new OnlineStore(database);
+  await store.enqueue(oldId, 'song/1/roselia', testStart);
+  assertError(await action('create', normalFirst, { ...settings, difficulty: null }), 400, 'invalid_settings');
+  assertError(await action('queue', normalFirst, { ...settings, difficulty: 'expert' }), 400, 'invalid_settings');
+  const normalSettings = { ...settings, difficulty: 'normal' };
+  assert.deepEqual(await action('queue', normalFirst, normalSettings), { status: 200, body: { queued: true } });
+  const weighted = roomOf(await action('queue', normalSecond, normalSettings));
+  const uniform = roomOf(await action('queue', veteran, { ...settings, difficulty: 'veteran' }));
+  assert.notEqual(weighted.code, uniform.code);
+  assert.equal(weighted.difficulty, 'normal');
+  assert.equal(uniform.difficulty, 'veteran');
+  assert.ok(uniform.players.some(player => player.id === oldId));
+  assert.equal(roomOf(await action('queue', normalFirst, settings)).difficulty, 'normal');
+  assertError(await action('queue', normalFirst, { ...settings, difficulty: 1 }), 400, 'invalid_settings');
+
+  setTime(weighted.intro.autoStartAt);
+  for (const [room, token, answerId] of [[weighted, normalFirst, 'fire-bird'], [uniform, oldClient, 'fixture-plain']]) {
+    const started = roomOf(await action('room', token, { code: room.code }));
+    assert.equal(started.difficulty, room.difficulty);
+    assert.equal(started.status, 'playing');
+    assert.equal(Object.hasOwn(started.round, 'answerId'), false);
+    const persisted = await store.read(room.code, Date.now());
+    assert.equal(persisted.room.duel.round.answerId, answerId);
+  }
+});
+
 test('song combinations match independent of their order and remain separate from other pools and modes', async t => {
   const setTime = controlClock(t);
   const { action, count } = await fixture(t, {
@@ -734,8 +781,10 @@ test('a saved legacy song room starts with its existing stem and defaults to all
 
   const joined = roomOf(await action('join', guest, { code }));
   assert.equal(joined.pool, 'all');
+  assert.equal(joined.difficulty, 'veteran');
   assert.equal(joined.track, 'bass');
   const started = roomOf(await action('start', host, { code }));
+  assert.equal(started.difficulty, 'veteran');
   assert.equal(started.round.guessLimit, 4);
   assert.equal(started.round.clipLength, 2);
   assert.deepEqual(started.round.tracks, ['bass']);

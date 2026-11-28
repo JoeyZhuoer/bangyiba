@@ -259,6 +259,32 @@ test('a late poll catches up to the scheduled next round and draws a fully unans
   assert.deepEqual(finished.history.map(round => [round.number, round.winnerId]), [[1, null], [2, null], [3, null]]);
 });
 
+test('song best-of rounds use every playable song before repeating', () => {
+  const entries = [
+    { id: 'first', band: 'roselia', tracks: { drums: 'first' } },
+    { id: 'partial', band: 'mygo', tracks: { bass: 'partial' } },
+    { id: 'second', band: 'roselia', tracks: { drums: 'second' } },
+    { id: 'third', band: 'roselia', tracks: { drums: 'third' } },
+  ];
+  const random = () => 0;
+  let duel = createDuel({ entries, now, random, mode: 'song', difficulty: 'veteran', bestOf: 5, players });
+  for (const { id } of players) {
+    duel = readyDuelAudio(duel, { playerId: id, entries, now, random });
+  }
+  const answers = [];
+  for (let round = 0; round < 5; round++) {
+    assert.equal(duel.status, 'playing');
+    answers.push(duel.round.answerId);
+    duel = advanceDuel(duel, { entries, now: duel.round.deadlineAt, random });
+    if (duel.status === 'between') {
+      duel = advanceDuel(duel, { entries, now: duel.round.nextRoundAt, random });
+    }
+  }
+  assert.deepEqual(answers, ['first', 'second', 'third', 'first', 'second']);
+  assert.equal(duel.status, 'finished');
+  assert.equal(duelView(duel, { playerId: players[0].id }).difficulty, 'veteran');
+});
+
 test('legacy song rounds retain the single stem and progressive clip length', () => {
   const entries = [
     { id: 'title-without-audio' },
