@@ -1,15 +1,16 @@
-import { Disc3, Globe2, Swords, Trophy, User, UserRound } from 'lucide-react';
+import { Disc3, Swords, Trophy, User, UserRound } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
 import Appearance, { initialBandTheme, saveBandTheme } from './Appearance';
 import BandArtwork, { type BandTheme, cardArt, CharacterAvatar } from './BandArtwork';
 import { INSTRUMENT_NAMES } from '../../dist/bands.mjs';
+import LanguageMenu from './components/LanguageMenu';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
 import AccountPage, { accountRequest, type Account } from './Account';
 import Leaderboard from './Leaderboard';
-import { LANGUAGES, LanguageProvider, localBandName, localEntryName, useI18n, type Language, type Messages } from './i18n';
+import { LanguageProvider, localBandName, localEntryName, useI18n, type Messages } from './i18n';
 import Online from './Online';
 import Solo, { previousCharacterPool } from './Solo';
 import PoolLobby from './SongLobby';
@@ -25,7 +26,6 @@ const SOURCE_REPOSITORY = 'https://github.com/JoeyZhuoer/bangyiba';
 const sourceRevision = import.meta.env.VITE_SOURCE_REVISION;
 const SOURCE = sourceRevision ? `${SOURCE_REPOSITORY}/tree/${sourceRevision}` : SOURCE_REPOSITORY;
 const messages: Messages = {
-  '语言': ['言語', 'Language'],
   '{band} 成员': ['{band} メンバー', '{band} members'],
   '开始游戏': ['ゲームを始める', 'Play'],
   '源代码 · AGPL-3.0': ['ソースコード · AGPL-3.0', 'Source Code · AGPL-3.0'],
@@ -102,7 +102,7 @@ function Home({ nav, band, catalog }: {
 }
 
 function App() {
-  const { t, language, setLanguage } = useI18n(messages);
+  const { t } = useI18n(messages);
   const [route, setRoute] = useState(routeFromLocation);
   const [band, setBandState] = useState(initialBandTheme);
   const setBand = (next: BandTheme) => { setBandState(next); saveBandTheme(next); };
@@ -197,12 +197,7 @@ function App() {
       <UserRound size={16} aria-hidden="true" /><span className="btn-text">{accountLabel}</span>
     </a>
     <Appearance band={band} onBandChange={setBand} />
-    <label className="language-select">
-      <Globe2 size={15} aria-hidden="true" />
-      <select aria-label={t('语言')} value={language} onChange={event => setLanguage(event.target.value as Language)}>
-        {Object.entries(LANGUAGES).map(([value, label]) => <option key={value} value={value} lang={value}>{label}</option>)}
-      </select>
-    </label>
+    <LanguageMenu />
   </>;
   if (route.view === 'leaderboard') return <Leaderboard nav={nav} art={cardArt(band, 3)} />;
   if (route.view !== 'home' && account === undefined) return <Page title={t('邦一把')} nav={nav}>

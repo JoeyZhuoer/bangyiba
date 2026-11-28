@@ -101,18 +101,13 @@ a.app-brand:hover { background: var(--surface-2); }
   gap: var(--sp-1);
   flex-shrink: 0;
 }
-.language-select { display: flex; align-items: center; gap: var(--sp-1); color: var(--text-2); }
-.language-select select {
-  max-width: 6rem;
-  padding: var(--sp-1);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-xs);
+.dialog.language-dialog { width: min(21rem, calc(100% - 2rem)); }
+.language-dialog .dialog-body { gap: var(--sp-2); }
+.language-dialog .theme-option {
+  --option-color: var(--accent);
+  justify-content: space-between;
 }
-@media (max-width: 560px) { .language-select > svg { display: none; } }
+.language-dialog .theme-option svg { color: var(--accent-text); }
 
 /* ---------- 状态栏 ---------- */
 .status-bar {
