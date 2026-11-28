@@ -4,9 +4,11 @@ import { defineConfig } from 'vite';
 const frontend = fileURLToPath(new URL('./', import.meta.url));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const api = process.env.BANGYIBA_DEV_API ?? 'http://127.0.0.1:8787';
+const prefix = (process.env.BANGYIBA_BASE_PATH ?? '').trim().replace(/^\/+|\/+$/g, '');
+const base = prefix ? `/${prefix}/` : '/';
 
 export default defineConfig({
-  base: '/',
+  base,
   publicDir: false,
   esbuild: {
     jsx: 'automatic',
@@ -19,11 +21,9 @@ export default defineConfig({
     host: '127.0.0.1',
     strictPort: true,
     fs: { allow: [frontend, dist] },
-    proxy: {
-      '/api': api,
-      '/data': api,
-      '/audio': api,
-      '/source': api,
-    },
+    proxy: Object.fromEntries(['api', 'data', 'audio', 'source'].map(path => [base + path, {
+      target: api,
+      rewrite: url => url.slice(base.length - 1),
+    }])),
   },
 });

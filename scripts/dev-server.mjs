@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -32,6 +33,28 @@ const MIME = {
   '.gz': 'application/gzip',
 };
 const excludedDirectories = new Set(['client', 'react-ui', 'server', 'local-media']);
+const ORIGIN_KEY_HEADER = 'x-bangyiba-origin-key';
+const PROXY_IP_HEADER = 'x-bangyiba-client-ip';
+
+function deploymentOptions() {
+  const base = process.env.BANGYIBA_BASE_PATH ?? '/';
+  if (!/^\/(?:[a-z0-9-]+\/)*$/i.test(base)) throw new Error('BANGYIBA_BASE_PATH must look like /game/.');
+  const origin = process.env.BANGYIBA_PUBLIC_ORIGIN;
+  const key = process.env.BANGYIBA_ORIGIN_KEY;
+  if (origin && (new URL(origin).origin !== origin || !origin.startsWith('https://'))) {
+    throw new Error('BANGYIBA_PUBLIC_ORIGIN must be an HTTPS origin without a path.');
+  }
+  if (origin && (!key || key.length < 32)) throw new Error('BANGYIBA_ORIGIN_KEY must have at least 32 characters.');
+  return { base: base.slice(0, -1), origin, key: key ? Buffer.from(key) : null };
+}
+
+function proxyAuthorized(headers, key) {
+  if (!key) return true;
+  const supplied = headers[ORIGIN_KEY_HEADER];
+  if (typeof supplied !== 'string') return false;
+  const candidate = Buffer.from(supplied);
+  return candidate.length === key.length && timingSafeEqual(candidate, key);
+}
 
 function byteRange(header, size) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
@@ -105,6 +128,8 @@ async function main() {
     throw new RangeError('Expected --port to be an integer from 0 to 65535');
   }
 
+  const deployment = deploymentOptions();
+
   const defaultAssets = fileURLToPath(new URL('../dist/client/', import.meta.url));
   const assetRoot = await realpath(resolve(values['assets-dir'] ?? defaultAssets)).catch(() => null);
   if (!assetRoot || (!values['assets-dir'] && !(await stat(resolve(assetRoot, 'index.html')).catch(() => null))?.isFile())) {
@@ -133,13 +158,28 @@ async function main() {
   const host = '127.0.0.1';
   const server = createServer(async (incoming, outgoing) => {
     try {
+      if (!proxyAuthorized(incoming.headers, deployment.key)) return outgoing.writeHead(403).end();
       const port = server.address().port;
       const requestHost = incoming.headers.host === `localhost:${port}` ? 'localhost' : host;
-      const url = new URL(incoming.url, `http://${requestHost}:${port}`);
+      if (!incoming.url?.startsWith('/') || incoming.url.startsWith('//')) return outgoing.writeHead(400).end();
+      const url = new URL(incoming.url, deployment.origin ?? `http://${requestHost}:${port}`);
+      if (deployment.base) {
+        if (url.pathname === deployment.base) return outgoing.writeHead(308, { Location: `${deployment.base}/${url.search}` }).end();
+        if (!url.pathname.startsWith(`${deployment.base}/`)) return outgoing.writeHead(404).end();
+        url.pathname = url.pathname.slice(deployment.base.length);
+      }
       const body = ['GET', 'HEAD'].includes(incoming.method) ? null : Readable.toWeb(incoming);
+      const headers = new Headers(incoming.headers);
+      headers.delete(ORIGIN_KEY_HEADER);
+      if (deployment.origin) {
+        const ip = headers.get(PROXY_IP_HEADER);
+        headers.delete('CF-Connecting-IP');
+        if (ip) headers.set('CF-Connecting-IP', ip);
+      }
+      headers.delete(PROXY_IP_HEADER);
       const request = new Request(url, {
         method: incoming.method,
-        headers: incoming.headers,
+        headers,
         body,
         duplex: 'half',
       });
@@ -174,7 +214,7 @@ async function main() {
     process.exitCode = 1;
   });
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close());
-  server.listen(port, host, () => console.log(`Local Worker ready at http://${host}:${server.address().port}/`));
+  server.listen(port, host, () => console.log(`Bangyiba listening at http://${host}:${server.address().port}${deployment.base}/`));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

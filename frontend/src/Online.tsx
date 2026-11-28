@@ -19,6 +19,7 @@ import { localBandName, localEntryName, localPoolName, useI18n, type Language, t
 import { ONLINE_MESSAGES } from './onlineMessages';
 import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type CharacterFeedback } from './characterClues';
 import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS, type SongFeedback } from './songClues';
+import { sitePath } from './sitePath';
 import type { Entry, QuizCatalog, QuizMode as Mode, Track } from './types';
 import { ClipPlayer, TRACKS } from '../../dist/audio.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount, SONG_POOLS, songPoolEntries } from '../../dist/song-pools.mjs';
@@ -369,7 +370,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
 
   const request = useCallback(async (name: string, data: object, signal?: AbortSignal) => {
     const sentAt = performance.now();
-    const response = await fetch(`/api/online/${name}`, {
+    const response = await fetch(sitePath(`api/online/${name}`), {
       method: 'POST', cache: 'no-store', signal,
       headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(data),
     });
@@ -528,7 +529,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
     const inputs = tracks.split(',').map(track => {
       const query = new URLSearchParams({ code, round: String(round), track });
       if (timing) query.set('stage', String(timing.stage));
-      return `/api/online/audio?${query}`;
+      return sitePath(`api/online/audio?${query}`);
     });
     setAudioState('loading');
     setAudioFailed(false);

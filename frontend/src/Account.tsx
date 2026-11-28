@@ -2,6 +2,7 @@ import { LogOut, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Page from './components/Page';
 import { useI18n, type Language, type Messages, type Translator } from './i18n';
+import { sitePath } from './sitePath';
 
 export type Account = { id: string; username: string };
 export type ResultTotals = {
@@ -91,7 +92,7 @@ export function formatPercent(value: number | null, language: Language = 'zh') {
 }
 
 export async function accountRequest<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/account/${path}`, { cache: 'no-store', credentials: 'same-origin', ...options });
+  const response = await fetch(sitePath(`api/account/${path}`), { cache: 'no-store', credentials: 'same-origin', ...options });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(ACCOUNT_ERRORS[payload.error] ?? '账号服务连接失败，请重试。');
   return payload as T;

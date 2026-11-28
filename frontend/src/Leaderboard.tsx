@@ -4,6 +4,7 @@ import { formatPercent, type ResultTotals } from './Account';
 import { CharacterArt, type CardArt } from './BandArtwork';
 import Page from './components/Page';
 import { useI18n, type Messages } from './i18n';
+import { sitePath } from './sitePath';
 import './ui/leaderboard.css';
 
 type PlayFilter = 'all' | 'solo' | 'online';
@@ -34,7 +35,7 @@ export default function Leaderboard({ nav, art }: { nav?: ReactNode; art: CardAr
     const query = new URLSearchParams({ play, mode });
     async function load() {
       try {
-        const response = await fetch(`/api/leaderboard?${query}`, { cache: 'no-store', signal: controller.signal });
+        const response = await fetch(sitePath(`api/leaderboard?${query}`), { cache: 'no-store', signal: controller.signal });
         if (!response.ok) throw new Error('Leaderboard request failed');
         const { leaders }: { leaders: Leader[] } = await response.json();
         if (!controller.signal.aborted) setResult({ key, leaders });

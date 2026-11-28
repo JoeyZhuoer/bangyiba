@@ -17,6 +17,7 @@ import GuessInputBar from './components/GuessInputBar';
 import TrackLadder from './components/TrackLadder';
 import Page from './components/Page';
 import { localBandName, localEntryName, useI18n, type Messages } from './i18n';
+import { sitePath } from './sitePath';
 import type { Entry, QuizCatalog, Track } from './types';
 
 type SoloView = 'character' | 'daily' | 'song';
@@ -67,7 +68,7 @@ class RoundRequestError extends Error {
 }
 
 async function accountRound(action: string, body: object, signal?: AbortSignal): Promise<Round> {
-  const response = await fetch(`/api/solo/${action}`, {
+  const response = await fetch(sitePath(`api/solo/${action}`), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
   });
   const result = await response.json().catch(() => ({}));
@@ -381,8 +382,8 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const misses = round ? round.guesses.filter(id => id === null || id !== round.answerId).length : 0;
   const tracks = tracksAfterMisses(songTracks, misses) as Track[];
   const paths = view === 'song' && tracked && round?.id && tracks.length
-    ? tracks.map(track => `/api/solo/audio?${new URLSearchParams({ round: round.id!, track })}`)
-    : stems && tracks.every(track => stems[track]) ? tracks.map(track => stems[track]) : null;
+    ? tracks.map(track => sitePath(`api/solo/audio?${new URLSearchParams({ round: round.id!, track })}`))
+    : stems && tracks.every(track => stems[track]) ? tracks.map(track => sitePath(stems[track])) : null;
 
   const actions = <>
     {view !== 'daily' && <a href={'#' + view} className="btn btn-ghost btn-sm"

@@ -13,6 +13,7 @@ import { LANGUAGES, LanguageProvider, localBandName, localEntryName, useI18n, ty
 import Online from './Online';
 import Solo, { previousCharacterPool } from './Solo';
 import PoolLobby from './SongLobby';
+import { sitePath } from './sitePath';
 import type { QuizCatalog, QuizMode } from './types';
 import './ui/index.css';
 import './ui/account.css';
@@ -20,7 +21,7 @@ import './ui/account.css';
 const ROUTES = ['home', 'character', 'daily', 'song', 'online', 'account', 'leaderboard'] as const;
 type Route = { view: typeof ROUTES[number]; pool?: string };
 const UPSTREAM = 'https://github.com/shnlfriberg/csgofriberg/tree/4ef158e81cad607bbea1d52764a55a688a0fdc39/client';
-const SOURCE = import.meta.env.VITE_SOURCE_OFFER === '1' ? '/source/bangyiba-source.tar.gz' : UPSTREAM;
+const SOURCE = import.meta.env.VITE_SOURCE_OFFER === '1' ? sitePath('source/bangyiba-source.tar.gz') : UPSTREAM;
 const messages: Messages = {
   '语言': ['言語', 'Language'],
   '{band} 成员': ['{band} メンバー', '{band} members'],
@@ -55,7 +56,7 @@ function normalizedRoutePool(view: QuizMode | undefined, pool: string | undefine
 }
 
 async function loadAsset<T>(name: string): Promise<T> {
-  const response = await fetch('/data/' + name + '.json');
+  const response = await fetch(sitePath(`data/${name}.json`));
   if (!response.ok) throw new Error('Could not load ' + name);
   return response.json();
 }
