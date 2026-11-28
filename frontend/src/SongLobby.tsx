@@ -72,8 +72,8 @@ export default function PoolLobby({ mode, countEntries, initialPool, characters,
       icon={isCharacter ? <User size={18} aria-hidden="true" /> : <Disc3 size={18} aria-hidden="true" />}>
       <header className="picker-intro">
         <h2>{t(isCharacter ? '选择角色题库' : '选择曲池')}</h2>
+        {!isCharacter && <SongDifficultyPicker value={difficulty} onChange={onDifficultyChange} />}
       </header>
-      {!isCharacter && <SongDifficultyPicker value={difficulty} onChange={onDifficultyChange} />}
       {isCharacter
         ? <CharacterPoolPicker pool={selected} onChange={choose} countEntries={countEntries} characters={characters} />
         : <SongPoolPicker pools={pools} value={selected} count={count} onChange={choose} />}

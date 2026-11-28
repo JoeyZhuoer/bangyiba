@@ -11,8 +11,7 @@
 .account-guest { justify-self: center; }
 .account-form { display: grid; gap: var(--sp-4); }
 .account-form > label,
-.account-code-row > label,
-.leaderboard-filters > label { display: grid; gap: var(--sp-2); font-weight: 650; }
+.account-code-row > label { display: grid; gap: var(--sp-2); font-weight: 650; }
 .account-form .input { min-width: 0; }
 .account-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1); }
 .account-code-row {
@@ -45,7 +44,6 @@
 .account-email .badge { flex: none; }
 .account-email-link summary { cursor: pointer; font-weight: 650; }
 .account-email-link[open] summary { margin-block-end: var(--sp-4); }
-.leaderboard-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 11rem)); gap: var(--sp-3); }
 .stats-table {
   width: 100%;
   border-collapse: collapse;

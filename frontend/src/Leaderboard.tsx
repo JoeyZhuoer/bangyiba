@@ -10,10 +10,14 @@ import './ui/leaderboard.css';
 type PlayFilter = 'all' | 'solo' | 'online';
 type ModeFilter = 'all' | 'character' | 'song';
 type Leader = ResultTotals & { username: string };
+const PLAY_FILTERS = [['all', '全部'], ['solo', '单人'], ['online', '联机']] as const;
+const MODE_FILTERS = [['all', '全部'], ['character', '猜角色'], ['song', '分轨猜曲']] as const;
 const messages: Messages = {
   '全部': ['すべて', 'All'],
   '单人': ['ソロ', 'Solo'],
   '联机': ['オンライン', 'Online'],
+  '猜角色': ['キャラ当て', 'Characters'],
+  '分轨猜曲': ['曲当て', 'Songs'],
   '正在加载排行榜…': ['ランキングを読み込み中…', 'Loading leaderboard…'],
   '排行榜加载失败。': ['ランキングを読み込めませんでした。', 'Could not load the leaderboard.'],
   '暂无排名': ['まだランキングがありません', 'No rankings yet'],
@@ -52,16 +56,22 @@ export default function Leaderboard({ nav, art }: { nav?: ReactNode; art: CardAr
       <div className="leaderboard-toolbar">
         {art && <CharacterArt key={art.id} art={art} className="leaderboard-art" />}
         <div className="leaderboard-filters">
-          <label><span id="leaderboard-play-label">{t('赛制')}</span>
-            <select className="input" aria-labelledby="leaderboard-play-label" value={play} onChange={event => setPlay(event.target.value as PlayFilter)}>
-              <option value="all">{t('全部')}</option><option value="solo">{t('单人')}</option><option value="online">{t('联机')}</option>
-            </select>
-          </label>
-          <label><span id="leaderboard-mode-label">{t('玩法')}</span>
-            <select className="input" aria-labelledby="leaderboard-mode-label" value={mode} onChange={event => setMode(event.target.value as ModeFilter)}>
-              <option value="all">{t('全部')}</option><option value="character">{t('猜角色')}</option><option value="song">{t('分轨猜曲')}</option>
-            </select>
-          </label>
+          <div className="leaderboard-filter">
+            <span className="leaderboard-filter-label" id="leaderboard-play-label">{t('赛制')}</span>
+            <div className="segmented" role="group" aria-labelledby="leaderboard-play-label">
+              {PLAY_FILTERS.map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={play === value} onClick={() => setPlay(value)}>{t(label)}</button>
+              ))}
+            </div>
+          </div>
+          <div className="leaderboard-filter">
+            <span className="leaderboard-filter-label" id="leaderboard-mode-label">{t('玩法')}</span>
+            <div className="segmented" role="group" aria-labelledby="leaderboard-mode-label">
+              {MODE_FILTERS.map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}>{t(label)}</button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
       {!current ? <p className="muted" role="status">{t('正在加载排行榜…')}</p> : !current.leaders ? (
