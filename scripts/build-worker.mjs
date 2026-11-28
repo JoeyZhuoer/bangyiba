@@ -20,7 +20,7 @@ function buildFrontend(destination) {
   return new Promise((resolve, reject) => {
     const child = spawn('npm', ['--prefix', frontend, 'run', 'build', '--', '--outDir', destination], {
       cwd: root,
-      env: { ...process.env, VITE_SOURCE_OFFER: revision ? '1' : '0' },
+      env: { ...process.env, VITE_SOURCE_REVISION: revision ?? '' },
       stdio: 'inherit',
     });
     child.once('error', reject);

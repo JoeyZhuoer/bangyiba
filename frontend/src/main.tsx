@@ -20,8 +20,9 @@ import './ui/account.css';
 
 const ROUTES = ['home', 'character', 'daily', 'song', 'online', 'account', 'leaderboard'] as const;
 type Route = { view: typeof ROUTES[number]; pool?: string };
-const UPSTREAM = 'https://github.com/shnlfriberg/csgofriberg/tree/4ef158e81cad607bbea1d52764a55a688a0fdc39/client';
-const SOURCE = import.meta.env.VITE_SOURCE_OFFER === '1' ? sitePath('source/bangyiba-source.tar.gz') : UPSTREAM;
+const SOURCE_REPOSITORY = 'https://github.com/JoeyZhuoer/bangyiba';
+const sourceRevision = import.meta.env.VITE_SOURCE_REVISION;
+const SOURCE = sourceRevision ? `${SOURCE_REPOSITORY}/tree/${sourceRevision}` : SOURCE_REPOSITORY;
 const messages: Messages = {
   '语言': ['言語', 'Language'],
   '{band} 成员': ['{band} メンバー', '{band} members'],
