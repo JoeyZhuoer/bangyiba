@@ -249,6 +249,13 @@ test('missing email credentials and bounced provider responses cannot activate r
   assertError(await call('account/register', { body: { email, username: 'BouncedUser', code: mail.codeFor(email), password } }), 400, 'invalid_code');
 });
 
+test('a redirect from the email provider cannot activate registration', async t => {
+  const { call, mail } = await fixture(t, { redirectReply: true });
+  const email = 'redirect@example.test';
+  assertError(await call('account/send-code', { body: { email, purpose: 'register' } }), 502, 'email_delivery_failed');
+  assertError(await call('account/register', { body: { email, username: 'RedirectUser', code: mail.codeFor(email), password } }), 400, 'invalid_code');
+});
+
 test('result totals distinguish categories and rank wins before accuracy', async t => {
   const { db, call, register } = await fixture(t);
   const signedIn = await register('Faye');

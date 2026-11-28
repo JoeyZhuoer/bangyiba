@@ -33,13 +33,13 @@ export function mailConfigured(env) {
 export async function sendAccountCode(env, { to, code, purpose, language }) {
   if (!mailConfigured(env)) throw new Error('mail_unavailable');
   const messages = Object.hasOwn(EMAIL_MESSAGES, language) ? EMAIL_MESSAGES[language] : EMAIL_MESSAGES.zh;
-  const send = env.ACCOUNT_EMAIL_FETCH ?? fetch;
+  const send = env.ACCOUNT_EMAIL_FETCH ?? globalThis.fetch.bind(globalThis);
   const url = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_EMAIL_ACCOUNT_ID}/email/sending/send`;
 
   try {
     const response = await send(url, {
       method: 'POST',
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(8000),
       headers: {
         Authorization: `Bearer ${env.CLOUDFLARE_EMAIL_API_TOKEN}`,
