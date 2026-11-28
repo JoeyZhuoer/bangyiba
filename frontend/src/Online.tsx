@@ -16,6 +16,7 @@ import ChoiceCard from './components/ChoiceCard';
 import SongDifficultyPicker from './components/SongDifficultyPicker';
 import SongPoolPicker from './components/SongPoolPicker';
 import { formatPercent } from './Account';
+import { ensureGuestToken, GUEST_SESSION_KEY, guestHeaders, newGuestToken } from './guestSession';
 import { localBandName, localEntryName, localPoolName, useI18n, type Language, type Translator } from './i18n';
 import { ONLINE_MESSAGES } from './onlineMessages';
 import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type CharacterFeedback } from './characterClues';
@@ -61,7 +62,6 @@ type Room = Settings & {
 };
 type Reply = { room?: Room; queued?: boolean; left?: boolean; error?: string };
 
-const STORAGE_KEY = 'bangyiba.online.v1';
 const ROOM_CODE = /^[2-9A-HJ-NP-Z]{6}$/;
 const BO_OPTIONS = [1, 3, 5, 7];
 const PLAYER_COUNTS: PlayerCount[] = [2, 3, 4];
@@ -94,15 +94,6 @@ class OnlineError extends Error {
   }
 }
 
-function createToken() {
-  if (crypto.randomUUID) return crypto.randomUUID();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 15) | 64;
-  bytes[8] = (bytes[8] & 63) | 128;
-  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
-}
-
 function validPlayerCount(value: unknown): PlayerCount {
   return value === 3 || value === 4 ? value : 2;
 }
@@ -117,7 +108,7 @@ function storedSession(storageKey: string, signedIn: boolean): Session {
     difficulty: saved.queue.mode === 'song' ? (saved.queue.difficulty === 'normal' ? 'normal' : 'veteran') : undefined,
   } : null;
   return {
-    token: signedIn ? '' : saved.token || createToken(),
+    token: signedIn ? '' : ensureGuestToken() ?? newGuestToken(),
     code: saved.code && ROOM_CODE.test(saved.code) ? saved.code : '',
     queue,
     queueStarted: queue ? saved.queueStarted ?? Date.now() : null,
@@ -363,7 +354,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
     SONG_POOLS.map(pool => ({ ...pool, count: playableSongCount(songs.catalog, published, pool.id) }))
   ), [published, songs.catalog]);
   const hasSongTracks = songPools.some(pool => pool.count > 0);
-  const storageKey = accountId ? `${STORAGE_KEY}.${accountId}` : STORAGE_KEY;
+  const storageKey = accountId ? `${GUEST_SESSION_KEY}.${accountId}` : GUEST_SESSION_KEY;
   const [session, setSession] = useState(() => {
     const stored = storedSession(storageKey, Boolean(accountId));
     if (stored.queue?.mode === 'song' && !playableSongCount(songs.catalog, published, stored.queue.pool)) {
@@ -411,7 +402,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const clockSample = useRef<ClockSample>(null);
   const token = session.token;
 
-  const headers = useMemo<Record<string, string>>(() => accountId ? {} : { Authorization: `Bearer ${token}` }, [accountId, token]);
+  const headers = useMemo(() => guestHeaders(accountId ? null : token), [accountId, token]);
   const player = useMemo(() => new ClipPlayer((url: string) => fetch(url, { headers, cache: 'no-store' })), [headers]);
 
   const remember = useCallback((next: Session) => {

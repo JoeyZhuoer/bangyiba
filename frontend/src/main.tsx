@@ -8,7 +8,7 @@ import { INSTRUMENT_NAMES } from '../../dist/bands.mjs';
 import LanguageMenu from './components/LanguageMenu';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
-import AccountPage, { accountRequest, type Account } from './Account';
+import AccountPage, { accountRequest, claimGuestGames, type Account } from './Account';
 import HistoryPage, { type HistoryTarget } from './History';
 import Leaderboard from './Leaderboard';
 import { LanguageProvider, localBandName, localEntryName, useI18n, type Messages } from './i18n';
@@ -129,7 +129,8 @@ function App() {
   const [dataError, setDataError] = useState(false);
   const [account, setAccount] = useState<Account | null>();
   const [accountError, setAccountError] = useState(false);
-  const [sessionCheck, setSessionCheck] = useState(0);
+  const [sessionCheck, setSessionCheck] = useState<{ account?: Account | null }>({});
+  const [resultsRevision, setResultsRevision] = useState(0);
   const accountChannel = useRef<BroadcastChannel | null>(null);
 
   useEffect(() => {
@@ -161,10 +162,21 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    accountRequest<{ account: Account | null }>('session', { signal: controller.signal }).then(
-      result => { if (!controller.signal.aborted) setAccount(result.account); },
-      () => { if (!controller.signal.aborted) setAccountError(true); },
-    );
+    const { signal } = controller;
+    async function settleSession() {
+      const current = sessionCheck.account === undefined
+        ? (await accountRequest<{ account: Account | null }>('session', { signal })).account
+        : sessionCheck.account;
+      if (signal.aborted) return;
+      const imported = current ? await claimGuestGames(signal) : 0;
+      if (signal.aborted) return;
+      if (imported > 0) {
+        setResultsRevision(value => value + 1);
+        accountChannel.current?.postMessage('results');
+      }
+      setAccount(current);
+    }
+    void settleSession().catch(() => { if (!signal.aborted) setAccountError(true); });
     return () => controller.abort();
   }, [sessionCheck]);
 
@@ -172,10 +184,14 @@ function App() {
     if (typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel('bangyiba-account');
     accountChannel.current = channel;
-    channel.onmessage = () => {
+    channel.onmessage = event => {
+      if (event.data === 'results') {
+        setResultsRevision(value => value + 1);
+        return;
+      }
       setAccount(undefined);
       setAccountError(false);
-      setSessionCheck(count => count + 1);
+      setSessionCheck({});
     };
     return () => {
       accountChannel.current = null;
@@ -184,13 +200,15 @@ function App() {
   }, []);
 
   function updateAccount(next: Account | null) {
-    setAccount(next);
+    setAccount(next ? undefined : null);
+    setAccountError(false);
+    setSessionCheck({ account: next });
     accountChannel.current?.postMessage('changed');
   }
 
   function retrySession() {
     setAccountError(false);
-    setSessionCheck(count => count + 1);
+    setSessionCheck({});
   }
 
   const pickerView = route.view === 'song' || route.view === 'character' ? route.view : undefined;
@@ -218,7 +236,7 @@ function App() {
     <Appearance band={band} onBandChange={setBand} />
     <LanguageMenu />
   </>;
-  if (route.view === 'leaderboard') return <Leaderboard nav={nav} art={cardArt(band, 3)} />;
+  if (route.view === 'leaderboard') return <Leaderboard nav={nav} art={cardArt(band, 3)} revision={resultsRevision} />;
   if (route.view === 'solo') return <SoloModeMenu nav={nav} band={band} />;
   if (route.view !== 'home' && account === undefined) return <Page title={t('邦一把')} nav={nav}>
     {accountError ? <p className="notice" role="alert">{t('无法加载登录状态。')}
@@ -227,7 +245,7 @@ function App() {
   </Page>;
   if (route.view === 'account') return <AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />;
   if (route.view === 'history') return <HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav}
-    target={route.historyTarget} catalog={catalog} />;
+    target={route.historyTarget} catalog={catalog} revision={resultsRevision} />;
   if (!catalog) return <Page title={t('邦一把')} nav={nav} isHome>
     <p className="page-loading" role="status">{t(dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…')}</p>
   </Page>;

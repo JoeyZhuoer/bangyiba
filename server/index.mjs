@@ -6,6 +6,7 @@ import {
   advanceDuel, BEST_OF_OPTIONS, createDuel, duelView, forfeitDuel, isPlayableSong, readyDuel, readyDuelAudio,
   submitDuelGuess, unlockedSongTracks,
 } from './duel.mjs';
+import { guestHasClaim, guestIdFor } from './guest-results.mjs';
 import { OnlineStore } from './rooms.mjs';
 import { soloResponse } from './solo.mjs';
 
@@ -51,13 +52,6 @@ async function readBody(request) {
   } catch {
     throw new ApiError('invalid_request');
   }
-}
-
-async function authenticate(request) {
-  const token = request.headers.get('authorization')?.match(/^Bearer ([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i)?.[1];
-  if (!token) throw new ApiError('unauthorized', 401);
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token.toLowerCase()));
-  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function roomCode() {
@@ -187,6 +181,12 @@ function uniqueConflict(error) {
   return /unique constraint failed|constraint_unique|constraint_primarykey/i.test(String(error.message));
 }
 
+async function requireUnclaimedGuest(db, playerId) {
+  if (!playerId.startsWith('account:') && await guestHasClaim(db, playerId)) {
+    throw new ApiError('guest_claimed', 409);
+  }
+}
+
 async function create(store, playerId, body, catalog, now) {
   const difficulty = requestedDifficulty(body);
   const playerCount = requestedPlayerCount(body);
@@ -197,7 +197,7 @@ async function create(store, playerId, body, catalog, now) {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const room = newRoom(options, [newPlayer(playerId, 1)]);
     try {
-      await store.create(room, playerId, now);
+      if (!(await store.create(room, playerId, now))) throw new ApiError('guest_claimed', 409);
       return present(room, playerId);
     } catch (error) {
       if (!uniqueConflict(error)) throw error;
@@ -215,6 +215,7 @@ async function join(store, playerId, code, now) {
     if (!result) throw new ApiError('room_not_found', 404);
     const { room } = result;
     if (isRoomMember(room, playerId)) return present(room, playerId);
+    await requireUnclaimedGuest(store.db, playerId);
     const playerCount = roomCapacity(room);
     if (room.duel || room.players.length >= playerCount) throw new ApiError('room_full', 409);
     const active = await store.active(playerId, now);
@@ -248,6 +249,7 @@ async function match(store, playerId, body, catalog, now) {
   if (playerCount !== DEFAULT_PLAYER_COUNT) matchKey.push(String(playerCount));
   const key = matchKey.join('/');
   await store.releaseExpiredMembership(playerId, now);
+  await requireUnclaimedGuest(store.db, playerId);
   await store.enqueue(playerId, key, now);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const opponents = await store.opponents(playerId, key, Date.now(), playerCount - 1);
@@ -267,7 +269,9 @@ async function match(store, playerId, body, catalog, now) {
     if (assigned) return present(assigned.room, playerId);
   }
   const assigned = await store.active(playerId, now);
-  return assigned ? present(assigned.room, playerId) : { queued: true };
+  if (assigned) return present(assigned.room, playerId);
+  await requireUnclaimedGuest(store.db, playerId);
+  return { queued: true };
 }
 
 function setWaitingAction(action, room, playerId, opts) {
@@ -394,9 +398,11 @@ export default {
       if (accountRoute) return await accountResponse(request, env.DB, readBody, env, ctx);
       if (soloRoute) {
         const account = await accountFor(request, env.DB);
-        if (!account) throw new ApiError('unauthorized', 401);
+        const guestId = account ? null : await guestIdFor(request);
+        if (!account && !guestId) throw new ApiError('unauthorized', 401);
         if (request.method === 'POST' && !isSameOriginMutation(request)) throw new ApiError('invalid_origin', 403);
-        return await soloResponse(request, env.DB, account, await catalogFor(env, url), env.ASSETS, readBody);
+        return await soloResponse(request, env.DB, account ?? { id: guestId, guest: true },
+          await catalogFor(env, url), env.ASSETS, readBody);
       }
       if (action === 'health' && request.method === 'GET') {
         await env.DB.prepare('SELECT code FROM online_rooms LIMIT 1').first();
@@ -405,7 +411,8 @@ export default {
       if (request.method !== (action === 'audio' ? 'GET' : 'POST')) throw new ApiError('invalid_method', 405);
       const account = await accountFor(request, env.DB);
       if (account && request.method === 'POST' && !isSameOriginMutation(request)) throw new ApiError('invalid_origin', 403);
-      const playerId = account ? `account:${account.id}` : await authenticate(request);
+      const playerId = account ? `account:${account.id}` : await guestIdFor(request);
+      if (!playerId) throw new ApiError('unauthorized', 401);
       const store = new OnlineStore(env.DB);
       const now = Date.now();
       const catalog = await catalogFor(env, url);

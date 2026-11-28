@@ -25,13 +25,13 @@ const messages: Messages = {
   '名次': ['順位', 'Rank'],
 };
 
-export default function Leaderboard({ nav, art }: { nav?: ReactNode; art: CardArt | null }) {
+export default function Leaderboard({ nav, art, revision = 0 }: { nav?: ReactNode; art: CardArt | null; revision?: number }) {
   const { t, language } = useI18n(messages);
   const [play, setPlay] = useState<PlayFilter>('all');
   const [mode, setMode] = useState<ModeFilter>('all');
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; leaders?: Leader[] }>();
-  const key = `${play}:${mode}:${retry}`;
+  const key = `${play}:${mode}:${retry}:${revision}`;
   const current = result?.key === key ? result : undefined;
 
   useEffect(() => {

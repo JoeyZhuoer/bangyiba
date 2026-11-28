@@ -1,5 +1,7 @@
 import { mailConfigured, sendAccountCode } from './account-mail.mjs';
 import { legacyHistoryDetail } from './game-history.mjs';
+import { legacyGuestResults, resolveClaimedGuestNames } from './guest-history.mjs';
+import { guestIdFor } from './guest-results.mjs';
 
 const COOKIE = 'bangyiba_session';
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
@@ -145,7 +147,53 @@ async function checkAttempts(request, db, now, identifier) {
   await cleanAttempts(db, now);
 }
 
-async function issueAccountSession(request, db, account, now, { registration, verifyCode, challenge, passwordDigest }) {
+const CLAIM_SESSION = 'EXISTS (SELECT 1 FROM account_sessions WHERE token_hash = ? AND account_id = ? AND expires_at > ?)';
+
+function guestClaimStatements(db, guestId, accountId, session, now, legacy) {
+  const sessionParams = [session, accountId, now];
+  const statements = [db.prepare(`
+    INSERT INTO guest_claims (guest_id, account_id, claimed_at)
+    SELECT ?, ?, ? WHERE ${CLAIM_SESSION}
+    ON CONFLICT (guest_id) DO NOTHING
+  `).bind(guestId, accountId, now, ...sessionParams)];
+  if (legacy.length) {
+    statements.push(db.prepare(`
+      INSERT INTO guest_game_results (guest_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at, detail)
+      SELECT ?, json_extract(r.value, '$.matchId'), 'online', json_extract(r.value, '$.mode'),
+        json_extract(r.value, '$.outcome'), json_extract(r.value, '$.guesses'), json_extract(r.value, '$.correct'),
+        json_extract(r.value, '$.completedAt'), json_extract(r.value, '$.detail')
+      FROM json_each(?) r WHERE EXISTS (SELECT 1 FROM guest_claims WHERE guest_id = ? AND account_id = ?)
+        AND ${CLAIM_SESSION}
+      ON CONFLICT (guest_id, play_type, match_id) DO NOTHING
+    `).bind(guestId, JSON.stringify(legacy), guestId, accountId, ...sessionParams));
+  }
+  statements.push(db.prepare(`
+    INSERT INTO game_results (account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at, detail)
+    SELECT c.account_id, r.match_id, r.play_type, r.quiz_mode, r.outcome, r.guesses, r.correct, r.completed_at, r.detail
+    FROM guest_game_results r JOIN guest_claims c ON c.guest_id = r.guest_id
+    WHERE c.guest_id = ? AND c.account_id = ? AND ${CLAIM_SESSION}
+    ON CONFLICT (account_id, play_type, match_id) DO NOTHING
+  `).bind(guestId, accountId, ...sessionParams));
+  return statements;
+}
+
+async function claimGuest(request, db) {
+  const account = await accountFor(request, db);
+  if (!account) throw new AccountError('unauthorized', 401);
+  const guestId = await guestIdFor(request);
+  if (!guestId) throw new AccountError('invalid_guest_token');
+  const session = await sessionHash(request);
+  const legacy = await legacyGuestResults(db, guestId);
+  const now = Date.now();
+  const statements = guestClaimStatements(db, guestId, account.id, session, now, legacy);
+  statements.push(db.prepare(`
+    SELECT 1 FROM guest_claims WHERE guest_id = ? AND account_id = ? AND ${CLAIM_SESSION}
+  `).bind(guestId, account.id, session, account.id, now));
+  const results = await db.batch(statements);
+  return json({ claimed: results.at(-1).results.length > 0, importedGames: results.at(-2).meta.changes });
+}
+
+async function issueAccountSession(request, db, account, now, { registration, verifyCode, challenge, passwordDigest, guestId }) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const [hash, previous] = await Promise.all([sha256(token), sessionHash(request)]);
   const guard = registration ? 'AND EXISTS (SELECT 1 FROM account_email_codes WHERE challenge_id = ? AND consumed_by = accounts.id)'
@@ -155,6 +203,11 @@ async function issueAccountSession(request, db, account, now, { registration, ve
     SELECT ?, id, ? FROM accounts WHERE id = ? ${guard}
   `).bind(hash, now + SESSION_SECONDS * 1_000, account.id, registration ? challenge : passwordDigest);
   const statements = registration ? [registration, verifyCode, session] : [session];
+  let imported;
+  if (registration && guestId) {
+    statements.push(...guestClaimStatements(db, guestId, account.id, hash, now, await legacyGuestResults(db, guestId)));
+    imported = statements.length - 1;
+  }
   if (previous) {
     // A duplicate signup must not revoke the browser's current session.
     statements.push(db.prepare(`
@@ -167,11 +220,12 @@ async function issueAccountSession(request, db, account, now, { registration, ve
       SELECT token_hash FROM account_sessions WHERE expires_at <= ? LIMIT 40
     )
   `).bind(now));
-  const [inserted] = await db.batch(statements);
+  const results = await db.batch(statements);
+  const [inserted] = results;
   if (inserted.meta.changes !== 1) {
     throw registration ? new AccountError('registration_conflict', 409) : new AccountError('invalid_credentials', 401);
   }
-  return sessionCookie(request, token, SESSION_SECONDS);
+  return { cookie: sessionCookie(request, token, SESSION_SECONDS), importedGames: results[imported]?.meta.changes ?? 0 };
 }
 
 async function passwordDigest(password) {
@@ -195,7 +249,7 @@ async function login(request, db, body) {
     .bind(key).first();
   if (!await passwordMatches(password, found?.password_digest)) throw new AccountError('invalid_credentials', 401);
   const account = { id: found.id, username: found.username };
-  const cookie = await issueAccountSession(request, db, account, Date.now(), { passwordDigest: found.password_digest });
+  const { cookie } = await issueAccountSession(request, db, account, Date.now(), { passwordDigest: found.password_digest });
   return json({ account }, 200, { 'Set-Cookie': cookie });
 }
 
@@ -328,8 +382,11 @@ async function register(request, db, body, env) {
   `).bind(account.id, username, key, digest, now, email, challenge, now);
   const verifyCode = markCode(db, challenge, now, account.id, account.id, email);
   try {
-    const cookie = await issueAccountSession(request, db, account, now, { registration, verifyCode, challenge });
-    return json({ account }, 201, { 'Set-Cookie': cookie });
+    const guestId = await guestIdFor(request);
+    const { cookie, importedGames } = await issueAccountSession(request, db, account, now, {
+      registration, verifyCode, challenge, guestId,
+    });
+    return json({ account, ...(guestId && { importedGames }) }, 201, { 'Set-Cookie': cookie });
   } catch (cause) {
     if (!(cause instanceof AccountError) || cause.message !== 'registration_conflict') throw cause;
     await stillActive(db, challenge);
@@ -482,7 +539,7 @@ async function personalHistoryDetail(db, accountId, query) {
   if (!row) throw new AccountError('history_not_found', 404);
   const { detail: stored, ...record } = row;
   const detail = stored ? JSON.parse(stored) : await legacyHistoryDetail(db, accountId, record);
-  return json({ record, detail });
+  return json({ record, detail: play === 'online' && detail ? await resolveClaimedGuestNames(db, record.id, detail) : detail });
 }
 
 async function leaderboard(db, query) {
@@ -526,11 +583,12 @@ export async function accountResponse(request, db, readBody, env = {}, ctx) {
       if (action === 'history-detail') return await personalHistoryDetail(db, account.id, url.searchParams);
       return await personalStats(db, account.id);
     }
-    if (!['send-code', 'register', 'login', 'reset-password', 'link-email', 'logout'].includes(action)) {
+    if (!['send-code', 'register', 'login', 'reset-password', 'link-email', 'logout', 'claim-guest'].includes(action)) {
       throw new AccountError('not_found', 404);
     }
     if (request.method !== 'POST') throw new AccountError('invalid_method', 405);
     if (!isSameOriginMutation(request)) throw new AccountError('forbidden_origin', 403);
+    if (action === 'claim-guest') return await claimGuest(request, db);
     if (action === 'logout') {
       const hash = await sessionHash(request);
       if (hash) await db.prepare('DELETE FROM account_sessions WHERE token_hash = ?').bind(hash).run();

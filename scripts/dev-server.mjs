@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import worker from '../server/index.mjs';
 import { backfillHistoryDetails } from '../server/game-history.mjs';
+import { backfillGuestResults } from '../server/guest-history.mjs';
 import { openLocalD1 } from './dev-d1.mjs';
 import { localSongPack } from './local-song-pack.mjs';
 import { BAND_NAMES } from '../dist/bands.mjs';
@@ -157,6 +158,8 @@ async function main() {
   if (databasePath !== ':memory:') {
     const recovered = await backfillHistoryDetails(DB);
     if (recovered) console.log(`Recovered ${recovered} game history details.`);
+    const guestResults = await backfillGuestResults(DB);
+    if (guestResults) console.log(`Recovered ${guestResults} guest game results.`);
   }
   const accountEmail = Object.fromEntries(['CLOUDFLARE_EMAIL_ACCOUNT_ID', 'CLOUDFLARE_EMAIL_API_TOKEN', 'ACCOUNT_EMAIL_FROM', 'ACCOUNT_EMAIL_CODE_SECRET']
     .filter(key => process.env[key]).map(key => [key, process.env[key]]));

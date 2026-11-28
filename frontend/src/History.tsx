@@ -47,7 +47,7 @@ const messages: Messages = {
   '猜中 / 提交': ['正解 / 回答', 'Correct / Guesses'],
   '时间': ['日時', 'Date'],
   '最终比分': ['最終スコア', 'Final Score'],
-  '玩家 {number}': ['プレイヤー {number}', 'Player {number}'],
+  '游客 {number}': ['ゲスト {number}', 'Guest {number}'],
   '{name}（你）': ['{name}（あなた）', '{name} (You)'],
   '已退出': ['退出済み', 'Left'],
   '第 {number} 局': ['第 {number} ラウンド', 'Round {number}'],
@@ -69,8 +69,8 @@ function SignIn() {
   </div>;
 }
 
-function HistoryRequest<T>({ path, detail, children }: {
-  path: string; detail?: boolean; children: (data: T) => ReactNode;
+function HistoryRequest<T>({ path, detail, revision, children }: {
+  path: string; detail?: boolean; revision: number; children: (data: T) => ReactNode;
 }) {
   const { t } = useI18n(messages);
   const [request, setRequest] = useState(0);
@@ -99,7 +99,7 @@ function HistoryRequest<T>({ path, detail, children }: {
     }
     void load();
     return () => controller.abort();
-  }, [detail, path, request]);
+  }, [detail, path, request, revision]);
 
   if (!current) return <p className="muted" role="status">{t('正在加载对局记录…')}</p>;
   if (current.status === 'sign-in') return <SignIn />;
@@ -151,8 +151,9 @@ function HistoryGame({ record, detail, catalog }: DetailResponse & { catalog?: Q
   const entries = record.mode === 'character' ? catalog?.characters : catalog?.songs.catalog;
   const byId = new Map(entries?.map(entry => [entry.id, entry]));
   const names = detail?.players.map((player, index) => {
-    if (player.self) return player.name ? t('{name}（你）', { name: player.name }) : t('你');
-    return player.name ?? t('玩家 {number}', { number: index + 1 });
+    const name = player.name?.trim();
+    if (player.self) return name ? t('{name}（你）', { name }) : t('你');
+    return name || t('游客 {number}', { number: index + 1 });
   }) ?? [];
   const title = (entryId: string) => localEntryName(byId.get(entryId), language) || entryId;
 
@@ -204,8 +205,8 @@ function HistoryGame({ record, detail, catalog }: DetailResponse & { catalog?: Q
   </>;
 }
 
-export default function HistoryPage({ nav, account, catalog, target }: {
-  nav?: ReactNode; account: Account | null; catalog?: QuizCatalog; target?: HistoryTarget;
+export default function HistoryPage({ nav, account, catalog, target, revision }: {
+  nav?: ReactNode; account: Account | null; catalog?: QuizCatalog; target?: HistoryTarget; revision: number;
 }) {
   const { t } = useI18n(messages);
   const panel = useRef<HTMLElement>(null);
@@ -220,11 +221,11 @@ export default function HistoryPage({ nav, account, catalog, target }: {
   return <Page title={heading} icon={<HistoryIcon size={18} aria-hidden="true" />} actions={back} nav={nav}>
     <section ref={panel} tabIndex={target ? -1 : undefined} className="stats-panel card history-panel" aria-label={heading}>
       {!account ? <SignIn /> : target ? (
-        <HistoryRequest<DetailResponse> path={'api/account/history-detail?' + new URLSearchParams(target)} detail>
+        <HistoryRequest<DetailResponse> path={'api/account/history-detail?' + new URLSearchParams(target)} detail revision={revision}>
           {data => <HistoryGame {...data} catalog={catalog} />}
         </HistoryRequest>
       ) : (
-        <HistoryRequest<{ records: MatchRecord[] }> path="api/account/history">
+        <HistoryRequest<{ records: MatchRecord[] }> path="api/account/history" revision={revision}>
           {data => <HistoryResults records={data.records} />}
         </HistoryRequest>
       )}

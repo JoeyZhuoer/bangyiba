@@ -17,6 +17,7 @@ import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import GuessInputBar from './components/GuessInputBar';
 import TrackLadder from './components/TrackLadder';
 import Page from './components/Page';
+import { ensureGuestToken, guestHeaders } from './guestSession';
 import { localBandName, localEntryName, useI18n, type Messages } from './i18n';
 import { sitePath } from './sitePath';
 import { songHash, SONG_DIFFICULTY_LABELS } from './songDifficulty';
@@ -70,9 +71,12 @@ class RoundRequestError extends Error {
   }
 }
 
-async function accountRound(action: string, body: object, difficulty?: SongDifficulty, signal?: AbortSignal): Promise<Round> {
+async function requestRound(action: string, body: object, { difficulty, guestToken, signal }: {
+  difficulty?: SongDifficulty; guestToken: string | null; signal?: AbortSignal;
+}): Promise<Round> {
   const response = await fetch(sitePath(`api/solo/${action}`), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders(guestToken) },
+    body: JSON.stringify(body), signal,
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.round) throw new RoundRequestError(result.error);
@@ -171,7 +175,9 @@ function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog[
   return state;
 }
 
-function SongClip({ paths, tracks, settled }: { paths: string[] | null; tracks: readonly Track[]; settled: boolean }) {
+function SongClip({ paths, tracks, settled, fetchClip }: {
+  paths: string[] | null; tracks: readonly Track[]; settled: boolean; fetchClip?: (url: string) => Promise<Response>;
+}) {
   const { t } = useI18n(messages);
   const player = useRef<ClipPlayer | null>(null);
   const revision = useRef(0);
@@ -197,7 +203,7 @@ function SongClip({ paths, tracks, settled }: { paths: string[] | null; tracks: 
 
   async function togglePlay() {
     if (!paths) return;
-    player.current ??= new ClipPlayer();
+    player.current ??= new ClipPlayer(fetchClip);
     const request = ++revision.current;
     if (playing) {
       player.current.stop();
@@ -239,7 +245,10 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   view: SoloView; nav: ReactNode; pool?: string; account?: Account | null; difficulty: SongDifficulty;
 }) {
   const { t, language } = useI18n(messages);
-  const tracked = Boolean(account && view !== 'daily');
+  const [guestToken] = useState(() => !account && view !== 'daily' ? ensureGuestToken() : null);
+  const tracked = view !== 'daily' && Boolean(account || guestToken);
+  const fetchGuestClip = useMemo(() => guestToken
+    ? (url: string) => fetch(url, { headers: guestHeaders(guestToken), cache: 'no-store' }) : undefined, [guestToken]);
   const songDifficulty = view === 'song' ? difficulty : undefined;
   const startSettings = useMemo(() => ({ mode: view, pool, difficulty: songDifficulty }), [view, pool, songDifficulty]);
   const entries: Entry[] = view === 'song' ? songPoolEntries(songs.catalog, pool)
@@ -266,13 +275,13 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     if (!tracked) return;
     const request = new AbortController();
     setNotice('');
-    accountRound('start', startSettings, songDifficulty, request.signal).then(round => {
+    requestRound('start', startSettings, { difficulty: songDifficulty, guestToken, signal: request.signal }).then(round => {
       if (!request.signal.aborted) setState(current => ({ ...current, round }));
     }).catch(error => {
       if (!request.signal.aborted) setNotice(error.message);
     });
     return () => request.abort();
-  }, [loadAttempt, startSettings, songDifficulty, tracked]);
+  }, [loadAttempt, startSettings, songDifficulty, guestToken, tracked]);
 
   useEffect(() => {
     if (tracked) return;
@@ -299,19 +308,19 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     if (animate) boardEnd.current?.scrollIntoView({ block: 'nearest' });
   }, [animate, round?.guesses.length]);
 
-  async function updateAccountRound(action: string, data: object) {
+  async function updateTrackedRound(action: string, data: object) {
     if (locked.current) return null;
     locked.current = true;
     setBusy(true);
     setNotice('');
     try {
-      const next = await accountRound(action, data, songDifficulty);
+      const next = await requestRound(action, data, { difficulty: songDifficulty, guestToken });
       setState(current => ({ ...current, round: next }));
       return next;
     } catch (error) {
       if (error instanceof RoundRequestError && error.code === 'round_not_found' && action !== 'start') {
         try {
-          const latest = await accountRound('start', startSettings, songDifficulty);
+          const latest = await requestRound('start', startSettings, { difficulty: songDifficulty, guestToken });
           setState(current => ({ ...current, round: latest }));
           setNotice('已同步到最新一题。');
         } catch (reloadError) {
@@ -333,7 +342,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       return;
     }
     if (tracked && round?.id) {
-      if (!await updateAccountRound('start', { ...startSettings, newRound: true, previousRoundId: round.id })) return;
+      if (!await updateTrackedRound('start', { ...startSettings, newRound: true, previousRoundId: round.id })) return;
     } else {
       setState({ ...state, round: newRound(view, entries, published, state.date, difficulty, round?.answerId ?? undefined) });
     }
@@ -345,7 +354,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   async function guess(entry: Entry | null) {
     if (!round) return false;
     const next = tracked && round.id
-      ? await updateAccountRound('guess', { roundId: round.id, guessId: entry?.id ?? null, expectedGuesses: round.guesses.length })
+      ? await updateTrackedRound('guess', { roundId: round.id, guessId: entry?.id ?? null, expectedGuesses: round.guesses.length })
       : (entry ? submitGuess(round, entry.id, limit) : skipSongGuess(round, limit)) as Round;
     if (!next || next === round) return false;
     if (!tracked) setState({ ...state, round: next });
@@ -360,7 +369,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   async function reveal() {
     if (!round) return;
     if (tracked && round.id) {
-      if (!await updateAccountRound('reveal', { roundId: round.id })) return;
+      if (!await updateTrackedRound('reveal', { roundId: round.id })) return;
     } else {
       setState({ ...state, round: revealRound(round) });
     }
@@ -449,7 +458,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       ? <button type="button" className="btn btn-secondary" onClick={() => retryLoad(attempt => attempt + 1)}>{t('重试')}</button>
       : <p className="page-loading" role="status">{t('正在载入对局…')}</p>)}
     {view === 'song' && (!tracked || round) && <section className="song-stage" aria-label={t('听歌题目')}>
-      <SongClip key={round?.id ?? round?.answerId} paths={paths} tracks={tracks} settled={gameOver} />
+      <SongClip key={round?.id ?? round?.answerId} paths={paths} tracks={tracks} settled={gameOver} fetchClip={fetchGuestClip} />
     </section>}
     {gameOver && answer && <div className="result-banner" data-tone={round!.status === 'won' ? 'win' : 'lose'} aria-live="polite">
       {view === 'song' ? <BandGlyph band={answer.band as BandTheme} /> : <CharacterAvatar entry={answer} />}

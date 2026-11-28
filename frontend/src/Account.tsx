@@ -1,6 +1,7 @@
 import { LogOut, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Page from './components/Page';
+import { clearGuestToken, existingGuestToken, guestHeaders } from './guestSession';
 import { useI18n, type Language, type Messages, type Translator } from './i18n';
 import { sitePath } from './sitePath';
 
@@ -102,10 +103,21 @@ function errorKey(cause: unknown, fallback: string) {
   return cause instanceof Error && Object.hasOwn(messages, cause.message) ? cause.message : fallback;
 }
 
-function postAccount<T>(path: string, body: object) {
+function postAccount<T>(path: string, body: object, guestToken: string | null = null, signal?: AbortSignal) {
   return accountRequest<T>(path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...guestHeaders(guestToken) }, body: JSON.stringify(body),
+    signal,
   });
+}
+
+export async function claimGuestGames(signal: AbortSignal) {
+  const token = existingGuestToken();
+  if (!token || signal.aborted) return 0;
+  const result = await postAccount<{ claimed: boolean; importedGames: number }>('claim-guest', {}, token, signal)
+    .catch(() => null);
+  if (signal.aborted || result?.claimed !== true) return 0;
+  clearGuestToken(token);
+  return result.importedGames ?? 0;
 }
 
 function PasswordSignIn({ onAccount, initialIdentifier }: {
@@ -275,7 +287,12 @@ function SignIn({ options, onRetry, onAccount }: {
     </> : <EmailCodeForm key={mode} purpose={mode} cancel={() => setView('login')}
       submit={async ({ email, code, username, password }) => {
         if (mode === 'register') {
-          const result = await postAccount<{ account: Account }>('register', { email, code, username, password });
+          const guestToken = existingGuestToken();
+          const result = await postAccount<{ account: Account; importedGames?: number }>(
+            'register', { email, code, username, password }, guestToken,
+          );
+          if (!result.account) throw new Error('账号服务连接失败，请重试。');
+          clearGuestToken(guestToken);
           onAccount(result.account);
           return;
         }
