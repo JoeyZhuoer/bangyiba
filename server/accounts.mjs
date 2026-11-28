@@ -1,4 +1,5 @@
 import { mailConfigured, sendAccountCode } from './account-mail.mjs';
+import { legacyHistoryDetail } from './game-history.mjs';
 
 const COOKIE = 'bangyiba_session';
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
@@ -454,16 +455,34 @@ async function personalStats(db, id) {
   return json({ categories });
 }
 
+const HISTORY_COLUMNS = `match_id AS id, play_type AS play, quiz_mode AS mode, outcome, guesses, correct,
+  completed_at AS completedAt`;
+
 async function personalHistory(db, accountId) {
   const { results: records } = await db.prepare(`
-    SELECT match_id AS id, play_type AS play, quiz_mode AS mode, outcome, guesses, correct,
-      completed_at AS completedAt
+    SELECT ${HISTORY_COLUMNS}
     FROM game_results
     WHERE account_id = ?
     ORDER BY completed_at DESC, play_type ASC, match_id ASC
     LIMIT 50
   `).bind(accountId).all();
   return json({ records });
+}
+
+async function personalHistoryDetail(db, accountId, query) {
+  const play = query.get('play');
+  const id = query.get('id');
+  if (!playTypes.includes(play) || !/^[a-z0-9_-]{1,128}$/i.test(id ?? '')) {
+    throw new AccountError('invalid_history_record');
+  }
+  const row = await db.prepare(`
+    SELECT ${HISTORY_COLUMNS}, detail FROM game_results
+    WHERE account_id = ? AND play_type = ? AND match_id = ?
+  `).bind(accountId, play, id).first();
+  if (!row) throw new AccountError('history_not_found', 404);
+  const { detail: stored, ...record } = row;
+  const detail = stored ? JSON.parse(stored) : await legacyHistoryDetail(db, accountId, record);
+  return json({ record, detail });
 }
 
 async function leaderboard(db, query) {
@@ -495,7 +514,7 @@ export async function accountResponse(request, db, readBody, env = {}, ctx) {
       return await leaderboard(db, url.searchParams);
     }
     if (url.pathname !== `/api/account/${action}`) throw new AccountError('not_found', 404);
-    if (['session', 'stats', 'history', 'login-options'].includes(action)) {
+    if (['session', 'stats', 'history', 'history-detail', 'login-options'].includes(action)) {
       if (request.method !== 'GET') throw new AccountError('invalid_method', 405);
       const account = await accountFor(request, db);
       if (action === 'session') return json({ account });
@@ -504,6 +523,7 @@ export async function accountResponse(request, db, readBody, env = {}, ctx) {
       }
       if (!account) throw new AccountError('unauthorized', 401);
       if (action === 'history') return await personalHistory(db, account.id);
+      if (action === 'history-detail') return await personalHistoryDetail(db, account.id, url.searchParams);
       return await personalStats(db, account.id);
     }
     if (!['send-code', 'register', 'login', 'reset-password', 'link-email', 'logout'].includes(action)) {

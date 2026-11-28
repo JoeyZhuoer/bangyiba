@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { openLocalD1 } from '../scripts/dev-d1.mjs';
 import { localAssetBinding } from '../scripts/dev-server.mjs';
+import { backfillHistoryDetails } from '../server/game-history.mjs';
 import online from '../server/index.mjs';
 import { OnlineStore } from '../server/rooms.mjs';
 import { testAccountMail } from './helpers/account-mail.mjs';
@@ -101,6 +102,27 @@ function roomOf(response) {
   assert.equal(response.status, 200, JSON.stringify(response.body));
   assert.ok(response.body.room, JSON.stringify(response.body));
   return response.body.room;
+}
+
+async function historyDetail(env, play, id, cookie) {
+  const query = new URLSearchParams({ play });
+  if (id != null) query.set('id', id);
+  const headers = new Headers();
+  if (cookie) headers.set('Cookie', cookie);
+  const response = await online.fetch(new Request(`${origin}/api/account/history-detail?${query}`, { headers }), env);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  return { status: response.status, body: await response.json() };
+}
+
+async function simulateLegacyResult(database, play, id, players) {
+  const original = await database.prepare('SELECT account_id, detail FROM game_results WHERE play_type = ? AND match_id = ?')
+    .bind(play, id).all();
+  assert.equal(original.results.length, players);
+  const details = new Map(original.results.map(row => [row.account_id, JSON.parse(row.detail)]));
+  assert.ok([...details.values()].every(detail => detail?.rounds?.length > 0));
+  await database.prepare('UPDATE game_results SET detail = NULL WHERE play_type = ? AND match_id = ?')
+    .bind(play, id).run();
+  return details;
 }
 
 test('simultaneous queue requests assign four browsers to two unique two-player matches', async t => {
@@ -558,6 +580,174 @@ const published = {
   'mygo-complete': stems('mygo-complete', ['drums', 'bass', 'keys', 'guitar', 'vocals']),
   'roselia-complete': stems('roselia-complete'),
 };
+
+test('signed-in solo history keeps the original answer, skips and guesses after starting another game', async t => {
+  const setTime = controlClock(t);
+  const { database, env, register } = await fixture(t, { songs, published });
+  const owner = await register('SoloHistoryOwner');
+  const other = await register('SoloHistoryOther');
+  const settings = { mode: 'song', pool: 'mygo', difficulty: 'normal' };
+  async function solo(action, body) {
+    const response = await online.fetch(new Request(`${origin}/api/solo/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: origin, Cookie: owner.cookie },
+      body: JSON.stringify(body),
+    }), env);
+    const payload = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(payload));
+    return payload.round;
+  }
+
+  const first = await solo('start', settings);
+  assertError(await historyDetail(env, 'solo', first.id), 401, 'unauthorized');
+  assertError(await historyDetail(env, 'daily', first.id, owner.cookie), 400, 'invalid_history_record');
+  assertError(await historyDetail(env, 'solo', null, owner.cookie), 400, 'invalid_history_record');
+  assertError(await historyDetail(env, 'solo', first.id, owner.cookie), 404, 'history_not_found');
+
+  await solo('guess', { roundId: first.id, guessId: null, expectedGuesses: 0 });
+  await solo('guess', { roundId: first.id, guessId: 'mygo-other', expectedGuesses: 1 });
+  const completedAt = testStart + 1000;
+  setTime(completedAt);
+  const finished = await solo('guess', { roundId: first.id, guessId: 'mygo-complete', expectedGuesses: 2 });
+  assert.equal(finished.status, 'won');
+  const next = await solo('start', { ...settings, newRound: true, previousRoundId: first.id });
+  assert.notEqual(next.id, first.id);
+  assert.equal(await database.prepare('SELECT round_id FROM solo_rounds WHERE round_id = ?').bind(first.id).first(), null);
+
+  const result = await historyDetail(env, 'solo', first.id, owner.cookie);
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  const { record, detail } = result.body;
+  assert.deepEqual(record, {
+    id: first.id, play: 'solo', mode: 'song', outcome: 'win', guesses: 2, correct: 1, completedAt,
+  });
+  assert.deepEqual(detail, {
+    players: [{ name: null, self: true, score: null }],
+    rounds: [{ number: 1, answerId: 'mygo-complete', winner: 0, guesses: [[null, 'mygo-other', 'mygo-complete']] }],
+  });
+  assertError(await historyDetail(env, 'solo', first.id, other.cookie), 404, 'history_not_found');
+  assertError(await historyDetail(env, 'solo', next.id, owner.cookie), 404, 'history_not_found');
+
+  await solo('guess', { roundId: next.id, guessId: null });
+  assert.equal((await solo('reveal', { roundId: next.id })).status, 'revealed');
+  const missingId = randomUUID();
+  await database.prepare(`
+    INSERT INTO game_results (account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at)
+    VALUES (?, ?, 'solo', 'song', 'loss', 1, 0, ?)
+  `).bind(owner.account.id, missingId, testStart - 1000).run();
+
+  const original = await simulateLegacyResult(database, 'solo', next.id, 1);
+  const recoverable = await historyDetail(env, 'solo', next.id, owner.cookie);
+  assert.equal(recoverable.status, 200);
+  assert.equal(recoverable.body.record.outcome, 'loss');
+  assert.deepEqual(recoverable.body.detail, original.get(owner.account.id));
+  assert.deepEqual(recoverable.body.detail, {
+    players: [{ name: null, self: true, score: null }],
+    rounds: [{ number: 1, answerId: 'mygo-complete', winner: null, guesses: [[null]] }],
+  });
+  assert.equal(await backfillHistoryDetails(database), 1);
+  assert.equal(await backfillHistoryDetails(database), 0);
+  await solo('start', { ...settings, newRound: true, previousRoundId: next.id });
+  assert.deepEqual(await historyDetail(env, 'solo', next.id, owner.cookie), recoverable);
+  const aggregateOnly = await historyDetail(env, 'solo', missingId, owner.cookie);
+  assert.equal(aggregateOnly.status, 200);
+  assert.equal(aggregateOnly.body.record.guesses, 1);
+  assert.equal(aggregateOnly.body.detail, null);
+});
+
+test('four-player history keeps the roster, score and ordered per-round guesses after room cleanup', async t => {
+  const setTime = controlClock(t);
+  const getRandomValues = crypto.getRandomValues.bind(crypto);
+  t.mock.method(crypto, 'getRandomValues', values => values instanceof Uint32Array ? values.fill(0) : getRandomValues(values));
+  const { database, env, register } = await fixture(t, {
+    songs: ['title-first', 'title-second', 'title-other'].map(id => ({ id, band: 'mygo' })),
+    published: {
+      'title-first': stems('title-first', ['drums']),
+      'title-second': stems('title-second', ['drums']),
+    },
+  });
+  const names = ['HistoryHost', 'HistoryGuest', 'HistoryWinner', 'HistoryLeaver'];
+  const roster = [];
+  for (const name of names) roster.push(await register(name));
+  const [host, guest, winner, leaver] = roster;
+  const outsider = await register('HistoryOutsider');
+  const { code } = roomOf(await host.action('create', { mode: 'song', pool: 'mygo', playerCount: 4, bestOf: 3 }));
+  for (const player of roster.slice(1)) roomOf(await player.action('join', { code }));
+  roomOf(await host.action('start', { code }));
+  const store = new OnlineStore(database);
+  const matchId = (await store.read(code, Date.now())).room.resultId;
+  assertError(await historyDetail(env, 'online', matchId, host.cookie), 404, 'history_not_found');
+
+  function choice(player, roundNumber, guessId) {
+    const action = guessId === null ? 'skip' : 'guess';
+    return player.action(action, { code, roundNumber, songStage: 1, guessId }).then(roomOf);
+  }
+  async function openAnswer() {
+    const room = roomOf(await host.action('room', { code }));
+    setTime(room.round.songTiming.answerAt);
+  }
+  async function readyForNext(roundNumber) {
+    for (const player of [host, guest, winner]) roomOf(await player.action('ready', { code, roundNumber }));
+    await openAnswer();
+  }
+  for (const player of roster) roomOf(await player.action('audio-ready', { code, roundNumber: 1 }));
+  await openAnswer();
+  await choice(host, 1, null);
+  await choice(guest, 1, 'title-other');
+  await choice(leaver, 1, 'title-other');
+  assert.equal((await choice(winner, 1, 'title-first')).status, 'between');
+  assert.deepEqual(await leaver.action('leave', { code }), { status: 200, body: { left: true } });
+
+  await readyForNext(1);
+  await choice(winner, 2, null);
+  assert.equal((await choice(host, 2, 'title-second')).status, 'between');
+  await readyForNext(2);
+  await choice(host, 3, 'title-other');
+  await choice(guest, 3, null);
+  assert.equal((await choice(winner, 3, 'title-first')).status, 'finished');
+  const completedAt = Date.now();
+
+  const original = await simulateLegacyResult(database, 'online', matchId, roster.length);
+  const fromRoom = await historyDetail(env, 'online', matchId, host.cookie);
+  assert.equal(fromRoom.status, 200);
+  assert.deepEqual(fromRoom.body.detail, original.get(host.account.id));
+  assert.equal(await backfillHistoryDetails(database), roster.length);
+  assert.equal(await backfillHistoryDetails(database), 0);
+  await database.prepare('UPDATE accounts SET username = ? WHERE id = ?')
+    .bind('UpdatedHistoryGuest', guest.account.id).run();
+  setTime(completedAt + 46 * 60_000);
+  await store.cleanup(Date.now());
+  assert.equal(await database.prepare('SELECT code FROM online_rooms WHERE code = ?').bind(code).first(), null);
+
+  const result = await historyDetail(env, 'online', matchId, host.cookie);
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  assert.deepEqual(result, fromRoom);
+  assert.deepEqual(result.body.record, {
+    id: matchId, play: 'online', mode: 'song', outcome: 'loss', guesses: 2, correct: 1, completedAt,
+  });
+  assert.deepEqual(result.body.detail, {
+    bestOf: 3,
+    players: [
+      { name: names[0], self: true, score: 1 },
+      { name: names[1], self: false, score: 0 },
+      { name: names[2], self: false, score: 2 },
+      { name: names[3], self: false, score: 0, forfeited: true },
+    ],
+    rounds: [
+      { number: 1, answerId: 'title-first', winner: 2, guesses: [[null], ['title-other'], ['title-first'], ['title-other']] },
+      { number: 2, answerId: 'title-second', winner: 0, guesses: [['title-second'], [], [null], []] },
+      { number: 3, answerId: 'title-first', winner: 2, guesses: [['title-other'], [null], ['title-first'], []] },
+    ],
+  });
+  const leaverView = await historyDetail(env, 'online', matchId, leaver.cookie);
+  assert.equal(leaverView.status, 200);
+  assert.equal(leaverView.body.record.outcome, 'loss');
+  assert.equal(leaverView.body.record.guesses, 1);
+  assert.deepEqual(leaverView.body.detail.players.map(player => player.self), [false, false, false, true]);
+  const exposed = JSON.stringify(result.body);
+  for (const { account } of roster) assert.equal(exposed.includes(account.id), false);
+  assertError(await historyDetail(env, 'online', matchId, outsider.cookie), 404, 'history_not_found');
+  assertError(await historyDetail(env, 'solo', matchId, host.cookie), 404, 'history_not_found');
+});
 
 test('an opted-in drumless song starts on keys and adds vocals on the shared timeline', async t => {
   const setTime = controlClock(t);

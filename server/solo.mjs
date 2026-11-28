@@ -2,6 +2,7 @@ import { publishedTrackPath, songTrackPaths, tracksAfterMisses } from '../dist/a
 import { characterComparison, createRound, revealRound, skipSongGuess, songComparison, submitGuess } from '../dist/game.mjs';
 import { chooseSong, isSongDifficulty } from '../dist/song-difficulty.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, songPoolEntries } from '../dist/song-pools.mjs';
+import { soloResultDetail } from './result-details.mjs';
 
 const PREFIX = '/api/solo/';
 const ROUND_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -121,13 +122,14 @@ async function saveRound(db, accountId, round, state) {
 
   const won = state.status === 'won';
   const guesses = state.guesses.filter(id => id !== null).length;
+  const detail = JSON.stringify(soloResultDetail(state));
   // The result is inserted only when this exact round revision and state won the update.
   const result = db.prepare(
-    'INSERT INTO game_results (account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at) '
-    + "SELECT ?, ?, 'solo', ?, ?, ?, ?, ? "
+    'INSERT INTO game_results (account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at, detail) '
+    + "SELECT ?, ?, 'solo', ?, ?, ?, ?, ?, ? "
     + 'WHERE EXISTS (SELECT 1 FROM solo_rounds WHERE account_id = ? AND round_id = ? AND revision = ? AND payload = ?) '
     + 'ON CONFLICT (account_id, play_type, match_id) DO NOTHING',
-  ).bind(accountId, round.id, round.mode, won ? 'win' : 'loss', guesses, Number(won), Date.now(),
+  ).bind(accountId, round.id, round.mode, won ? 'win' : 'loss', guesses, Number(won), Date.now(), detail,
     accountId, round.id, revision, payload);
   const [saved] = await db.batch([update, result]);
   return saved.meta.changes > 0;

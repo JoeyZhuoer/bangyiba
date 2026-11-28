@@ -346,7 +346,9 @@ test('online series store signed-in results atomically once and omit skips', asy
   const completed = { ...room, duel: { status: 'finished', winnerId: player.id, players, history } };
   const updates = await Promise.all([store.save(previous, completed, now + 1), store.save(previous, completed, now + 2)]);
   assert.deepEqual(updates, [true, false]);
-  const { results } = await db.prepare('SELECT * FROM game_results').all();
+  const { results } = await db.prepare(`
+    SELECT account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at FROM game_results
+  `).all();
   assert.deepEqual(results, [{ account_id: account.id, match_id: room.resultId, play_type: 'online', quiz_mode: 'song',
     outcome: 'win', guesses: 2, correct: 1, completed_at: now + 1 }]);
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM online_members').first('n'), 0);

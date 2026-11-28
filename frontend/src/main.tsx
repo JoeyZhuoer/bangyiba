@@ -9,7 +9,7 @@ import LanguageMenu from './components/LanguageMenu';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
 import AccountPage, { accountRequest, type Account } from './Account';
-import HistoryPage from './History';
+import HistoryPage, { type HistoryTarget } from './History';
 import Leaderboard from './Leaderboard';
 import { LanguageProvider, localBandName, localEntryName, useI18n, type Messages } from './i18n';
 import Online from './Online';
@@ -22,7 +22,7 @@ import './ui/index.css';
 import './ui/account.css';
 
 const ROUTES = ['home', 'solo', 'character', 'daily', 'song', 'online', 'account', 'leaderboard', 'history'] as const;
-type Route = { view: typeof ROUTES[number]; pool?: string; difficulty?: SongDifficulty };
+type Route = { view: typeof ROUTES[number]; pool?: string; difficulty?: SongDifficulty; historyTarget?: HistoryTarget };
 const SOURCE_REPOSITORY = 'https://github.com/JoeyZhuoer/bangyiba';
 const sourceRevision = import.meta.env.VITE_SOURCE_REVISION;
 const SOURCE = sourceRevision ? `${SOURCE_REPOSITORY}/tree/${sourceRevision}` : SOURCE_REPOSITORY;
@@ -40,6 +40,14 @@ function routeFromLocation(): Route {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?', 2);
   const [view] = path.split('/', 1);
   const pool = path.length > view.length ? path.slice(view.length + 1) : undefined;
+  if (view === 'history' && pool !== undefined) {
+    const [play, id, extra] = pool.split('/');
+    if ((play === 'solo' || play === 'online') && id && extra === undefined) {
+      try { return { view, historyTarget: { play, id: decodeURIComponent(id) } }; }
+      catch { return { view }; }
+    }
+    return { view };
+  }
   if (view === 'song') {
     const saved = new URLSearchParams(query).get('difficulty');
     const difficulty = saved === 'veteran' || (saved === null && pool) ? 'veteran' : 'normal';
@@ -218,7 +226,8 @@ function App() {
     </p> : <p className="page-loading" role="status">{t('正在加载登录状态…')}</p>}
   </Page>;
   if (route.view === 'account') return <AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />;
-  if (route.view === 'history') return <HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav} />;
+  if (route.view === 'history') return <HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav}
+    target={route.historyTarget} catalog={catalog} />;
   if (!catalog) return <Page title={t('邦一把')} nav={nav} isHome>
     <p className="page-loading" role="status">{t(dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…')}</p>
   </Page>;

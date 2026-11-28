@@ -1,3 +1,5 @@
+import { onlineResultDetail, onlineResultNames } from './result-details.mjs';
+
 const WAITING_TTL = 20 * 60_000;
 const PLAYING_TTL = 90 * 60_000;
 const COMPLETED_TTL = 45 * 60_000;
@@ -28,7 +30,7 @@ function onlineResults(room) {
     }
     let outcome = 'loss';
     if (!player.forfeited) outcome = !duel.winnerId ? 'draw' : duel.winnerId === player.id ? 'win' : 'loss';
-    results.push({ accountId: player.id.slice('account:'.length), outcome, guesses, correct });
+    results.push({ playerId: player.id, accountId: player.id.slice('account:'.length), outcome, guesses, correct });
   }
   return results;
 }
@@ -107,12 +109,14 @@ export class OnlineStore {
     if (room.duel?.status === 'finished') {
       statements.push(this.statement('DELETE FROM online_members WHERE room_code = ? AND ' + saved, room.code, ...params));
       if (room.resultId && previous.room.duel?.status !== 'finished') {
-        for (const { accountId, outcome, guesses, correct } of onlineResults(room)) {
+        const names = await onlineResultNames(this.db, room.duel.players);
+        for (const { playerId, accountId, outcome, guesses, correct } of onlineResults(room)) {
+          const detail = JSON.stringify(onlineResultDetail(room.duel, playerId, names));
           statements.push(this.statement(`
-            INSERT INTO game_results (account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at)
-            SELECT id, ?, 'online', ?, ?, ?, ?, ? FROM accounts WHERE id = ? AND ${saved}
+            INSERT INTO game_results (account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at, detail)
+            SELECT id, ?, 'online', ?, ?, ?, ?, ?, ? FROM accounts WHERE id = ? AND ${saved}
             ON CONFLICT (account_id, play_type, match_id) DO NOTHING
-          `, room.resultId, room.mode, outcome, guesses, correct, now, accountId, ...params));
+          `, room.resultId, room.mode, outcome, guesses, correct, now, detail, accountId, ...params));
         }
       }
     }
