@@ -242,7 +242,13 @@
   .home-roster-role { max-width: 100%; }
   .home-roster-name { font-size: 0.6875rem; }
   .home-roster-role { font-size: 0.625rem; }
-  .home-cast { max-height: 3.75rem; overflow: hidden; mask-image: linear-gradient(#000 55%, transparent); }
+  .home-cast {
+    --home-cast-rows: 2;
+    align-content: start;
+    max-height: 3.75rem;
+    overflow: hidden;
+    mask-image: linear-gradient(#000 55%, transparent);
+  }
   .mode-card-title { font-size: var(--fs-xl); }
   .mode-card-icon { width: 2.75rem; height: 2.75rem; }
 }

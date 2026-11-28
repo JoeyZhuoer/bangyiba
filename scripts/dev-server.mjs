@@ -11,7 +11,7 @@ import worker from '../server/index.mjs';
 import { backfillHistoryDetails } from '../server/game-history.mjs';
 import { backfillGuestResults } from '../server/guest-history.mjs';
 import { openLocalD1 } from './dev-d1.mjs';
-import { localSongPack } from './local-song-pack.mjs';
+import { localSongPack, matchesETag, usesSongPack } from './local-song-pack.mjs';
 import { BAND_NAMES } from '../dist/bands.mjs';
 
 const MIME = {
@@ -37,6 +37,7 @@ const MIME = {
 const excludedDirectories = new Set(['client', 'react-ui', 'server', 'local-media']);
 const ORIGIN_KEY_HEADER = 'x-bangyiba-origin-key';
 const PROXY_IP_HEADER = 'x-bangyiba-client-ip';
+const FINGERPRINTED_ASSET = /^\/assets\/(?:[^/]+\/)*[^/]+-([A-Za-z0-9_-]{8})\.(?:m?js|css|avif|ico|jpe?g|png|svg|webp|woff2)$/;
 
 function deploymentOptions() {
   const base = process.env.BANGYIBA_BASE_PATH ?? '/';
@@ -67,8 +68,8 @@ function byteRange(header, size) {
   return { start, end };
 }
 
-export function localAssetBinding(root) {
-  const assetRoot = realpath(root).catch(() => null);
+export function localAssetBinding(root, fallbackRoots = []) {
+  const releaseRoots = [root, ...fallbackRoots].map(directory => realpath(directory).catch(() => null));
   return {
     async fetch(resource, init) {
       const request = resource instanceof Request && !init ? resource : new Request(resource, init);
@@ -87,19 +88,34 @@ export function localAssetBinding(root) {
       if (!type || excludedDirectories.has(parts[0]) || parts.some(part => part.startsWith('.'))) {
         return new Response('Not found', { status: 404 });
       }
-      const directory = await assetRoot;
-      if (!directory) return new Response('Not found', { status: 404 });
-      const filename = await realpath(resolve(directory, ...parts)).catch(() => null);
-      if (!filename?.startsWith(directory + sep)) return new Response('Not found', { status: 404 });
-      const file = await stat(filename).catch(() => null);
-      if (!file?.isFile()) return new Response('Not found', { status: 404 });
+      const fingerprint = FINGERPRINTED_ASSET.exec(pathname)?.[1];
+      let filename;
+      let file;
+      for (const assetRoot of fingerprint ? releaseRoots : releaseRoots.slice(0, 1)) {
+        const directory = await assetRoot;
+        if (!directory) continue;
+        const candidate = await realpath(resolve(directory, ...parts)).catch(() => null);
+        if (!candidate?.startsWith(directory + sep)) continue;
+        const info = await stat(candidate).catch(() => null);
+        if (!info?.isFile()) continue;
+        filename = candidate;
+        file = info;
+        break;
+      }
+      if (!file) return new Response('Not found', { status: 404 });
 
+      const revalidate = pathname === '/' || pathname.endsWith('.html') || pathname === '/data/characters.json';
       const headers = new Headers({
         'Accept-Ranges': 'bytes',
-        'Cache-Control': 'no-store',
+        'Cache-Control': fingerprint ? 'public, max-age=31536000, immutable' : revalidate ? 'public, no-cache' : 'no-store',
         'Content-Type': type,
-        'Content-Length': file.size,
       });
+      if (fingerprint || revalidate) {
+        const etag = fingerprint ? `"${fingerprint}"` : `W/"${file.ino}-${file.size}-${file.mtimeMs}"`;
+        headers.set('ETag', etag);
+        if (matchesETag(request, etag)) return new Response(null, { status: 304, headers });
+      }
+      headers.set('Content-Length', file.size);
       const rangeHeader = request.headers.get('Range');
       const range = byteRange(rangeHeader, file.size);
       if (rangeHeader && !range) {
@@ -121,6 +137,7 @@ async function main() {
       port: { type: 'string', default: '8787' },
       db: { type: 'string', default: ':memory:' },
       'assets-dir': { type: 'string' },
+      'fallback-assets-dir': { type: 'string', multiple: true, default: [] },
       'song-pack': { type: 'string', multiple: true, default: [] },
       'song-pack-root': { type: 'string' },
     },
@@ -137,7 +154,9 @@ async function main() {
   if (!assetRoot || (!values['assets-dir'] && !(await stat(resolve(assetRoot, 'index.html')).catch(() => null))?.isFile())) {
     throw new Error('Missing preview assets. Run node scripts/build-worker.mjs or set --assets-dir.');
   }
-  const assets = localAssetBinding(assetRoot);
+  const fallbackRoots = [...values['fallback-assets-dir']];
+  if (process.env.BANGYIBA_FALLBACK_ASSETS_DIR) fallbackRoots.push(process.env.BANGYIBA_FALLBACK_ASSETS_DIR);
+  const assets = localAssetBinding(assetRoot, fallbackRoots.map(directory => resolve(directory)));
   const packPaths = [...values['song-pack']];
   if (values['song-pack-root']) {
     const packRoot = await realpath(resolve(values['song-pack-root']));
@@ -151,7 +170,7 @@ async function main() {
     await mkdir(preview, { recursive: true });
     return { root, assets: localAssetBinding(preview) };
   }));
-  const getAssets = packs.length ? localSongPack(assets, packs) : () => assets;
+  const getSongAssets = localSongPack(assets, packs, { baseRoot: assetRoot, recheckMs: 1000 });
   const databasePath = values.db === ':memory:' ? values.db : resolve(values.db);
   if (databasePath !== ':memory:') await mkdir(dirname(databasePath), { recursive: true });
   const DB = await openLocalD1(databasePath);
@@ -191,7 +210,8 @@ async function main() {
         body,
         duplex: 'half',
       });
-      const response = await worker.fetch(request, { ASSETS: await getAssets(), DB, ...accountEmail }, {
+      const activeAssets = usesSongPack(url.pathname) ? await getSongAssets() : assets;
+      const response = await worker.fetch(request, { ASSETS: activeAssets, DB, ...accountEmail }, {
         waitUntil(promise) {
           Promise.resolve(promise).catch(error => console.error(error));
         },

@@ -1,5 +1,5 @@
 import { Disc3, Gamepad2, History, Swords, Trophy, User, UserRound } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
 import Appearance, { initialBandTheme, saveBandTheme } from './Appearance';
@@ -76,6 +76,30 @@ async function loadAsset<T>(name: string): Promise<T> {
   return response.json();
 }
 
+function HomeCast({ characters }: { characters: QuizCatalog['characters'] }) {
+  const cast = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState(0);
+
+  useLayoutEffect(() => {
+    const grid = cast.current;
+    if (!grid) return;
+    const update = () => {
+      const style = getComputedStyle(grid);
+      const rows = Number(style.getPropertyValue('--home-cast-rows'));
+      const columns = style.gridTemplateColumns.trim().split(/\s+/).length;
+      setCount(rows ? Math.min(rows * columns, characters.length) : characters.length);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [characters.length]);
+
+  return <div ref={cast} className="home-cast" aria-hidden="true">
+    {characters.slice(0, count).map(entry => <CharacterAvatar key={entry.id} entry={entry} size="sm" />)}
+  </div>;
+}
+
 function Home({ nav, band, catalog }: {
   nav: ReactNode; band: BandTheme; catalog: QuizCatalog;
 }) {
@@ -95,9 +119,7 @@ function Home({ nav, band, catalog }: {
             <span className="home-roster-name">{localEntryName(entry, language)}</span>
             <span className="home-roster-role">{(entry.instruments ?? []).map(role => t(INSTRUMENT_NAMES[role] ?? role)).join(' · ')}</span>
           </li>)}
-        </ul> : <div className="home-cast" aria-hidden="true">
-          {catalog.characters.map(entry => <CharacterAvatar key={entry.id} entry={entry} size="sm" />)}
-        </div>}
+        </ul> : <HomeCast characters={catalog.characters} />}
       </div>
     </section>
     <nav className="home-modes" aria-label={t('主菜单')}>

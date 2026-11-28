@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { songTrackOrder, TRACKS } from '../dist/audio.mjs';
@@ -41,29 +42,60 @@ function addPackEntries(songs, entries) {
   }
 }
 
-function jsonResponse(data, method) {
-  return new Response(method === 'HEAD' ? null : JSON.stringify(data), {
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-  });
+export function matchesETag(request, etag) {
+  const validator = request.headers.get('If-None-Match');
+  if (validator === '*') return true;
+  const comparable = etag.replace(/^W\//, '');
+  return (validator?.match(/(?:W\/)?"[^"]*"/g) ?? []).some(tag => tag.replace(/^W\//, '') === comparable);
+}
+
+function jsonResponse(request, body, revision, suffix) {
+  const etag = `"${revision}-${suffix}"`;
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'public, no-cache',
+    'ETag': etag,
+    'X-Bangyiba-Catalog-Revision': revision,
+  };
+  if (matchesETag(request, etag)) return new Response(null, { status: 304, headers });
+  headers['Content-Length'] = String(body.length);
+  return new Response(request.method === 'HEAD' ? null : body, { headers });
+}
+
+export function usesSongPack(pathname) {
+  return pathname === SONG_DATA || pathname === TRACK_DATA || pathname.startsWith(TRACK_PREFIX)
+    || pathname.startsWith('/api/solo/')
+    || (pathname.startsWith('/api/online/') && pathname !== '/api/online/health');
+}
+
+async function fileRevision(file) {
+  const info = await stat(file).catch(missingFile);
+  return info && [info.ino, info.mtimeMs, info.size];
 }
 
 // Reuse the asset object until the pack changes so the Worker can cache one catalog
 // per snapshot. While the batch is running, completed sets appear on refresh.
-export function localSongPack(baseAssets, packs) {
+export function localSongPack(baseAssets, packs, { baseRoot, recheckMs = 0 } = {}) {
   const sources = packs.map(({ root, assets }) => ({
     assets, catalogFile: resolve(root, 'catalog.json'), clipsDir: resolve(root, 'preview', 'audio', 'catalog'),
   }));
   let current;
   let revision;
+  let nextCheck = 0;
+  let pending;
 
-  return async function getAssets() {
-    const sourceRevisions = await Promise.all(sources.map(async ({ catalogFile, clipsDir }) => {
-      const [catalogStat, clipsStat] = await Promise.all([
-        stat(catalogFile).catch(missingFile),
-        stat(clipsDir).catch(missingFile),
-      ]);
-      return [catalogStat?.mtimeMs, catalogStat?.size, clipsStat?.mtimeMs];
-    }));
+  async function refresh() {
+    const baseFiles = baseRoot ? [resolve(baseRoot, '.' + SONG_DATA), resolve(baseRoot, '.' + TRACK_DATA)] : [];
+    const [baseRevisions, ...packRevisions] = await Promise.all([
+      Promise.all(baseFiles.map(fileRevision)),
+      ...sources.map(({ catalogFile, clipsDir }) => Promise.all([fileRevision(catalogFile), fileRevision(clipsDir)])),
+    ]);
+    if (!packs.length && baseRevisions.some(info => !info)) {
+      current = baseAssets;
+      revision = undefined;
+      return current;
+    }
+    const sourceRevisions = [baseRevisions, ...packRevisions];
     const nextRevision = JSON.stringify(sourceRevisions);
     if (current && nextRevision === revision) return current;
 
@@ -101,18 +133,31 @@ export function localSongPack(baseAssets, packs) {
       }));
     }
 
+    const songData = Buffer.from(JSON.stringify({ ...base, catalog: [...songs.values()] }));
+    const trackData = Buffer.from(JSON.stringify(published));
+    const catalogRevision = createHash('sha256').update(songData).update('\0').update(trackData).digest('hex');
     const binding = {
       async fetch(resource, init) {
         const request = resource instanceof Request && !init ? resource : new Request(resource, init);
         if (request.method !== 'GET' && request.method !== 'HEAD') return baseAssets.fetch(request);
         const { pathname } = new URL(request.url);
-        if (pathname === SONG_DATA) return jsonResponse({ ...base, catalog: [...songs.values()] }, request.method);
-        if (pathname === TRACK_DATA) return jsonResponse(published, request.method);
+        if (pathname === SONG_DATA) return jsonResponse(request, songData, catalogRevision, 'songs');
+        if (pathname === TRACK_DATA) return jsonResponse(request, trackData, catalogRevision, 'tracks');
         return (localPaths.get(pathname) ?? baseAssets).fetch(request);
       },
     };
     revision = nextRevision;
     current = binding;
     return binding;
+  }
+
+  return async function getAssets() {
+    if (pending) return pending;
+    if (current && Date.now() < nextCheck) return current;
+    pending = refresh().finally(() => {
+      nextCheck = Date.now() + recheckMs;
+      pending = undefined;
+    });
+    return pending;
   };
 }
