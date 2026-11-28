@@ -608,6 +608,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const guesses = activeRound?.myGuesses ?? [];
   const remaining = Math.max(0, (activeRound?.guessLimit ?? 0) - guesses.length);
   const submitLive = playing && (songTiming ? songPhase === 'answering' && !songTiming.answered : !expired && remaining > 0);
+  const editGuess = songTiming ? playing && !songTiming.answered && songPhase !== 'elapsed' : submitLive;
   const selfAudioReady = !!room && !!songTiming?.readyPlayerIds.includes(room.selfId);
   const needsAudio = !audioUnlocked || !selfAudioReady;
   const canRetryAudio = audioFailed && (songPhase === 'preparing' || songPhase === 'listening');
@@ -664,6 +665,15 @@ export default function Online({ characters, songs, published, nav, accountId }:
   }
 
   const leave = () => room && void operate('leave', { code: room.code });
+  const submitRoundChoice = (entry: Entry | null) => {
+    if (!room || !activeRound || !submitLive) return false;
+    if (songTiming) {
+      const now = performance.now();
+      if (!songClock || now < songClock.answerAt || now >= songClock.deadlineAt) return false;
+    }
+    const choice = { code: room.code, roundNumber: activeRound.number, songStage: timedStage };
+    return entry ? operate('guess', { ...choice, guessId: entry.id }) : operate('skip', choice);
+  };
   const leaveLabel = inSeries ? '认输离开' : '离开房间';
   const selectedGuesses = useMemo(() => new Set(guesses.map(guess => guess.entryId).filter(id => id !== null)), [guesses]);
   const barLevels = waveform ?? Array.from({ length: 52 }, (_item, index) =>
@@ -676,24 +686,24 @@ export default function Online({ characters, songs, published, nav, accountId }:
       </span>
       <span className="guess-count">{t('剩余 {count} 次', { count: remaining })}</span>
     </>}
-    <span className="status-opponent"><UsersRound size={14} aria-hidden="true" />{t('对手已猜 {count} 次', { count: activeRound.opponentGuessCount })}</span>
+    <span className="status-opponent"><UsersRound size={14} aria-hidden="true" />{t(
+      songTiming ? '对手已作答 {count} 次' : '对手已猜 {count} 次', { count: activeRound.opponentGuessCount },
+    )}</span>
     {songTiming ? <Countdown key={songPhase} deadline={songPhase === 'elapsed' ? null : songCountdown ?? null} urgent={songPhase === 'answering'} />
       : <Countdown deadline={deadline} onExpire={expire} />}
   </> : undefined;
   const guessDock = playing && room && activeRound ? (
-    <GuessInputBar key={`${room.code}:${activeRound.number}:${timedStage ?? ''}`} entries={entries} usedIds={selectedGuesses}
-      searchMode={room.mode} disabled={!submitLive} placeholder={t(room.mode === 'song' ? '输入曲名' : '输入角色名或别名')}
+    <GuessInputBar key={`${room.code}:${activeRound.number}`} entries={entries} usedIds={selectedGuesses}
+      searchMode={room.mode} disabled={!editGuess} submitDisabled={busy || !submitLive} lazySubmit={room.mode === 'song'}
+      placeholder={room.mode === 'song' ? '输入曲名' : '输入角色名或别名'}
       onFocusChange={setKeyboard}
       renderOption={entry => <>
         {room.mode === 'song' ? <BandGlyph band={entry.band as BandTheme} /> : <CharacterAvatar entry={entry} size="sm" />}
         <span className="option-name">{titleFor(entry, language)}</span>
         <span className="option-meta">{room.mode === 'song' ? localBandName(entry.band, language) : language !== 'ja' && entry.jp}</span>
       </>}
-      onSkip={room.mode === 'song' && !songTiming ? () => operate('skip', { code: room.code, roundNumber: activeRound.number }) : undefined}
-      onPick={entry => {
-        if (songTiming && (!songClock || performance.now() >= songClock.deadlineAt)) return false;
-        return operate('guess', { code: room.code, guessId: entry.id, roundNumber: activeRound.number, songStage: timedStage });
-      }} />
+      onSkip={room.mode === 'song' ? () => submitRoundChoice(null) : undefined}
+      onPick={submitRoundChoice} />
   ) : undefined;
   const setupDock = setup && (
     <div className="dock-actions">

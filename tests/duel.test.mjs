@@ -188,7 +188,7 @@ test('song stages give both players one answer after the shared clip ends', () =
     stage: 1, playAt: now + 3200, answerAt: now + 18200, deadlineAt: now + 48200,
     readyPlayerIds: ['alice', 'bob'], answered: false,
   });
-  const { answerAt, deadlineAt } = firstRound.songTiming;
+  const { answerAt } = firstRound.songTiming;
   const answer = (duel, playerId, entryId, at, songStage = 1) => guess(duel, playerId, entryId, {
     ...songOptions, now: at, songStage,
   });
@@ -196,15 +196,12 @@ test('song stages give both players one answer after the shared clip ends', () =
   assert.strictEqual(answer(first, 'alice', 'unknown-title', answerAt), first);
   const missed = answer(first, 'alice', 'partial-song', answerAt);
   assert.strictEqual(answer(missed, 'alice', 'complete-song', answerAt), missed);
-  const bothMissed = answer(missed, 'bob', 'other-title', answerAt + 100);
-  assert.strictEqual(advanceDuel(bothMissed, { ...songOptions, now: deadlineAt - 1 }), bothMissed);
-  assert.deepEqual(duelView(bothMissed, { playerId: 'alice' }).round.tracks, ['drums']);
-
-  const second = answer(bothMissed, 'alice', 'complete-song', deadlineAt);
+  const bothAnsweredAt = answerAt + 100;
+  const second = answer(missed, 'bob', 'other-title', bothAnsweredAt);
   const secondRound = duelView(second, { playerId: 'alice' }).round;
   assert.deepEqual(secondRound.tracks, ['drums', 'bass']);
   assert.deepEqual(secondRound.songTiming, {
-    stage: 2, playAt: deadlineAt + 3000, answerAt: deadlineAt + 18000, deadlineAt: deadlineAt + 48000,
+    stage: 2, playAt: bothAnsweredAt + 3000, answerAt: bothAnsweredAt + 18000, deadlineAt: bothAnsweredAt + 48000,
     readyPlayerIds: ['alice', 'bob'], answered: false,
   });
   assert.strictEqual(answer(second, 'alice', 'complete-song', secondRound.songTiming.answerAt), second);
@@ -214,6 +211,29 @@ test('song stages give both players one answer after the shared clip ends', () =
   assert.deepEqual(won.players.map(player => player.score), [0, 1]);
   assert.equal(won.history.length, 1);
   assert.strictEqual(answer(won, 'alice', 'complete-song', secondRound.songTiming.answerAt, 2), won);
+});
+
+test('a timed skip spends one answer and still allows the other player to win', () => {
+  const initial = createDuel({ ...songOptions, mode: 'song', bestOf: 1, players });
+  const duel = activateSong(activateSong(initial, 'alice', now), 'bob', now);
+  const { answerAt } = duel.round.songTiming;
+  const skip = (current, at, songStage) => guess(current, 'alice', null, { ...songOptions, now: at, songStage });
+  assert.strictEqual(skip(duel, answerAt - 1, 1), duel);
+  assert.strictEqual(skip(duel, answerAt), duel);
+  assert.strictEqual(skip(duel, answerAt, 2), duel);
+
+  const skipped = skip(duel, answerAt, 1);
+  const view = duelView(skipped, { playerId: 'alice' }).round;
+  assert.equal(view.songTiming.answered, true);
+  assert.deepEqual(view.myGuesses, [{ entryId: null, feedback: { correct: false } }]);
+  assert.equal(view.songTiming.deadlineAt, duel.round.deadlineAt);
+  assert.strictEqual(skip(skipped, answerAt, 1), skipped);
+  assert.strictEqual(guess(skipped, 'alice', 'complete-song', { ...songOptions, now: answerAt, songStage: 1 }), skipped);
+
+  const won = guess(skipped, 'bob', 'complete-song', { ...songOptions, now: answerAt + 1, songStage: 1 });
+  assert.equal(won.status, 'finished');
+  assert.equal(won.winnerId, 'bob');
+  assert.equal(won.round.reason, 'correct');
 });
 
 test('a late poll catches up to the scheduled next round and draws a fully unanswered series', () => {

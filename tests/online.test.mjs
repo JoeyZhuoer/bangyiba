@@ -544,8 +544,10 @@ test('both players get the same timed song stages and can only answer during the
   assertError(await audio(host, code, 'bass', 1, 1), 404, 'audio_unavailable');
 
   const guess = (token, guessId, songStage = 1) => action('guess', token, { code, roundNumber: 1, guessId, songStage });
+  const skip = (token, songStage = 1) => action('skip', token, { code, roundNumber: 1, songStage });
   setTime(opening.songTiming.answerAt - 1);
   assert.deepEqual(roomOf(await guess(guest, 'mygo-complete')).round.myGuesses, []);
+  assert.deepEqual(roomOf(await skip(guest)).round.myGuesses, []);
   setTime(opening.songTiming.answerAt);
   assertError(await guess(host, 'roselia-complete'), 400, 'invalid_guess');
   const missed = roomOf(await guess(host, 'mygo-partial')).round;
@@ -555,9 +557,15 @@ test('both players get the same timed song stages and can only answer during the
     correct: false, band: 'match', album: 'match', year: 'later',
   } }]);
   assert.deepEqual(roomOf(await guess(host, 'mygo-complete')).round.myGuesses, missed.myGuesses);
-  const skipped = roomOf(await action('skip', guest, { code, roundNumber: 1, songStage: 1 })).round;
-  assert.deepEqual(skipped.myGuesses, []);
-  assert.deepEqual(skipped.songTiming, opening.songTiming);
+  assert.deepEqual(roomOf(await skip(guest, 2)).round.myGuesses, []);
+  const bothAnsweredAt = opening.songTiming.answerAt + 100;
+  setTime(bothAnsweredAt);
+  const skipped = roomOf(await skip(guest)).round;
+  const skipRecord = [{ entryId: null, feedback: { correct: false } }];
+  assert.deepEqual(skipped.myGuesses, skipRecord);
+  assert.equal(skipped.songTiming.stage, 2);
+  assert.equal(skipped.songTiming.playAt, bothAnsweredAt + 3000);
+  assert.deepEqual(roomOf(await skip(guest)).round.myGuesses, skipRecord);
   const other = roomOf(await action('room', guest, { code })).round;
   assert.equal(other.songTiming.answered, false);
   assert.equal(other.opponentGuessCount, 1);
@@ -566,12 +574,13 @@ test('both players get the same timed song stages and can only answer during the
   assertError(await audio(host, code, 'bass', 1, 1), 404, 'audio_unavailable');
 
   const order = ['drums', 'bass', 'keys', 'guitar', 'vocals'];
-  let timing = opening.songTiming;
+  let nextStageAt = bothAnsweredAt;
+  let timing;
   for (let stage = 2; stage <= order.length; stage++) {
-    setTime(timing.deadlineAt);
+    setTime(nextStageAt);
     const responses = await Promise.all([host, guest].map(token => action('room', token, { code })));
     const [hostRound, guestRound] = responses.map(response => roomOf(response).round);
-    assert.equal(hostRound.songTiming.playAt, timing.deadlineAt + 3000);
+    assert.equal(hostRound.songTiming.playAt, nextStageAt + 3000);
     assert.deepEqual(hostRound.songTiming, guestRound.songTiming);
     assert.equal(hostRound.songTiming.stage, stage);
     assert.deepEqual(hostRound.tracks, order.slice(0, stage));
@@ -579,10 +588,11 @@ test('both players get the same timed song stages and can only answer during the
     assertError(await audio(host, code, 'drums', 1, stage - 1), 404, 'audio_unavailable');
     for (const token of [host, guest]) assert.equal((await audio(token, code, order[stage - 1], 1, stage)).status, 200);
     timing = hostRound.songTiming;
+    nextStageAt = timing.deadlineAt;
   }
 
   setTime(timing.answerAt);
-  assert.deepEqual(roomOf(await guess(guest, 'mygo-complete', 4)).round.myGuesses, []);
+  assert.deepEqual(roomOf(await guess(guest, 'mygo-complete', 4)).round.myGuesses, skipRecord);
   const results = (await Promise.all([host, guest].map(token => guess(token, 'mygo-complete', 5)))).map(roomOf);
   assert.equal(results.filter(room => room.winnerId === room.selfId).length, 1);
   for (const finished of results) {
@@ -592,6 +602,35 @@ test('both players get the same timed song stages and can only answer during the
     assert.equal(finished.history.length, 1);
   }
   assertError(await audio(guest, code, 'drums', 1, 5), 404, 'audio_unavailable');
+});
+
+test('simultaneous skips on the last song stage settle the round as a draw', async t => {
+  const setTime = controlClock(t);
+  const { action } = await fixture(t, {
+    songs: [{ id: 'one-track', band: 'mygo' }],
+    published: { 'one-track': stems('one-track', ['drums']) },
+  });
+  const host = randomUUID();
+  const guest = randomUUID();
+  const code = roomOf(await action('create', host, { mode: 'song', bestOf: 1, pool: 'mygo' })).code;
+  await action('join', guest, { code });
+  await action('start', host, { code });
+  await action('audio-ready', host, { code, roundNumber: 1 });
+  const started = roomOf(await action('audio-ready', guest, { code, roundNumber: 1 })).round;
+  setTime(started.songTiming.answerAt);
+
+  const responses = await Promise.all([host, guest].map(token => action('skip', token, {
+    code, roundNumber: 1, songStage: 1,
+  })));
+  const result = roomOf(await action('room', host, { code }));
+  assert.ok(responses.every(response => response.status === 200));
+  assert.equal(result.status, 'finished');
+  assert.equal(result.reason, 'draw');
+  assert.equal(result.round.reason, 'exhausted');
+  assert.equal(result.round.answerId, 'one-track');
+  assert.deepEqual(result.round.myGuesses, [{ entryId: null, feedback: { correct: false } }]);
+  assert.deepEqual(result.round.opponentGuesses, result.round.myGuesses);
+  assert.equal(result.history.length, 1);
 });
 
 test('a saved song round without a timeline retains private skip and clue behavior', async t => {

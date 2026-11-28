@@ -415,6 +415,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       </button>
     </div>
     : <GuessInputBar key={round.id} entries={entries} searchMode={view === 'song' ? 'song' : 'character'} onPick={guess} disabled={busy} usedIds={round.guesses.filter(id => id !== null)}
+        lazySubmit={view === 'song'}
         onSkip={view === 'song' ? () => guess(null) : undefined}
         placeholder={view === 'song' ? '输入曲名' : '输入角色名或别名'} onFocusChange={setKeyboard}
         renderOption={entry => <>

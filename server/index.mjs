@@ -259,7 +259,9 @@ function setDuelAction(action, duel, body, opts) {
   }
   if (action === 'skip') {
     if (next.mode !== 'song' || !Number.isInteger(body.roundNumber)) throw new ApiError('invalid_guess');
-    return submitDuelGuess(next, { ...opts, entryId: null, roundNumber: body.roundNumber });
+    return submitDuelGuess(next, {
+      ...opts, entryId: null, roundNumber: body.roundNumber, songStage: body.songStage,
+    });
   }
   if (action === 'ready') {
     if (!Number.isInteger(body.roundNumber)) throw new ApiError('invalid_request');

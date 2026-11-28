@@ -135,18 +135,22 @@ function endRound(duel, winnerId, reason, endedAt) {
   };
 }
 
+function endSongStage(duel, endedAt, reason) {
+  const { round } = duel;
+  const { stage, readyPlayerIds } = round.songTiming;
+  if (stage >= round.availableTracks.length) return endRound(duel, null, reason, endedAt);
+  const next = songStageTiming(stage + 1, readyPlayerIds, endedAt);
+  return { ...duel, round: { ...round, ...next } };
+}
+
 export function advanceDuel(duel, { entries, now, random = Math.random }) {
   let current = duel;
   while (true) {
     const { round } = current;
     if (current.status === 'playing' && round.deadlineAt !== null && now >= round.deadlineAt) {
-      const timing = round.songTiming;
-      if (timing && timing.stage < round.availableTracks.length) {
-        const next = songStageTiming(timing.stage + 1, timing.readyPlayerIds, round.deadlineAt);
-        current = { ...current, round: { ...round, ...next } };
-      } else {
-        current = endRound(current, null, 'timeout', round.deadlineAt);
-      }
+      current = round.songTiming
+        ? endSongStage(current, round.deadlineAt, 'timeout')
+        : endRound(current, null, 'timeout', round.deadlineAt);
     } else if (current.status === 'between' && now >= current.round.nextRoundAt) {
       current = startRound(current, entries, current.round.nextRoundAt, random);
     } else {
@@ -172,7 +176,7 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
   const skipped = entryId === null && current.mode === 'song';
   const timing = round.songTiming;
   if (timing && (timing.stage !== songStage || timing.answerAt === null || now < timing.answerAt
-      || skipped || timing.answeredPlayerIds.includes(playerId))) return current;
+      || timing.answeredPlayerIds.includes(playerId))) return current;
   if (!skipped && previous.some(guess => guess.entryId === entryId)) return current;
   const entry = entries.find(candidate => candidate.id === entryId);
   if (!skipped && !entry) return current;
@@ -188,6 +192,9 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
   if (timing) nextRound.songTiming = { ...timing, answeredPlayerIds: [...timing.answeredPlayerIds, playerId] };
   const next = { ...current, round: nextRound };
   if (correct) return endRound(next, playerId, 'correct', now);
+  if (timing && nextRound.songTiming.answeredPlayerIds.length === current.players.length) {
+    return endSongStage(next, now, 'exhausted');
+  }
   if (!timing && guesses.length === guessLimit && round.guesses[opponent.id].length === guessLimit) {
     return endRound(next, null, 'exhausted', now);
   }
