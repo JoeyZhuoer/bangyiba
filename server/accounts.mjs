@@ -414,15 +414,17 @@ function totals(row = {}) {
 
 export async function matchComparison(db, players, mode) {
   const accountIds = players.map(({ id }) => id.startsWith('account:') ? id.slice('account:'.length) : null);
+  const registeredIds = accountIds.filter(Boolean);
   const snapshots = new Map();
-  if (accountIds.some(Boolean)) {
+  if (registeredIds.length) {
+    const slots = registeredIds.map(() => '?').join(', ');
     const { results } = await db.prepare(`
       SELECT a.id, a.username, r.play_type AS play, COUNT(r.account_id) AS games,
         SUM(r.outcome = 'win') AS wins, SUM(r.guesses) AS guesses, SUM(r.correct) AS correct
       FROM accounts a LEFT JOIN game_results r ON r.account_id = a.id AND r.quiz_mode = ?
-      WHERE a.id IN (?, ?)
+      WHERE a.id IN (${slots})
       GROUP BY a.id, r.play_type
-    `).bind(mode, ...accountIds).all();
+    `).bind(mode, ...registeredIds).all();
     for (const row of results) {
       const account = snapshots.get(row.id) ?? { username: row.username };
       if (row.play) account[row.play] = totals(row);
@@ -450,6 +452,18 @@ async function personalStats(db, id) {
   const stored = new Map(results.map(row => [row.play + '/' + row.mode, row]));
   const categories = playTypes.flatMap(play => quizModes.map(mode => ({ play, mode, ...totals(stored.get(play + '/' + mode)) })));
   return json({ categories });
+}
+
+async function personalHistory(db, accountId) {
+  const { results: records } = await db.prepare(`
+    SELECT match_id AS id, play_type AS play, quiz_mode AS mode, outcome, guesses, correct,
+      completed_at AS completedAt
+    FROM game_results
+    WHERE account_id = ?
+    ORDER BY completed_at DESC, play_type ASC, match_id ASC
+    LIMIT 50
+  `).bind(accountId).all();
+  return json({ records });
 }
 
 async function leaderboard(db, query) {
@@ -481,7 +495,7 @@ export async function accountResponse(request, db, readBody, env = {}, ctx) {
       return await leaderboard(db, url.searchParams);
     }
     if (url.pathname !== `/api/account/${action}`) throw new AccountError('not_found', 404);
-    if (action === 'session' || action === 'stats' || action === 'login-options') {
+    if (['session', 'stats', 'history', 'login-options'].includes(action)) {
       if (request.method !== 'GET') throw new AccountError('invalid_method', 405);
       const account = await accountFor(request, db);
       if (action === 'session') return json({ account });
@@ -489,6 +503,7 @@ export async function accountResponse(request, db, readBody, env = {}, ctx) {
         return json({ emailEnabled: mailConfigured(env), email: account ? await accountEmail(db, account.id) : null });
       }
       if (!account) throw new AccountError('unauthorized', 401);
+      if (action === 'history') return await personalHistory(db, account.id);
       return await personalStats(db, account.id);
     }
     if (!['send-code', 'register', 'login', 'reset-password', 'link-email', 'logout'].includes(action)) {

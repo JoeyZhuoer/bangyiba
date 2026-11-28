@@ -75,13 +75,14 @@ async function fixture(t, { characters, songs, published = {} } = {}) {
     return database.prepare(`SELECT COUNT(*) AS total FROM ${table}`).first('total');
   }
 
-  async function audio(token, code, track, round = 1, stage) {
+  async function audio(token, code, track, round = 1, stage, cookie) {
     const query = new URLSearchParams({ code, round });
     if (track) query.set('track', track);
     if (stage !== undefined) query.set('stage', stage);
-    const response = await online.fetch(new Request(`${origin}/api/online/audio?${query}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    }), env);
+    const headers = new Headers();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (cookie) headers.set('Cookie', cookie);
+    const response = await online.fetch(new Request(`${origin}/api/online/audio?${query}`, { headers }), env);
     return {
       status: response.status,
       body: response.ok ? await response.text() : await response.json(),
@@ -117,6 +118,7 @@ test('simultaneous queue requests assign four browsers to two unique two-player 
   for (const room of rooms) {
     assert.equal(room.status, 'waiting');
     assert.equal(room.round, null);
+    assert.equal(room.playerCount, 2);
     assert.equal(room.players.length, 2);
     assert.equal(room.players.some(player => player.id === room.selfId), true);
     const other = rooms.find(candidate => candidate.code === room.code && candidate.selfId !== room.selfId);
@@ -154,6 +156,59 @@ test('simultaneous queue requests assign four browsers to two unique two-player 
     assert.equal(Object.hasOwn(room.round, 'answerId'), false);
     assert.equal(room.intro ?? null, null);
   }
+});
+
+test('concurrent queues claim full groups independently for each player count', async t => {
+  const setTime = controlClock(t);
+  const { action, count } = await fixture(t);
+  const groupSizes = [2, 3, 4, 4];
+  const clients = groupSizes.flatMap(playerCount => Array.from({ length: playerCount }, () => ({
+    token: randomUUID(), playerCount, settings: { ...characterSettings, playerCount },
+  })));
+  const send = ({ token, settings }) => action('queue', token, settings);
+  const initial = await Promise.all([...clients, ...clients].map(send));
+  for (const response of initial) assert.equal(response.status, 200, JSON.stringify(response.body));
+
+  const responses = (await Promise.all(clients.map(send))).map(roomOf);
+  const rooms = new Map();
+  for (const [index, room] of responses.entries()) {
+    assert.equal(room.playerCount, clients[index].playerCount);
+    assert.equal(room.players.length, room.playerCount);
+    assert.equal(room.intro.players.length, room.playerCount);
+    assert.equal(room.status, 'waiting');
+    assert.ok(room.players.some(player => player.id === room.selfId));
+    const members = rooms.get(room.code) ?? [];
+    members.push(room);
+    rooms.set(room.code, members);
+  }
+  assert.deepEqual([...rooms.values()].map(members => members.length).sort(), groupSizes);
+  assert.equal(await count('online_members'), clients.length);
+  assert.equal(await count('online_rooms'), groupSizes.length);
+  assert.equal(await count('online_queue'), 0);
+
+  setTime(testStart + 8_000);
+  const started = (await Promise.all(clients.map(({ token }, index) =>
+    action('room', token, { code: responses[index].code })))).map(roomOf);
+  for (const room of started) {
+    assert.equal(room.status, 'playing');
+    assert.equal(room.round.number, 1);
+    assert.equal(room.players.length, room.playerCount);
+  }
+});
+
+test('a player leaving a matched group during introductions closes the waiting room', async t => {
+  const { action, count } = await fixture(t);
+  const clients = Array.from({ length: 3 }, () => randomUUID());
+  const settings = { ...characterSettings, playerCount: 3 };
+  for (const token of clients.slice(0, 2)) {
+    assert.deepEqual(await action('queue', token, settings), { status: 200, body: { queued: true } });
+  }
+  const room = roomOf(await action('queue', clients[2], settings));
+  assert.equal(room.intro.players.length, 3);
+  assert.deepEqual(await action('leave', clients[2], { code: room.code }), { status: 200, body: { left: true } });
+  assertError(await action('room', clients[0], { code: room.code }), 404, 'room_not_found');
+  assert.equal(await count('online_rooms'), 0);
+  assert.equal(await count('online_members'), 0);
 });
 
 test('cancel and pair agree with the transaction order under overlapping requests', async t => {
@@ -222,6 +277,42 @@ test('create is idempotent and room joining enforces codes, capacity and members
   assertError(await action('room', null, { code }), 401, 'unauthorized');
   assertError(await action('start', guests[acceptedIndex], { code }), 403, 'not_host');
   assert.equal(roomOf(await action('start', host, { code })).status, 'playing');
+});
+
+test('private group rooms reserve every seat and transfer the host while waiting', async t => {
+  const { action, count } = await fixture(t);
+  const [host, first, second, third, replacement] = Array.from({ length: 5 }, () => randomUUID());
+  for (const playerCount of [1, 5, 3.5, '3', null]) {
+    const settings = { ...characterSettings, playerCount };
+    assertError(await action('create', host, settings), 400, 'invalid_settings');
+    assertError(await action('queue', host, settings), 400, 'invalid_settings');
+  }
+
+  const created = roomOf(await action('create', host, { ...characterSettings, playerCount: 4 }));
+  const { code } = created;
+  assert.equal(created.playerCount, 4);
+  const firstJoined = roomOf(await action('join', first, { code }));
+  const secondJoined = roomOf(await action('join', second, { code }));
+  assert.equal(firstJoined.intro, undefined);
+  assert.equal(secondJoined.intro, undefined);
+  assertError(await action('start', host, { code }), 409, 'waiting_for_player');
+  assert.equal(roomOf(await action('join', third, { code })).intro.players.length, 4);
+  assertError(await action('join', replacement, { code }), 409, 'room_full');
+
+  assert.deepEqual(await action('leave', host, { code }), { status: 200, body: { left: true } });
+  const reopened = roomOf(await action('room', first, { code }));
+  assert.equal(reopened.hostId, firstJoined.selfId);
+  assert.equal(reopened.players.length, 3);
+  assert.equal(reopened.intro, undefined);
+  assert.equal(await count('online_members'), 3);
+  assertError(await action('room', host, { code }), 403, 'not_in_room');
+  assertError(await action('start', first, { code }), 409, 'waiting_for_player');
+
+  const refilled = roomOf(await action('join', replacement, { code }));
+  assert.equal(refilled.intro.players.length, 4);
+  assert.equal(new Set(refilled.players.map(player => player.name)).size, 4);
+  assertError(await action('start', replacement, { code }), 403, 'not_host');
+  assert.equal(roomOf(await action('start', first, { code })).status, 'playing');
 });
 
 test('private room introductions expose only mode-specific comparison data and await the host', async t => {
@@ -631,6 +722,58 @@ test('simultaneous skips on the last song stage settle the round as a draw', asy
   assert.deepEqual(result.round.myGuesses, [{ entryId: null, feedback: { correct: false } }]);
   assert.deepEqual(result.round.opponentGuesses, result.round.myGuesses);
   assert.equal(result.history.length, 1);
+});
+
+test('a forfeiter cannot access their old song room, and a draw records them a loss', async t => {
+  const setTime = controlClock(t);
+  const { audio, count, database, register } = await fixture(t, {
+    songs: [{ id: 'one-track', band: 'mygo' }],
+    published: { 'one-track': stems('one-track', ['drums']) },
+  });
+  const host = await register('GroupHost');
+  const other = await register('GroupOther');
+  const leaver = await register('GroupLeaver');
+  const settings = { mode: 'song', bestOf: 1, pool: 'mygo', playerCount: 3 };
+  const { code } = roomOf(await host.action('create', settings));
+  await other.action('join', { code });
+  const joined = roomOf(await leaver.action('join', { code }));
+  assert.deepEqual(joined.intro.players.map(player => player.username), ['GroupHost', 'GroupOther', 'GroupLeaver']);
+  assert.equal(roomOf(await host.action('start', { code })).status, 'playing');
+
+  const ready = account => account.action('audio-ready', { code, roundNumber: 1 });
+  await ready(host);
+  const pending = roomOf(await ready(other));
+  assert.equal(pending.round.songTiming.playAt, null);
+  assert.deepEqual(await leaver.action('leave', { code }), { status: 200, body: { left: true } });
+  const reduced = roomOf(await host.action('room', { code }));
+  assert.equal(reduced.status, 'playing');
+  assert.equal(reduced.playerCount, 3);
+  assert.equal(reduced.players.find(player => player.id === joined.selfId).forfeited, true);
+  assert.equal(await count('online_members'), 2);
+  assertError(await leaver.action('room', { code }), 403, 'not_in_room');
+  assertError(await ready(leaver), 403, 'not_in_room');
+  assertError(await leaver.action('join', { code }), 409, 'room_full');
+  assertError(await audio(null, code, 'drums', 1, 1, leaver.cookie), 403, 'not_in_room');
+  assert.equal((await audio(null, code, 'drums', 1, 1, host.cookie)).status, 200);
+
+  const newRoom = roomOf(await leaver.action('create', characterSettings));
+  assert.notEqual(newRoom.code, code);
+  setTime(reduced.round.songTiming.answerAt);
+  const choices = await Promise.all([host, other].map(account => account.action('skip', {
+    code, roundNumber: 1, songStage: 1,
+  })));
+  for (const choice of choices) assert.equal(choice.status, 200, JSON.stringify(choice.body));
+  const result = roomOf(await host.action('room', { code }));
+  assert.equal(result.status, 'finished');
+  assert.equal(result.winnerId, null);
+  assert.equal(await count('online_members'), 1);
+  assert.equal(roomOf(await leaver.action('room', { code: newRoom.code })).status, 'waiting');
+  assertError(await leaver.action('room', { code }), 403, 'not_in_room');
+
+  const { results } = await database.prepare('SELECT account_id, outcome FROM game_results WHERE play_type = ?').bind('online').all();
+  assert.deepEqual(Object.fromEntries(results.map(row => [row.account_id, row.outcome])), {
+    [host.account.id]: 'draw', [other.account.id]: 'draw', [leaver.account.id]: 'loss',
+  });
 });
 
 test('a saved song round without a timeline retains private skip and clue behavior', async t => {

@@ -26,7 +26,8 @@ function onlineResults(room) {
         correct += Number(guess.entryId === round.answerId);
       }
     }
-    const outcome = !duel.winnerId ? 'draw' : duel.winnerId === player.id ? 'win' : 'loss';
+    let outcome = 'loss';
+    if (!player.forfeited) outcome = !duel.winnerId ? 'draw' : duel.winnerId === player.id ? 'win' : 'loss';
     results.push({ accountId: player.id.slice('account:'.length), outcome, guesses, correct });
   }
   return results;
@@ -139,27 +140,32 @@ export class OnlineStore {
     ).run();
   }
 
-  async opponent(playerId, matchKey, now) {
-    const result = await this.statement(
-      'SELECT player_id FROM online_queue WHERE match_key = ? AND player_id != ? AND expires_at > ? ORDER BY joined_at, player_id LIMIT 1',
-      matchKey, playerId, now,
-    ).first();
-    return result?.player_id ?? null;
+  async opponents(playerId, matchKey, now, limit) {
+    const { results } = await this.statement(
+      'SELECT player_id FROM online_queue WHERE match_key = ? AND player_id != ? AND expires_at > ? ORDER BY joined_at, player_id LIMIT ?',
+      matchKey, playerId, now, limit,
+    ).all();
+    return results.map(row => row.player_id);
   }
 
-  async claimPair(room, playerId, opponentId, matchKey, now) {
+  async claimGroup(room, playerIds, matchKey, now) {
     const payload = JSON.stringify(room);
     const exists = 'EXISTS (SELECT 1 FROM online_rooms WHERE code = ? AND payload = ?)';
     const queueEntry = 'EXISTS (SELECT 1 FROM online_queue WHERE player_id = ? AND match_key = ? AND expires_at > ?)';
-    // Both live queue entries are checked inside the same transaction that creates the room.
+    const ready = playerIds.map(() => queueEntry).join(' AND ');
+    const slots = playerIds.map(() => '?').join(', ');
+    const available = 'NOT EXISTS (SELECT 1 FROM online_members WHERE player_id IN (' + slots + '))';
+    // Claim only if every picked player is still available in this same queue.
     const [result] = await this.db.batch([
       this.statement(
-        'INSERT INTO online_rooms (code, payload, expires_at) SELECT ?, ?, ? WHERE ' + queueEntry + ' AND ' + queueEntry,
-        room.code, payload, roomExpiry(room, now), playerId, matchKey, now, opponentId, matchKey, now,
+        'INSERT INTO online_rooms (code, payload, expires_at) SELECT ?, ?, ? WHERE ' + ready + ' AND ' + available,
+        room.code, payload, roomExpiry(room, now), ...playerIds.flatMap(id => [id, matchKey, now]), ...playerIds,
       ),
-      this.statement('INSERT INTO online_members (player_id, room_code) SELECT ?, ? WHERE ' + exists, playerId, room.code, room.code, payload),
-      this.statement('INSERT INTO online_members (player_id, room_code) SELECT ?, ? WHERE ' + exists, opponentId, room.code, room.code, payload),
-      this.statement('DELETE FROM online_queue WHERE player_id IN (?, ?) AND ' + exists, playerId, opponentId, room.code, payload),
+      ...playerIds.map(id => this.statement(
+        'INSERT INTO online_members (player_id, room_code) SELECT ?, ? WHERE ' + exists,
+        id, room.code, room.code, payload,
+      )),
+      this.statement('DELETE FROM online_queue WHERE player_id IN (' + slots + ') AND ' + exists, ...playerIds, room.code, payload),
     ]);
     return result.meta.changes > 0;
   }

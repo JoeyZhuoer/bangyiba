@@ -13,6 +13,7 @@ const KEY = 'bangyiba.language.v1';
 const common: Messages = {
   '邦一把': ['バン当て', 'BangYiba'],
   '邦多利': ['バンドリ！', 'BanG Dream!'],
+  '单人模式': ['ソロモード', 'Solo Mode'],
   '猜角色': ['キャラクター当て', 'Guess the Character'],
   '分轨猜曲': ['楽器別イントロクイズ', 'Guess the Song'],
   '联机对战': ['オンライン対戦', 'Online Versus'],
@@ -32,6 +33,7 @@ const common: Messages = {
   '深色': ['ダーク', 'Dark'],
   '浅色': ['ライト', 'Light'],
   '排行榜': ['ランキング', 'Leaderboard'],
+  '历史': ['履歴', 'History'],
   '登录': ['ログイン', 'Sign In'],
   '我的账号': ['マイアカウント', 'My Account'],
   '玩家': ['プレイヤー', 'Player'],

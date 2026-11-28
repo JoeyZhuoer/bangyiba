@@ -13,6 +13,7 @@ const PREFIX = '/api/online/';
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_BODY_BYTES = 4096;
 const MAX_ATTEMPTS = 6;
+const DEFAULT_PLAYER_COUNT = 2;
 const catalogCache = new WeakMap();
 export const MATCH_INTRO_MS = 8_000;
 
@@ -125,7 +126,21 @@ function requestedDifficulty({ mode, difficulty }) {
   return difficulty;
 }
 
-function settings(body, catalog, difficulty) {
+function requestedPlayerCount({ playerCount = DEFAULT_PLAYER_COUNT }) {
+  if (![2, 3, 4].includes(playerCount)) throw new ApiError('invalid_settings');
+  return playerCount;
+}
+
+function roomCapacity(room) {
+  return room.playerCount ?? DEFAULT_PLAYER_COUNT;
+}
+
+function isRoomMember(room, playerId) {
+  const players = room.duel?.players ?? room.players;
+  return players.some(player => player.id === playerId && !player.forfeited);
+}
+
+function settings(body, catalog, { difficulty, playerCount }) {
   const { mode, bestOf } = body;
   if (!['character', 'song'].includes(mode) || !BEST_OF_OPTIONS.includes(bestOf)) throw new ApiError('invalid_settings');
   // Accept the old client's setting while starting new song rooms with the same track stages.
@@ -138,7 +153,7 @@ function settings(body, catalog, difficulty) {
   if (!pool) throw new ApiError('invalid_settings');
   const entries = playEntries(catalog, mode, track, pool);
   validateEntries(mode, entries);
-  return { mode, bestOf, track, pool, difficulty };
+  return { mode, bestOf, track, pool, difficulty, playerCount };
 }
 
 function newPlayer(id, index) {
@@ -149,20 +164,21 @@ function newRoom(options, players) {
   return {
     code: roomCode(), mode: options.mode, bestOf: options.bestOf, track: options.track, pool: options.pool,
     ...(options.mode === 'song' && { difficulty: options.difficulty }),
-    resultId: crypto.randomUUID(), hostId: players[0].id, players, duel: null,
+    resultId: crypto.randomUUID(), hostId: players[0].id, playerCount: options.playerCount, players, duel: null,
   };
 }
 
 function present(room, playerId) {
   const pool = room.pool ?? 'all';
+  const playerCount = roomCapacity(room);
   const view = room.duel ? duelView(room.duel, { playerId }) : {
     mode: room.mode, status: 'waiting', bestOf: room.bestOf, winnerId: null, round: null,
     ...(room.mode === 'song' && { difficulty: room.difficulty ?? 'veteran' }),
     history: [], players: room.players.map(player => ({ ...player, score: 0 })),
   };
   return { room: {
-    ...view, code: room.code, selfId: playerId, hostId: room.hostId,
-    ...(!room.duel && room.players.length === 2 && room.intro && { intro: room.intro }),
+    ...view, code: room.code, selfId: playerId, hostId: room.hostId, playerCount,
+    ...(!room.duel && room.players.length === playerCount && room.intro && { intro: room.intro }),
     track: room.track, pool: room.mode === 'character' ? normalizeCharacterPool(pool) : normalizeSongPool(pool), serverNow: Date.now(),
   } };
 }
@@ -173,9 +189,10 @@ function uniqueConflict(error) {
 
 async function create(store, playerId, body, catalog, now) {
   const difficulty = requestedDifficulty(body);
+  const playerCount = requestedPlayerCount(body);
   const active = await store.active(playerId, now);
   if (active) return present(active.room, playerId);
-  const options = settings(body, catalog, difficulty);
+  const options = settings(body, catalog, { difficulty, playerCount });
   await store.releaseExpiredMembership(playerId, now);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const room = newRoom(options, [newPlayer(playerId, 1)]);
@@ -197,13 +214,18 @@ async function join(store, playerId, code, now) {
     const result = await store.read(code, now);
     if (!result) throw new ApiError('room_not_found', 404);
     const { room } = result;
-    if (room.players.some(player => player.id === playerId)) return present(room, playerId);
-    if (room.duel || room.players.length !== 1) throw new ApiError('room_full', 409);
+    if (isRoomMember(room, playerId)) return present(room, playerId);
+    const playerCount = roomCapacity(room);
+    if (room.duel || room.players.length >= playerCount) throw new ApiError('room_full', 409);
     const active = await store.active(playerId, now);
     if (active) throw new ApiError('active_room', 409);
-    const players = [...room.players, newPlayer(playerId, 2)];
-    const comparison = await matchComparison(store.db, players, room.mode);
-    const next = { ...room, players, intro: { autoStartAt: null, players: comparison } };
+    let index = 1;
+    while (room.players.some(player => player.name === '玩家 ' + index)) index += 1;
+    const players = [...room.players, newPlayer(playerId, index)];
+    const intro = players.length === playerCount
+      ? { autoStartAt: null, players: await matchComparison(store.db, players, room.mode) }
+      : undefined;
+    const next = { ...room, players, intro };
     try {
       if (await store.save(result, next, now, { add: playerId })) return present(next, playerId);
     } catch (error) {
@@ -215,26 +237,29 @@ async function join(store, playerId, code, now) {
 
 async function match(store, playerId, body, catalog, now) {
   const difficulty = requestedDifficulty(body);
+  const playerCount = requestedPlayerCount(body);
   const active = await store.active(playerId, now);
   if (active) return present(active.room, playerId);
-  const options = settings(body, catalog, difficulty);
-  // Preserve existing character and uniform song queue keys.
+  const options = settings(body, catalog, { difficulty, playerCount });
+  // Existing queue keys are the two-player rooms, including older uniform song matches.
   const matchPool = options.mode === 'character' && options.pool === 'all' ? 'random' : options.pool;
   const matchKey = [options.mode, options.bestOf, matchPool];
   if (options.difficulty === 'normal') matchKey.push('normal');
+  if (playerCount !== DEFAULT_PLAYER_COUNT) matchKey.push(String(playerCount));
   const key = matchKey.join('/');
   await store.releaseExpiredMembership(playerId, now);
   await store.enqueue(playerId, key, now);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    const opponent = await store.opponent(playerId, key, now);
-    if (!opponent) break;
-    const players = [newPlayer(opponent, 1), newPlayer(playerId, 2)];
+    const opponents = await store.opponents(playerId, key, Date.now(), playerCount - 1);
+    if (opponents.length !== playerCount - 1) break;
+    const playerIds = [...opponents, playerId];
+    const players = playerIds.map((id, index) => newPlayer(id, index + 1));
     const room = newRoom(options, players);
     const comparison = await matchComparison(store.db, players, room.mode);
     const pairedAt = Date.now();
     room.intro = { autoStartAt: pairedAt + MATCH_INTRO_MS, players: comparison };
     try {
-      if (await store.claimPair(room, playerId, opponent, key, pairedAt)) return present(room, playerId);
+      if (await store.claimGroup(room, playerIds, key, pairedAt)) return present(room, playerId);
     } catch (error) {
       if (!uniqueConflict(error)) throw error;
     }
@@ -253,7 +278,7 @@ function setWaitingAction(action, room, playerId, opts) {
     if (action !== 'start' || autoStartAt != null) throw new ApiError('room_waiting', 409);
     if (playerId !== room.hostId) throw new ApiError('not_host', 403);
   }
-  if (room.players.length !== 2) throw new ApiError('waiting_for_player', 409);
+  if (room.players.length !== roomCapacity(room)) throw new ApiError('waiting_for_player', 409);
   validateEntries(room.mode, opts.entries, opts.legacySong);
   return { ...room, intro: undefined, duel: createDuel({
     ...opts, now: autoStartAt ?? opts.now, mode: room.mode, bestOf: room.bestOf, players: room.players,
@@ -296,17 +321,19 @@ async function roomAction(store, action, body, playerId, catalog) {
     const previous = await store.read(code, now);
     if (!previous) throw new ApiError('room_not_found', 404);
     const { room } = previous;
-    if (!room.players.some(player => player.id === playerId)) throw new ApiError('not_in_room', 403);
+    if (!isRoomMember(room, playerId)) throw new ApiError('not_in_room', 403);
     const opts = {
       playerId, now, random,
       legacySong: room.mode === 'song' && typeof room.track === 'string',
       entries: playEntries(catalog, room.mode, room.track, room.pool ?? 'all'),
     };
     if (action === 'leave' && !room.duel) {
-      if (playerId === room.hostId || room.intro?.autoStartAt != null) {
+      const players = room.players.filter(player => player.id !== playerId);
+      const hostLeft = playerId === room.hostId;
+      if (players.length === 0 || room.intro?.autoStartAt != null || (hostLeft && roomCapacity(room) === DEFAULT_PLAYER_COUNT)) {
         if (await store.close(previous)) return { left: true };
       } else {
-        const next = { ...room, intro: undefined, players: room.players.filter(player => player.id !== playerId) };
+        const next = { ...room, hostId: hostLeft ? players[0].id : room.hostId, intro: undefined, players };
         if (await store.save(previous, next, now, { remove: playerId })) return { left: true };
       }
       continue;
@@ -318,7 +345,8 @@ async function roomAction(store, action, body, playerId, catalog) {
     }
     const duel = setDuelAction(action, room.duel, body, opts);
     const next = duel === room.duel ? room : { ...room, duel };
-    if (next !== room && !(await store.save(previous, next, now))) continue;
+    const membership = action === 'leave' ? { remove: playerId } : undefined;
+    if (next !== room && !(await store.save(previous, next, now, membership))) continue;
     return action === 'leave' ? { left: true } : present(next, playerId);
   }
   throw new ApiError('please_retry', 409);
@@ -330,7 +358,7 @@ async function streamAudio(env, store, playerId, url, catalog) {
   const roomState = await store.read(code, now);
   const { room } = roomState ?? {};
   if (!room) throw new ApiError('room_not_found', 404);
-  if (!room.players.some(player => player.id === playerId)) throw new ApiError('not_in_room', 403);
+  if (!isRoomMember(room, playerId)) throw new ApiError('not_in_room', 403);
   const round = room.duel?.round;
   if (room.mode !== 'song' || !round || String(round.number) !== url.searchParams.get('round')) {
     throw new ApiError('audio_unavailable', 404);

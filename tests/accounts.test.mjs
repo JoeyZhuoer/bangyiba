@@ -292,6 +292,41 @@ test('result totals distinguish categories and rank wins before accuracy', async
   assert.equal((await call('leaderboard?play=other')).status, 400);
 });
 
+test('private history returns the latest completed results only for the signed-in account', async t => {
+  const { db, call, legacyAccount, register } = await fixture(t);
+  const signedIn = await register('HistoryOwner');
+  const { account: owner } = signedIn.data;
+  const other = await legacyAccount('HistoryGuest');
+  assertError(await call('account/history'), 401, 'unauthorized');
+  assertError(await call('account/history', { cookie: signedIn.cookie, body: {} }), 405, 'invalid_method');
+  assert.deepEqual((await call('account/history', { cookie: other.cookie })).data, { records: [] });
+
+  const records = Array.from({ length: 52 }, (_, index) => ({
+    id: `game-${index}`,
+    play: index % 2 === 0 ? 'solo' : 'online',
+    mode: index % 4 < 2 ? 'song' : 'character',
+    outcome: ['win', 'loss', 'draw'][index % 3],
+    guesses: index % 5 + 1,
+    correct: Number(index % 3 === 0),
+    completedAt: 1_704_000_000_000 + index,
+  }));
+  const otherRecord = { id: 'other-game', play: 'online', mode: 'song', outcome: 'draw', guesses: 0, correct: 0,
+    completedAt: records.at(-1).completedAt + 1 };
+  const insert = (accountId, { id, play, mode, outcome, guesses, correct, completedAt }) => db.prepare(`
+    INSERT INTO game_results (account_id, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(accountId, id, play, mode, outcome, guesses, correct, completedAt);
+  await db.batch([...records.map(record => insert(owner.id, record)), insert(other.account.id, otherRecord)]);
+
+  const recent = await call(`account/history?accountId=${other.account.id}`, { cookie: signedIn.cookie });
+  assert.equal(recent.status, 200);
+  assert.deepEqual(recent.data, { records: records.slice(-50).reverse() });
+  assert.deepEqual((await call('account/history', { cookie: other.cookie })).data, { records: [otherRecord] });
+
+  await call('account/logout', { cookie: signedIn.cookie, body: {} });
+  assertError(await call('account/history', { cookie: signedIn.cookie }), 401, 'unauthorized');
+});
+
 test('online series store signed-in results atomically once and omit skips', async t => {
   const { db, register } = await fixture(t);
   const { account } = (await register('Quin')).data;

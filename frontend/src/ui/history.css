@@ -1,0 +1,24 @@
+.history-sign-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.history-table th[scope='row'] { font-weight: 700; }
+.history-table th[scope='row'], .history-table time, .history-result, .history-guesses { white-space: nowrap; }
+.history-subline {
+  display: block;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.history-result { font-weight: 700; }
+.history-result[data-outcome='win'] { color: var(--success); }
+.history-result[data-outcome='loss'] { color: var(--danger); }
+.history-result[data-outcome='draw'] { color: var(--text-2); }
+
+@media (max-width: 400px) {
+  .history-table { font-size: var(--fs-xs); }
+}

@@ -145,6 +145,8 @@
   gap: var(--sp-3);
   width: 100%;
 }
+.seats[data-multiplayer] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.room-capacity { color: var(--text-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .seat {
   display: flex;
   align-items: center;
@@ -158,6 +160,7 @@
 }
 .seat[data-filled='false'] { border-style: dashed; background: transparent; }
 .seat > div { display: grid; min-width: 0; }
+.seat strong { overflow-wrap: anywhere; }
 .seat .muted { font-size: var(--fs-xs); }
 .seat-avatar {
   display: grid;
@@ -236,6 +239,9 @@
   font-variant-numeric: tabular-nums;
 }
 .matchup-table td[data-missing] { color: var(--text-3); }
+.matchup[data-multiplayer] .matchup-name { font-size: clamp(var(--fs-xs), 2.4vw, var(--fs-lg)); }
+.matchup[data-multiplayer] .matchup-center { width: clamp(3.75rem, 21%, 7rem); }
+.matchup[data-multiplayer] .matchup-table tbody th { overflow-wrap: anywhere; }
 .matchup-countdown {
   display: flex;
   align-items: center;
@@ -259,11 +265,11 @@
     linear-gradient(90deg, var(--accent-softer), transparent 40%, transparent 60%, color-mix(in oklab, var(--band-alt) 10%, transparent)),
     var(--surface);
 }
-.score-side { display: grid; justify-items: start; gap: 2px; }
+.score-side { display: grid; justify-items: start; gap: 2px; min-width: 0; }
 .score-side[data-side='other'] { order: 3; justify-items: end; text-align: end; }
 .score-round { order: 2; display: grid; justify-items: center; text-align: center; }
 .score-round .muted { font-size: var(--fs-xs); }
-.score-name { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--text-2); font-weight: 700; }
+.score-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); color: var(--text-2); font-weight: 700; overflow-wrap: anywhere; }
 .score-value {
   font-family: var(--font-display);
   font-size: var(--fs-3xl);
@@ -278,6 +284,21 @@
 .score-side[data-side='other'] .score-pips i[data-on] { background: var(--text-2); }
 .score-ready { padding: 0 var(--sp-2); border-radius: var(--r-pill); background: var(--surface-3); font-size: var(--fs-xs); }
 .score-ready[data-ready='true'] { background: var(--clue-correct-bg); color: var(--clue-correct-fg); }
+.score-ready[data-forfeited] { color: var(--warn); }
+.score-guess-count { color: var(--text-3); font-size: var(--fs-xs); }
+.scoreboard[data-multiplayer] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.scoreboard[data-player-count='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.scoreboard[data-multiplayer] .score-round { order: -1; grid-column: 1 / -1; }
+.scoreboard[data-multiplayer] .score-side {
+  order: 0;
+  justify-items: start;
+  align-content: start;
+  align-self: stretch;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  text-align: start;
+}
 
 /* ---------- 每局结果 ---------- */
 .round-result {
@@ -340,7 +361,7 @@
 .replay-round .muted { font-size: var(--fs-xs); }
 .replay-round strong { font-size: var(--fs-lg); }
 .replay-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); }
-.replay-boards h3 { display: flex; justify-content: space-between; margin-bottom: var(--sp-2); font-size: var(--fs-md); }
+.replay-boards h3 { display: flex; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-md); overflow-wrap: anywhere; }
 .replay-boards h3 .muted { font-size: var(--fs-xs); font-weight: 500; }
 .replay-empty { padding: var(--sp-6); border: 1px dashed var(--line); border-radius: var(--r-md); text-align: center; }
 /* 复盘两栏较窄，直接用卡片式线索表。 */
@@ -370,8 +391,15 @@
 }
 @media (max-width: 560px) {
   .scoreboard { padding: var(--sp-3) var(--sp-4); gap: var(--sp-2); }
+  .scoreboard[data-multiplayer] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .seats { grid-template-columns: minmax(0, 1fr); }
+  .seats[data-multiplayer] { gap: var(--sp-2); }
+  .seats[data-multiplayer] .seat { gap: var(--sp-2); padding: var(--sp-2); }
+  .seats[data-multiplayer] .seat-avatar { width: 1.75rem; height: 1.75rem; font-size: var(--fs-xs); }
   .seats-vs { justify-self: center; }
+  .matchup[data-multiplayer] .matchup-sample { display: none; }
+  .matchup[data-multiplayer] .matchup-table thead th { vertical-align: top; }
+  .matchup[data-multiplayer] .matchup-table td { font-size: var(--fs-sm); }
   .round-result { flex-wrap: wrap; }
   .round-result > div { flex-basis: 60%; }
   .status-opponent { order: 5; width: 100%; }

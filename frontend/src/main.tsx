@@ -1,4 +1,4 @@
-import { Disc3, Swords, Trophy, User, UserRound } from 'lucide-react';
+import { Disc3, Gamepad2, History, Swords, Trophy, User, UserRound } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
@@ -9,6 +9,7 @@ import LanguageMenu from './components/LanguageMenu';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
 import AccountPage, { accountRequest, type Account } from './Account';
+import HistoryPage from './History';
 import Leaderboard from './Leaderboard';
 import { LanguageProvider, localBandName, localEntryName, useI18n, type Messages } from './i18n';
 import Online from './Online';
@@ -20,14 +21,14 @@ import type { QuizCatalog, QuizMode, SongDifficulty } from './types';
 import './ui/index.css';
 import './ui/account.css';
 
-const ROUTES = ['home', 'character', 'daily', 'song', 'online', 'account', 'leaderboard'] as const;
+const ROUTES = ['home', 'solo', 'character', 'daily', 'song', 'online', 'account', 'leaderboard', 'history'] as const;
 type Route = { view: typeof ROUTES[number]; pool?: string; difficulty?: SongDifficulty };
 const SOURCE_REPOSITORY = 'https://github.com/JoeyZhuoer/bangyiba';
 const sourceRevision = import.meta.env.VITE_SOURCE_REVISION;
 const SOURCE = sourceRevision ? `${SOURCE_REPOSITORY}/tree/${sourceRevision}` : SOURCE_REPOSITORY;
 const messages: Messages = {
   '{band} 成员': ['{band} メンバー', '{band} members'],
-  '开始游戏': ['ゲームを始める', 'Play'],
+  '主菜单': ['メインメニュー', 'Main Menu'],
   '源代码 · AGPL-3.0': ['ソースコード · AGPL-3.0', 'Source Code · AGPL-3.0'],
   '无法加载登录状态。': ['ログイン状態を取得できません。', 'Could not check your sign-in status.'],
   '正在加载登录状态…': ['ログイン状態を確認中…', 'Checking sign-in…'],
@@ -91,13 +92,23 @@ function Home({ nav, band, catalog }: {
         </div>}
       </div>
     </section>
-    <nav className="home-modes" aria-label={t('开始游戏')}>
-      <MenuCard href="#character" title={t('猜角色')} color="#5ed39b" icon={<User size={26} />} art={cardArt(band, 0)} />
-      <MenuCard href="#song" title={t('分轨猜曲')} color="#f48db4" icon={<Disc3 size={26} />} art={cardArt(band, 1)} />
+    <nav className="home-modes" aria-label={t('主菜单')}>
+      <MenuCard href="#solo" title={t('单人模式')} color="#5ed39b" icon={<Gamepad2 size={26} />} art={cardArt(band, 0)} />
       <MenuCard href="#online" title={t('联机对战')} color="#a993f2" icon={<Swords size={26} />} art={cardArt(band, 2)} />
       <MenuCard href="#leaderboard" title={t('排行榜')} color="#f6c56a" icon={<Trophy size={26} />} art={cardArt(band, 3)} />
+      <MenuCard href="#history" title={t('历史')} color="#f48db4" icon={<History size={26} />} art={cardArt(band, 1)} />
     </nav>
     <footer className="home-footer"><a href={SOURCE}>{t('源代码 · AGPL-3.0')}</a></footer>
+  </Page>;
+}
+
+function SoloModeMenu({ nav, band }: { nav: ReactNode; band: BandTheme }) {
+  const { t } = useI18n();
+  return <Page title="单人模式" icon={<Gamepad2 size={18} aria-hidden="true" />} nav={nav}>
+    <nav className="home-modes solo-mode-links" aria-label={t('单人模式')}>
+      <MenuCard href="#character" title={t('猜角色')} color="#5ed39b" icon={<User size={26} />} art={cardArt(band, 0)} />
+      <MenuCard href="#song" title={t('分轨猜曲')} color="#f48db4" icon={<Disc3 size={26} />} art={cardArt(band, 1)} />
+    </nav>
   </Page>;
 }
 
@@ -200,12 +211,14 @@ function App() {
     <LanguageMenu />
   </>;
   if (route.view === 'leaderboard') return <Leaderboard nav={nav} art={cardArt(band, 3)} />;
+  if (route.view === 'solo') return <SoloModeMenu nav={nav} band={band} />;
   if (route.view !== 'home' && account === undefined) return <Page title={t('邦一把')} nav={nav}>
     {accountError ? <p className="notice" role="alert">{t('无法加载登录状态。')}
       <button className="btn btn-secondary btn-sm" type="button" onClick={retrySession}>{t('重试')}</button>
     </p> : <p className="page-loading" role="status">{t('正在加载登录状态…')}</p>}
   </Page>;
   if (route.view === 'account') return <AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />;
+  if (route.view === 'history') return <HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav} />;
   if (!catalog) return <Page title={t('邦一把')} nav={nav} isHome>
     <p className="page-loading" role="status">{t(dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…')}</p>
   </Page>;
