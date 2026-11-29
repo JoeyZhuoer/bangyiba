@@ -39,6 +39,12 @@ for (const song of catalog) {
   if (song.releaseYear !== undefined) {
     assert.ok(Number.isInteger(song.releaseYear) && song.releaseYear > 0, 'Invalid release year for ' + song.id);
   }
+  if (song.openingTrack !== undefined) {
+    assert.ok(typeof song.openingTrack === 'string' && Object.hasOwn(TRACKS, song.openingTrack), 'Invalid opening track for ' + song.id);
+    if (Object.hasOwn(published, song.id)) {
+      assert.ok(publishedTrackPath(published, song.id, song.openingTrack), 'Missing opening track for ' + song.id);
+    }
+  }
 }
 for (const entry of characters) {
   assert.ok(entry.instruments.every(instrument => Object.hasOwn(INSTRUMENT_NAMES, instrument)), 'Unlabelled instrument for ' + entry.id);

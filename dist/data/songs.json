@@ -78,7 +78,7 @@
       "band": "roselia",
       "aliases": ["Rebirth Day"],
       "source": "https://bang-dream.com/discographies/97/",
-      "albums": ["Anfang"],
+      "albums": ["Anfang", "Wahl"],
       "releaseYear": 2017
     },
     {
@@ -123,7 +123,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/107/",
-      "albums": ["Anfang"],
+      "albums": ["Anfang", "Wahl"],
       "releaseYear": 2017
     },
     {
@@ -150,7 +150,7 @@
       "band": "roselia",
       "aliases": ["Neo Aspect"],
       "source": "https://bang-dream.com/discographies/113/",
-      "albums": ["Anfang"],
+      "albums": ["Anfang", "Wahl"],
       "releaseYear": 2018
     },
     {
@@ -168,6 +168,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/367/",
+      "albums": ["Wahl"],
       "releaseYear": 2018
     },
     {
@@ -176,6 +177,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/633/",
+      "albums": ["Wahl"],
       "releaseYear": 2018
     },
     {
@@ -184,6 +186,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/633/",
+      "albums": [],
       "releaseYear": 2018
     },
     {
@@ -192,6 +195,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/739/",
+      "albums": ["Wahl"],
       "releaseYear": 2019
     },
     {
@@ -200,6 +204,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/739/",
+      "albums": [],
       "releaseYear": 2019
     },
     {
@@ -217,6 +222,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/963/",
+      "albums": [],
       "releaseYear": 2019
     },
     {
@@ -270,6 +276,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/2298/",
+      "albums": [],
       "releaseYear": 2021
     },
     {
@@ -278,6 +285,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/2298/",
+      "albums": [],
       "releaseYear": 2021
     },
     {
@@ -286,6 +294,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/2648/",
+      "albums": ["Episode of Roselia Theme Songs Collection"],
       "releaseYear": 2021
     },
     {
@@ -294,6 +303,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/2648/",
+      "albums": ["Episode of Roselia Theme Songs Collection"],
       "releaseYear": 2021
     },
     {
@@ -302,6 +312,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/2648/",
+      "albums": ["Episode of Roselia Theme Songs Collection"],
       "releaseYear": 2021
     },
     {
@@ -310,6 +321,7 @@
       "band": "roselia",
       "aliases": ["Singing OURS"],
       "source": "https://bang-dream.com/discographies/2648/",
+      "albums": ["Episode of Roselia Theme Songs Collection"],
       "releaseYear": 2021
     },
     {
@@ -318,6 +330,7 @@
       "band": "roselia",
       "aliases": ["Kyouen Red x Violet", "Kyōen Red Violet", "竞宴Red×Violet"],
       "source": "https://bang-dream.com/discographies/2619/",
+      "albums": [],
       "releaseYear": 2021
     },
     {
@@ -362,6 +375,7 @@
       "band": "roselia",
       "aliases": ["Swear Night and Day", "Swear Night Day"],
       "source": "https://bang-dream.com/discographies/3104/",
+      "albums": [],
       "releaseYear": 2022
     },
     {
@@ -370,6 +384,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/3104/",
+      "albums": [],
       "releaseYear": 2022
     },
     {
@@ -378,6 +393,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/3223/",
+      "albums": [],
       "releaseYear": 2023
     },
     {
@@ -386,6 +402,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/3223/",
+      "albums": [],
       "releaseYear": 2023
     },
     {
@@ -394,6 +411,7 @@
       "band": "roselia",
       "aliases": ["Ichie no Full Glory"],
       "source": "https://bang-dream.com/discographies/3223/",
+      "albums": [],
       "releaseYear": 2023
     },
     {
@@ -402,6 +420,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/3506/",
+      "albums": [],
       "releaseYear": 2023
     },
     {
@@ -410,6 +429,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/3470/",
+      "albums": [],
       "releaseYear": 2023
     },
     {
@@ -418,6 +438,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/3524/",
+      "albums": [],
       "releaseYear": 2023
     },
     {
@@ -480,6 +501,7 @@
       "band": "roselia",
       "aliases": ["Ishizue no Kakan", "基石花冠", "Ishizue no Hanakanmuri"],
       "source": "https://bang-dream.com/discographies/3872/",
+      "albums": [],
       "releaseYear": 2024
     },
     {
@@ -488,6 +510,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/3872/",
+      "albums": [],
       "releaseYear": 2024
     },
     {
@@ -496,6 +519,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/4027/",
+      "albums": [],
       "releaseYear": 2025
     },
     {
@@ -504,6 +528,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/4027/",
+      "albums": [],
       "releaseYear": 2025
     },
     {
@@ -512,6 +537,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/4028/",
+      "albums": [],
       "releaseYear": 2025
     },
     {
@@ -520,6 +546,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/4028/",
+      "albums": [],
       "releaseYear": 2025
     },
     {
@@ -528,6 +555,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/4129/",
+      "albums": [],
       "releaseYear": 2025
     },
     {
@@ -536,6 +564,7 @@
       "band": "roselia",
       "aliases": ["Shien"],
       "source": "https://bang-dream.com/discographies/4129/",
+      "albums": [],
       "releaseYear": 2025
     },
     {
@@ -544,6 +573,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/4178/",
+      "albums": [],
       "releaseYear": 2026
     },
     {
@@ -552,6 +582,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/4178/",
+      "albums": [],
       "releaseYear": 2026
     },
     {
@@ -560,6 +591,7 @@
       "band": "roselia",
       "aliases": ["Roselia XV"],
       "source": "https://bang-dream.com/discographies/4211/",
+      "albums": [],
       "releaseYear": 2026
     },
     {
@@ -568,6 +600,7 @@
       "band": "roselia",
       "aliases": ["This Blue Darkness and Light", "Kono Aoki Yami to Hikari"],
       "source": "https://bang-dream.com/discographies/4258/",
+      "albums": [],
       "releaseYear": 2026
     },
     {
@@ -576,6 +609,7 @@
       "band": "roselia",
       "aliases": [],
       "source": "https://bang-dream.com/discographies/4289/",
+      "albums": [],
       "releaseYear": 2026
     },
     {
@@ -762,6 +796,7 @@
       "id": "symbol-iii",
       "title": "Symbol III : ▽",
       "band": "ave-mujica",
+      "openingTrack": "keys",
       "aliases": ["Symbol III", "Symbol III: ▽", "Symbol 3"],
       "source": "https://bang-dream.com/discographies/3832/",
       "albums": ["ELEMENTS"],
@@ -882,6 +917,7 @@
       "aliases": [],
       "source": "https://bang-dream.com/discographies/4192/",
       "albums": [],
+      "debutCompilation": "Ave Música",
       "releaseYear": 2026
     },
     {

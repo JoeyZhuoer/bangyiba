@@ -262,6 +262,14 @@
 .guess-field { position: relative; flex: 1; min-width: 0; }
 .guess-field-icon { position: absolute; top: 50%; left: var(--sp-3); margin-top: -9px; color: var(--text-3); pointer-events: none; }
 .guess-input { min-height: var(--control-h-lg); padding-inline-start: 2.5rem; border-radius: var(--r-lg); }
+.guess-band-filter {
+  flex: none;
+  width: clamp(5.5rem, 22vw, 9.5rem);
+  min-height: var(--control-h-lg);
+  padding-inline: var(--sp-2);
+  border-radius: var(--r-lg);
+  text-overflow: ellipsis;
+}
 .guess-submit { min-height: var(--control-h-lg); border-radius: var(--r-lg); padding-inline: var(--sp-5); }
 .guess-skip { min-height: var(--control-h-lg); border-radius: var(--r-lg); padding-inline: var(--sp-3); white-space: nowrap; }
 .guess-input-feedback { margin-top: var(--sp-1); color: var(--warn); font-size: var(--fs-xs); text-align: end; }
@@ -294,16 +302,22 @@
 }
 .autocomplete-list li:hover { background: var(--surface-2); }
 .autocomplete-list li.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.autocomplete-empty { padding: var(--sp-3); color: var(--text-3); font-size: var(--fs-sm); }
 .option-name { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .option-meta { margin-inline-start: auto; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 .dock-actions-center { justify-content: center; }
 
 @media (max-width: 480px) {
+  .guess-form:has(.guess-band-filter) { gap: var(--sp-1); }
   .guess-submit { width: var(--control-h-lg); padding: 0; }
   .guess-submit-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .song-play { width: 3.75rem; height: 3.75rem; }
   .waveform { height: 2.75rem; }
+}
+@media (max-width: 370px) {
+  .guess-band-filter + .guess-field .guess-field-icon { display: none; }
+  .guess-band-filter + .guess-field .guess-input { padding-inline: var(--sp-2); }
 }
 @media (max-width: 760px), (max-height: 560px) {
   .keyboard-active .autocomplete-list { max-height: calc(var(--visual-viewport-height, 100dvh) * 0.5); }

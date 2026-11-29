@@ -32,7 +32,8 @@ export function songPoolEntries(entries, poolId) {
 }
 
 export function playableSongCount(entries, published, poolId) {
-  return songPoolEntries(entries, poolId).filter(entry => songTrackPaths(published, entry.id)).length;
+  return songPoolEntries(entries, poolId)
+    .filter(entry => songTrackPaths(published, entry.id, entry.openingTrack)).length;
 }
 
 function poolBands(poolId) {

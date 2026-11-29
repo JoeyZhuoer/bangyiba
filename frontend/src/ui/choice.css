@@ -170,6 +170,20 @@
 }
 .pool-picker .choice-meta { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
 
+.song-lobby { --dock-max: var(--content-max); }
+.song-lobby .picker-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.song-lobby .choice-grid { grid-auto-rows: 1fr; }
+.song-lobby .choice-body {
+  align-self: stretch;
+  grid-template-rows: 1fr auto;
+}
+
 /* 开始按钮区 */
 .dock-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); }
 .dock-actions .dock-hint { margin-inline-end: auto; color: var(--text-2); font-size: var(--fs-sm); }
@@ -177,6 +191,7 @@
 .dock-actions .btn-lg { min-width: 10rem; }
 
 @media (max-width: 560px) {
+  .song-lobby .picker-intro { flex-direction: column; align-items: flex-start; }
   .choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .choice { flex-direction: column; align-items: flex-start; gap: var(--sp-1); padding: var(--sp-3); min-height: 0; }
   .choice-mark { top: var(--sp-2); margin-top: 0; inset-inline-end: var(--sp-2); width: 1.25rem; height: 1.25rem; }
@@ -194,6 +209,11 @@
 }
 @media (max-width: 360px) {
   .choice-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container band-pool (max-width: 34rem) {
+  .song-lobby .pool-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+  .song-lobby .pool-summary { justify-content: space-between; }
 }
 
 @container band-pool (max-width: 48rem) {

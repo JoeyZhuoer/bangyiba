@@ -1,5 +1,6 @@
 // Adapted from csgofriberg client/src/components/AnswerOverlay.tsx at 4ef158e (AGPL-3.0).
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { useI18n } from '../i18n';
 import { X } from 'lucide-react';
 import ModalPortal from './ModalPortal';
 
@@ -18,6 +19,7 @@ interface Props {
 const focusableSelector = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]';
 
 export default function AnswerOverlay({ open, title, name, media, eyebrow = '答案', details, actions, onClose, tone }: Props) {
+  const { t } = useI18n();
   const card = useRef<HTMLDivElement>(null);
   const heading = useId();
   const close = useRef(onClose);
@@ -69,13 +71,13 @@ export default function AnswerOverlay({ open, title, name, media, eyebrow = '答
       }}>
         <div className="overlay-card" data-tone={style} role="dialog" aria-modal="true" aria-labelledby={heading}
           tabIndex={-1} ref={card}>
-          {onClose && <button type="button" className="btn btn-ghost btn-sm btn-icon overlay-close" aria-label="关闭" onClick={onClose}>
+          {onClose && <button type="button" className="btn btn-ghost btn-sm btn-icon overlay-close" aria-label={t('关闭')} onClick={onClose}>
             <X size={18} aria-hidden="true" />
           </button>}
-          <h2 id={heading} className="overlay-title">{title}</h2>
+          <h2 id={heading} className="overlay-title">{t(title)}</h2>
           {name && <div className="overlay-answer">
             {media}
-            <div><span className="overlay-eyebrow">{eyebrow}</span><p className="answer-name">{name}</p></div>
+              <div><span className="overlay-eyebrow">{t(eyebrow)}</span><p className="answer-name">{name}</p></div>
           </div>}
           {!!details?.length && (
             <dl className="overlay-details">

@@ -21,6 +21,19 @@ test('song rounds use a fixed duration and order, skip missing stems, and start 
   assert.deepEqual(tracksAfterMisses(available, 4), available);
 });
 
+test('a song marked for a different opening requires that stem and unlocks the others in order', () => {
+  const piano = { id: 'piano', band: 'ave-mujica', openingTrack: 'keys' };
+  const partial = { id: 'partial', band: 'ave-mujica' };
+  const stems = { vocals: './audio/catalog/piano-vocals.webm', keys: './audio/catalog/piano-keys.webm' };
+  const published = { piano: stems, partial: stems };
+  assert.equal(songTrackPaths(published, piano.id), null);
+  assert.equal(songTrackPaths({ piano: { vocals: stems.vocals } }, piano.id, piano.openingTrack), null);
+  const tracks = Object.keys(songTrackPaths(published, piano.id, piano.openingTrack));
+  assert.deepEqual(tracksAfterMisses(tracks, 0), ['keys']);
+  assert.deepEqual(tracksAfterMisses(tracks, 1), ['keys', 'vocals']);
+  assert.equal(playableSongCount([piano, partial], published, 'ave-mujica'), 1);
+});
+
 test('song pools follow both rosters and count songs with a drum clip', () => {
   const entries = Object.keys(BAND_NAMES).map(band => ({ id: band, band }));
   assert.deepEqual(SONG_POOLS.slice(0, 3).map(pool => pool.id), ['all', 'bangdream', 'our-notes']);
@@ -147,4 +160,169 @@ test('playback adds aligned stems at the same offset and only decodes new stems'
     player.dispose();
     delete globalThis.AudioContext;
   }
+});
+
+test('synchronized playback starts on the audio clock, catches up when late, and can be cancelled', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const starts = [];
+  const reports = [];
+  let activations = 0;
+  let stops = 0;
+  let finishes = 0;
+  globalThis.AudioContext = class {
+    currentTime = 10;
+    sampleRate = 8;
+    destination = {};
+
+    createBuffer(channels, length, sampleRate) { return new TestBuffer(channels, length, sampleRate); }
+    decodeAudioData() { return this.createBuffer(1, 120, this.sampleRate); }
+    createBufferSource() {
+      return {
+        connect() {}, disconnect() {},
+        stop() { stops += 1; },
+        start(...timing) { starts.push(timing); },
+      };
+    }
+
+    async resume() { activations += 1; }
+    async close() {}
+  };
+  const player = new ClipPlayer(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
+  const play = delay => player.play('drums', 15, (duration, _heights, offset) => reports.push([duration, offset]),
+    () => { finishes += 1; }, { delay: () => delay });
+
+  try {
+    await player.unlock();
+    assert.equal(activations, 1);
+    await play(2);
+    assert.deepEqual(starts, [[12, 0, 15]]);
+    t.mock.timers.tick(1999);
+    assert.deepEqual(reports, []);
+    player.stop();
+    t.mock.timers.tick(1);
+    assert.equal(stops, 1);
+    assert.deepEqual(reports, []);
+
+    await play(-3.5);
+    assert.deepEqual(starts.at(-1), [10, 3.5, 11.5]);
+    assert.deepEqual(reports, [[15, 3.5]]);
+    await play(-15);
+    assert.equal(starts.length, 2);
+    assert.equal(finishes, 1);
+  } finally {
+    player.dispose();
+    delete globalThis.AudioContext;
+  }
+});
+
+const stageUrl = (stage, track) => `/audio?stage=${stage}&track=${track}`;
+const clipResponse = url => ({ ok: true, arrayBuffer: async () => url });
+
+function scopedPlayback(t, fetchClip = clipResponse) {
+  const fetched = [];
+  const decoded = [];
+  const starts = [];
+  globalThis.AudioContext = class {
+    sampleRate = 8;
+    destination = {};
+
+    createBuffer(channels, length, sampleRate) { return new TestBuffer(channels, length, sampleRate); }
+    decodeAudioData(url) {
+      decoded.push(url);
+      return this.createBuffer(1, 120, this.sampleRate);
+    }
+    createBufferSource() {
+      return { connect() {}, disconnect() {}, stop() {}, start() { starts.push(true); } };
+    }
+    async resume() {}
+    async close() {}
+  };
+  const player = new ClipPlayer((url, { signal }) => {
+    fetched.push(url);
+    return fetchClip(url, signal);
+  });
+  t.after(() => {
+    player.dispose();
+    delete globalThis.AudioContext;
+  });
+  const play = (stage, ...tracks) => player.play(
+    tracks.map(track => ({ cacheKey: track, url: stageUrl(stage, track) })), SONG_CLIP_SECONDS, () => {}, () => {},
+  );
+  return { player, play, fetched, decoded, starts };
+}
+
+test('a room round reuses decoded stems across stage URLs and clears them at scope changes', async t => {
+  const { player, play, fetched, decoded, starts } = scopedPlayback(t);
+  player.setCacheScope('owner:room:1');
+  await play(1, 'drums');
+  player.stop();
+  player.setCacheScope('owner:room:1');
+  await play(2, 'drums', 'bass');
+  await play(3, 'drums', 'bass', 'guitar');
+
+  const firstRound = [stageUrl(1, 'drums'), stageUrl(2, 'bass'), stageUrl(3, 'guitar')];
+  assert.deepEqual(fetched, firstRound);
+  assert.deepEqual(decoded, firstRound);
+
+  player.setCacheScope('owner:room:2');
+  await play(1, 'drums');
+  player.setCacheScope(null);
+  player.setCacheScope('owner:room:2');
+  await play(1, 'drums');
+  player.setCacheScope('newOwner:room:2');
+  await play(1, 'drums');
+  assert.deepEqual(fetched, [...firstRound, ...Array(3).fill(stageUrl(1, 'drums'))]);
+  assert.deepEqual(decoded, fetched);
+  assert.equal(starts.length, 6);
+});
+
+test('a new stage replaces a stale pending authorization and failed stems can retry', async t => {
+  const stale = Promise.withResolvers();
+  let staleSignal;
+  let bassAttempts = 0;
+  const { player, play, fetched, decoded, starts } = scopedPlayback(t, (url, signal) => {
+    if (url === stageUrl(1, 'drums')) {
+      staleSignal = signal;
+      return stale.promise;
+    }
+    if (url === stageUrl(2, 'bass') && ++bassAttempts === 1) return { ok: false };
+    return clipResponse(url);
+  });
+  player.setCacheScope('owner:room:1');
+  const oldPlayback = assert.rejects(play(1, 'drums'), /authorization/);
+  await assert.rejects(play(2, 'drums', 'bass'), /Could not load the clip/);
+  assert.equal(staleSignal.aborted, true);
+  stale.reject(new Error('Expired authorization'));
+  await oldPlayback;
+
+  await play(2, 'drums', 'bass');
+  await play(3, 'drums', 'bass', 'guitar');
+  assert.deepEqual(fetched, [
+    stageUrl(1, 'drums'), stageUrl(2, 'drums'), stageUrl(2, 'bass'), stageUrl(2, 'bass'), stageUrl(3, 'guitar'),
+  ]);
+  assert.deepEqual(decoded, [stageUrl(2, 'drums'), stageUrl(2, 'bass'), stageUrl(3, 'guitar')]);
+  assert.equal(starts.length, 2);
+});
+
+test('leaving a room aborts pending stems and a late response cannot restore playback or the cache', async t => {
+  const pending = Promise.withResolvers();
+  let abandonedSignal;
+  const { player, play, fetched, starts } = scopedPlayback(t, (url, signal) => {
+    if (!abandonedSignal) {
+      abandonedSignal = signal;
+      return pending.promise;
+    }
+    return clipResponse(url);
+  });
+  player.setCacheScope('owner:room:1');
+  const oldPlayback = play(1, 'drums');
+  player.setCacheScope(null);
+  assert.equal(abandonedSignal.aborted, true);
+  player.setCacheScope('owner:anotherRoom:1');
+  await play(1, 'drums');
+  pending.resolve(clipResponse(stageUrl(1, 'drums')));
+  await oldPlayback;
+  await play(2, 'drums', 'bass');
+  assert.deepEqual(fetched, [stageUrl(1, 'drums'), stageUrl(1, 'drums'), stageUrl(2, 'bass')]);
+  assert.equal(starts.length, 2);
 });

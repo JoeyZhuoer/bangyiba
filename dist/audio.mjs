@@ -9,13 +9,19 @@ export function publishedTrackPath(mapping, songId, track) {
   return typeof path === 'string' && /^\.\/audio\/catalog\/[a-z0-9][a-z0-9_.-]*\.(mp3|m4a|wav|ogg|flac|webm)$/i.test(path) ? path : null;
 }
 
-export function songTrackPaths(mapping, songId) {
+export function songTrackOrder(openingTrack = 'drums') {
+  if (openingTrack === 'drums') return SONG_TRACK_ORDER;
+  if (typeof openingTrack !== 'string' || !Object.hasOwn(TRACKS, openingTrack)) return [];
+  return [openingTrack, ...SONG_TRACK_ORDER.filter(track => track !== openingTrack)];
+}
+
+export function songTrackPaths(mapping, songId, openingTrack = 'drums') {
   const paths = {};
-  for (const track of SONG_TRACK_ORDER) {
+  for (const track of songTrackOrder(openingTrack)) {
     const path = publishedTrackPath(mapping, songId, track);
     if (path) paths[track] = path;
   }
-  return paths.drums ? paths : null;
+  return Object.hasOwn(paths, openingTrack) ? paths : null;
 }
 
 export function tracksAfterMisses(tracks, misses) {
@@ -26,10 +32,12 @@ export class ClipPlayer {
   #fetchClip;
   #context;
   #source;
+  #startTimer;
   #revision = 0;
+  #cacheScope = null;
   #buffers = new Map();
 
-  constructor(fetchClip = input => fetch(input)) {
+  constructor(fetchClip = (input, options) => fetch(input, options)) {
     this.#fetchClip = fetchClip;
   }
 
@@ -38,24 +46,54 @@ export class ClipPlayer {
     return this.#context;
   }
 
-  async #load(input, context) {
-    const response = await this.#fetchClip(input);
+  async unlock() {
+    await this.#audioContext().resume();
+  }
+
+  async #load(url, context, signal) {
+    const response = await this.#fetchClip(url, { signal });
     if (!response.ok) throw new Error('Could not load the clip');
     return context.decodeAudioData(await response.arrayBuffer());
   }
 
-  #decode(input, context) {
-    if (this.#buffers.has(input)) return this.#buffers.get(input);
-    const pending = this.#load(input, context).catch(error => {
-      if (this.#buffers.get(input) === pending) this.#buffers.delete(input);
+  #decode({ url, cacheKey }, context) {
+    const cached = this.#buffers.get(cacheKey);
+    if (cached?.decoded || cached?.url === url) return cached.promise;
+    // A pending request for an older stage may no longer be authorized.
+    cached?.controller.abort();
+    const controller = new AbortController();
+    const clip = { url, controller, decoded: false, promise: null };
+    clip.promise = this.#load(url, context, controller.signal).then(buffer => {
+      clip.decoded = true;
+      return buffer;
+    }, error => {
+      if (this.#buffers.get(cacheKey) === clip) this.#buffers.delete(cacheKey);
       throw error;
     });
-    this.#buffers.set(input, pending);
-    return pending;
+    this.#buffers.set(cacheKey, clip);
+    return clip.promise;
+  }
+
+  #removeBuffer(key, clip) {
+    this.#buffers.delete(key);
+    if (!clip.decoded) clip.controller.abort();
+  }
+
+  #clearBuffers() {
+    for (const [key, clip] of this.#buffers) this.#removeBuffer(key, clip);
+  }
+
+  setCacheScope(scope) {
+    if (this.#cacheScope === scope) return false;
+    this.#cacheScope = scope;
+    this.stop();
+    this.#clearBuffers();
+    return true;
   }
 
   stop() {
     this.#revision += 1;
+    clearTimeout(this.#startTimer);
     if (this.#source) {
       this.#source.onended = null;
       this.#source.stop();
@@ -66,42 +104,59 @@ export class ClipPlayer {
 
   dispose() {
     this.stop();
+    this.#clearBuffers();
+    this.#cacheScope = null;
     if (this.#context && this.#context.state !== 'closed') {
       void this.#context.close().catch(() => {});
     }
     this.#context = undefined;
-    this.#buffers.clear();
   }
 
-  async play(input, seconds, onStart, onEnd) {
+  async play(input, seconds, onStart, onEnd, schedule) {
     this.stop();
-    const inputs = Array.isArray(input) ? input : [input];
+    const inputs = (Array.isArray(input) ? input : [input]).map(clip => (
+      typeof clip === 'string' ? { url: clip, cacheKey: clip } : clip
+    ));
     if (!inputs.length) throw new Error('No clips to play');
-    for (const cached of this.#buffers.keys()) {
-      if (!inputs.includes(cached)) this.#buffers.delete(cached);
+    const activeKeys = new Set(inputs.map(clip => clip.cacheKey));
+    for (const [key, clip] of this.#buffers) {
+      if (!activeKeys.has(key)) this.#removeBuffer(key, clip);
     }
 
     const revision = this.#revision;
     const context = this.#audioContext();
     const [, buffers] = await Promise.all([
-      context.resume(), Promise.all(inputs.map(path => this.#decode(path, context))),
+      context.resume(), Promise.all(inputs.map(clip => this.#decode(clip, context))),
     ]);
     if (revision !== this.#revision) return;
 
     const buffer = mixClips(buffers, seconds, context);
+    const duration = Math.min(seconds, buffer.duration);
+    const heights = waveform(buffer, duration);
+    const delay = schedule ? schedule.delay() : 0;
+    const offset = Math.max(0, -delay);
+    if (offset >= duration && schedule) {
+      onEnd();
+      return;
+    }
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(context.destination);
-    const duration = Math.min(seconds, buffer.duration);
     source.onended = () => {
       source.disconnect();
       if (this.#source !== source) return;
+      clearTimeout(this.#startTimer);
       this.#source = null;
       onEnd();
     };
     this.#source = source;
-    source.start(0, 0, duration);
-    onStart(duration, waveform(buffer, duration));
+    const wait = Math.max(0, delay);
+    source.start(schedule ? context.currentTime + wait : 0, offset, duration - offset);
+    const announceStart = () => {
+      if (this.#source === source) onStart(duration, heights, offset);
+    };
+    if (wait > 0) this.#startTimer = setTimeout(announceStart, wait * 1000);
+    else announceStart();
   }
 }
 
