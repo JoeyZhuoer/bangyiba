@@ -437,26 +437,41 @@
 .stamp[data-size='sm'] { padding: 5px 8px 7px; border-width: 2px; border-radius: 14px; transform: rotate(-3deg); }
 .stamp[data-size='sm'] .stamp-text { font-size: 0.75rem; }
 
+.stamp-art { display: block; width: min(7.25rem, 23vw); height: auto; object-fit: contain; }
+.stamp-art[data-size='sm'] { width: 100%; }
+
 .stamp-panel {
   position: fixed;
   z-index: 120;
   top: calc(var(--visual-viewport-offset, 0px) + 3.75rem + env(safe-area-inset-top));
   right: max(var(--page-inline), calc((100vw - var(--content-max)) / 2));
   width: min(22rem, calc(100vw - 2rem));
-  max-height: calc(var(--visual-viewport-height, 100dvh) - 5rem);
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 4.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: hidden;
   padding: var(--sp-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-xl);
   background: var(--surface);
   box-shadow: var(--shadow-2);
 }
-.stamp-panel-head { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--sp-1) var(--sp-2); }
-.stamp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+.stamp-panel-head { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; padding: 0 var(--sp-1) var(--sp-2); }
+.stamp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
+}
 .stamp-choice {
   display: grid;
   place-items: center;
-  min-height: 5.5rem;
+  min-width: 0;
+  min-height: var(--control-h);
   padding: var(--sp-1);
   border: 0;
   border-radius: var(--r-md);
@@ -513,6 +528,5 @@
 @media (max-width: 560px) {
   .stamp-panel { right: var(--sp-2); left: var(--sp-2); width: auto; }
   .stamp-grid { gap: var(--sp-1); }
-  .stamp-choice { min-height: 4.75rem; }
   .stamp-feed { top: calc(var(--visual-viewport-offset, 0px) + 6rem + env(safe-area-inset-top)); }
 }

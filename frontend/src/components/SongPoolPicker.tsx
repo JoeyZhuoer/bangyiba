@@ -8,7 +8,11 @@ import ChoiceCard from './ChoiceCard';
 import { PRESET_INK, PRESET_LOGOS } from './CharacterPoolPicker';
 
 export interface SongPoolOption { id: string; name: string; band?: string; count: number }
-const messages: Messages = { '已选 {count} 首': ['{count}曲を選択中', 'Selected {count} songs'] };
+const messages: Messages = {
+  '已选 {count} 首': ['{count}曲を選択中', 'Selected {count} songs'],
+  '暂无分轨': ['音源準備中', 'No stems yet'],
+  '暂无分轨的曲池': ['音源準備中のバンド', 'Bands without stems'],
+};
 
 export default function SongPoolPicker({ pools, value, count, onChange, disabled }: {
   pools: readonly SongPoolOption[];
@@ -27,6 +31,11 @@ export default function SongPoolPicker({ pools, value, count, onChange, disabled
     else selected.delete(band);
     onChange(songPoolId([...selected]));
   }
+
+  // 有分轨的乐队做成可勾选的方块；暂无分轨的乐队收在下方一行，只作说明。
+  const bands = pools.filter(pool => pool.band);
+  const playable = bands.filter(pool => pool.count > 0);
+  const empty = bands.filter(pool => pool.count === 0);
 
   return (
     <div className="pool-picker">
@@ -51,13 +60,23 @@ export default function SongPoolPicker({ pools, value, count, onChange, disabled
       </div>
       <fieldset className="choice-grid tile-grid" disabled={disabled}>
         <legend className="sr-only">{t('乐队')}</legend>
-        {pools.filter(pool => pool.band).map(pool => (
+        {playable.map(pool => (
           <ChoiceCard key={pool.id} type="checkbox" layout="tile" name={name} value={pool.id}
             checked={selected.has(pool.id)} onChange={checked => toggleBand(pool.id, checked)}
             style={bandColors(pool.band)} media={<BandGlyph band={pool.band as BandTheme} />}
             title={localBandName(pool.id, language)} meta={t('{count} 首', { count: pool.count })} />
         ))}
       </fieldset>
+      {empty.length > 0 && (
+        <div className="pool-empty">
+          <span className="pool-empty-label">{t('暂无分轨')}</span>
+          <ul aria-label={t('暂无分轨的曲池')}>
+            {empty.map(pool => <li key={pool.id}>
+              <BandGlyph band={pool.band as BandTheme} />{localBandName(pool.id, language)}
+            </li>)}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

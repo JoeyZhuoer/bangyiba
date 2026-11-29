@@ -1,5 +1,56 @@
-// 联机表情：每个表情是一位角色的头像配一句短语。服务器只接受这里列出的 ID。
+// 联机表情：《BanG Dream! 少女乐团派对》游戏内表情图，每位角色一张，图中自带文字。
+// 图片在 frontend/src/assets/stamps/<id>.png，来源见同目录 SOURCES.md。服务器只接受这里列出的 ID。
+// text 是图中文字，供读屏与无障碍名称使用。
 export const STAMPS = Object.freeze([
+  { id: "kasumi", text: "GO GO!!" },
+  { id: "tae", text: "よろしく♪" },
+  { id: "rimi", text: "チョココロネ♪" },
+  { id: "saya", text: "パンいる？" },
+  { id: "arisa", text: "ドキ…ドキ…" },
+  { id: "ran", text: "いつも通りだね" },
+  { id: "moca", text: "しゃーしたー" },
+  { id: "himari", text: "えい、えい、おー！" },
+  { id: "tomoe", text: "いくぜっ！" },
+  { id: "tsugumi", text: "がんばろ！" },
+  { id: "kokoro", text: "ハッピー！ラッキー！" },
+  { id: "kaoru", text: "儚い…" },
+  { id: "hagumi", text: "スマイル！イエーイ！" },
+  { id: "kanon", text: "ふえぇ" },
+  { id: "misaki", text: "準備完了" },
+  { id: "aya", text: "ナイスフィーバー！" },
+  { id: "hina", text: "フルコンよゆーでしょっ" },
+  { id: "chisato", text: "計画通りね" },
+  { id: "maya", text: "フヘヘ" },
+  { id: "eve", text: "ブシドー！" },
+  { id: "yukina", text: "やるわね…" },
+  { id: "sayo", text: "お疲れ様でした" },
+  { id: "lisa", text: "次でラストね！" },
+  { id: "ako", text: "もう1回！" },
+  { id: "rinko", text: "♪" },
+  { id: "mashiro", text: "できるかな…？" },
+  { id: "toko", text: "自信しかない！" },
+  { id: "nanami", text: "この曲好きなんだよね～" },
+  { id: "tsukushi", text: "ごきげんよう" },
+  { id: "rui", text: "気が抜けないわ" },
+  { id: "layer", text: "ただいま" },
+  { id: "lock", text: "ときんときん！" },
+  { id: "masking", text: "かわいいな" },
+  { id: "pareo", text: "チュチュ様～！" },
+  { id: "chu2", text: "Excellent!" },
+  { id: "tomori", text: "歌、歌います" },
+  { id: "anon", text: "完璧っ！" },
+  { id: "rana", text: "お腹すいた" },
+  { id: "soyo", text: "準備できてるよね？" },
+  { id: "taki", text: "次はもっと…" },
+  { id: "uika", text: "いい歌だね" },
+  { id: "mutsumi", text: "どうかしたの？" },
+  { id: "umiri", text: "いいですね" },
+  { id: "nyamu", text: "楽しまないと" },
+  { id: "sakiko", text: "構いませんわ" },
+]);
+
+// 发布前打开的标签页仍会发送旧贴纸 ID，新选择器仅展示游戏贴纸。
+export const LEGACY_STAMPS = Object.freeze([
   { id: 'yay', character: 'kasumi', text: '好耶！' },
   { id: 'go', character: 'tomori', text: '加油…' },
   { id: 'win', character: 'anon', text: '我要赢！' },
@@ -18,7 +69,7 @@ export const STAMPS = Object.freeze([
   { id: 'gg', character: 'chu2', text: 'GG' },
 ]);
 
-export const STAMP_IDS = new Set(STAMPS.map(stamp => stamp.id));
+export const STAMP_IDS = new Set([...STAMPS, ...LEGACY_STAMPS].map(stamp => stamp.id));
 export const STAMP_COOLDOWN_MS = 1200;
 export const STAMP_TTL_MS = 15_000;
 export const STAMP_LIMIT = 12;

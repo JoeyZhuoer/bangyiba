@@ -4,6 +4,7 @@ import { Search, SendHorizontal } from 'lucide-react';
 import { searchEntries } from '../../../dist/game.mjs';
 import { searchSongEntries } from '../../../dist/song-search.mjs';
 import { localBandName, useI18n, type Messages } from '../i18n';
+import BandFilter from './BandFilter';
 import type { QuizMode } from '../types';
 
 export interface GuessEntry {
@@ -239,18 +240,14 @@ export default function GuessInputBar<T extends GuessEntry>({
         {t('没有可选的匹配项。')}
       </div>}
       <form className="guess-form" onSubmit={submit}>
-        {allowedBands.length > 0 && <select className="input guess-band-filter" value={activeBand}
-          aria-label={t('筛选乐队')} disabled={disabled} onChange={event => {
-            const nextBand = event.target.value;
+        {allowedBands.length > 0 && <BandFilter options={allowedBands} value={activeBand} disabled={disabled}
+          label={t('筛选乐队')} allLabel={t('全部乐队')} onChange={nextBand => {
             if (nextBand && selected.current?.band !== nextBand) selected.current = undefined;
             setBand(nextBand);
             setFeedback('');
             input.current?.focus();
             applyQuery(textRef.current, true, nextBand);
-          }}>
-          <option value="">{t('全部乐队')}</option>
-          {allowedBands.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>}
+          }} />}
         <span className="guess-field">
         <Search className="guess-field-icon" size={18} aria-hidden="true" />
         <input
