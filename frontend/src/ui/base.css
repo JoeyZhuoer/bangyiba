@@ -38,6 +38,30 @@ h1, h2, h3, h4, p { margin: 0; }
 h1, h2, h3 { line-height: 1.2; letter-spacing: -0.01em; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
+button, input, textarea { -webkit-appearance: none; appearance: none; }
+input { caret-color: var(--accent); }
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 100px var(--surface) inset;
+}
+
+/* 去掉原生交互痕迹：按钮、卡片和标签不会被长按选中或弹出系统菜单，图片不能被拖走。
+   线索表、房间码等需要复制的文字仍可选中。 */
+button, label, a.btn, a.mode-card, a.app-brand, .choice, .preset-chip, .theme-option, .segmented, .replay-tab,
+.app-header, .page-dock, .status-bar, .stamp, .badge, .track-ladder, .guess-pips, .score-side, .score-round {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+img { -webkit-user-drag: none; -webkit-touch-callout: none; }
+.room-code { -webkit-user-select: all; user-select: all; }
+
+/* 滚动条跟随主题色，不用系统默认样式。 */
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--line-strong) padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--text-3); }
 button, a, label { touch-action: manipulation; }
 a { color: var(--accent-text); }
 img { max-width: 100%; }
@@ -62,6 +86,34 @@ img { max-width: 100%; }
 }
 
 .muted { color: var(--text-3); }
+
+/* 自绘提示气泡，替代浏览器原生 title 提示。桌面端只给没有可见文字的图标按钮显示。 */
+[data-tip] { position: relative; }
+@media (hover: hover) and (pointer: fine) {
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 60;
+    top: calc(100% + 6px);
+    left: 50%;
+    padding: 4px 8px;
+    border-radius: var(--r-xs);
+    background: var(--text);
+    color: var(--bg);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -4px);
+    transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  }
+  [data-tip]:is(:hover, :focus-visible)::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 250ms; }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 641px) {
+  [data-tip]:has(.btn-text)::after { content: none; }
+}
 
 .skip-link {
   position: fixed;

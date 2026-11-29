@@ -7,10 +7,13 @@ import type { FormEvent, ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Disc3, DoorOpen, Hourglass, Link2, LogIn, Play, Plus, Shuffle, Square, Swords, Timer, UsersRound } from 'lucide-react';
 import Page from './components/Page';
 import GuessInputBar from './components/GuessInputBar';
+import { useGuessEffects } from './components/GuessEffects';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import TrackLadder from './components/TrackLadder';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import AnswerOverlay from './components/AnswerOverlay';
+import { type StampBubble, type StampEvent, STAMP_MESSAGES, StampFeed, StampPicker } from './components/Stamps';
+import { STAMP_COOLDOWN_MS } from '../../dist/stamps.mjs';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
 import ChoiceCard from './components/ChoiceCard';
 import SongDifficultyPicker from './components/SongDifficultyPicker';
@@ -61,8 +64,9 @@ type Room = Settings & {
   track: Track | 'random' | null;
   status: 'waiting' | 'playing' | 'between' | 'finished'; winnerId: string | null;
   reason: string | null; round: Round | null; history: Settled[]; intro?: RoomIntro;
+  stamps?: StampEvent[]; stampUntil?: number;
 };
-type Reply = { room?: Room; queued?: boolean; left?: boolean; error?: string };
+type Reply = { room?: Room; stamp?: StampEvent; queued?: boolean; left?: boolean; error?: string };
 
 const ROOM_CODE = /^[2-9A-HJ-NP-Z]{6}$/;
 const BO_OPTIONS = [1, 3, 5, 7];
@@ -80,9 +84,14 @@ const ERROR_LABELS: Record<string, string> = {
   room_full: '房间已满或对局已经开始。',
   room_not_found: '找不到这个房间，可能已经关闭。',
   room_waiting: '对局尚未开始。',
+  stamp_closed: '这场对局的表情已关闭。',
+  stamp_cooldown: '表情发得太快了。',
+  invalid_stamp: '这个表情不可用。',
   unauthorized: '登录已过期，请重新登录。',
   waiting_for_player: '等房间坐满后即可开始。',
 };
+const MESSAGES = { ...ONLINE_MESSAGES, ...STAMP_MESSAGES };
+const RECENT_STAMP_MS = 4_000;
 const SONG_COLUMNS = [...SONG_CLUE_COLUMNS, { key: 'result', label: '结果' }];
 const INTRO_STATS = [
   ['soloAccuracy', '单人正确率'], ['soloWinRate', '单人胜率'], ['onlineWinRate', '联机胜率'],
@@ -381,7 +390,7 @@ function Replay({ room, entries }: { room: Room; entries: Map<string, Entry> }) 
 }
 
 export default function Online({ characters, songs, published, nav, accountId }: QuizCatalog & { nav?: ReactNode; accountId?: string }) {
-  const { t, language } = useI18n(ONLINE_MESSAGES);
+  const { t, language } = useI18n(MESSAGES);
   const countSongs = useMemo(() => {
     const counts = new Map<string, number>();
     return (poolId: string) => {
@@ -430,6 +439,12 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const [audioRetry, setAudioRetry] = useState(0);
   const [waveform, setWaveform] = useState<WaveformPlayback | null>(null);
   const [keyboard, setKeyboard] = useState(false);
+  const [bubbles, setBubbles] = useState<StampBubble[]>([]);
+  const [stampCooling, setStampCooling] = useState(false);
+  const [stampEndsAt, setStampEndsAt] = useState<number | null>(null);
+  const seenStamps = useRef({ code: '', ids: new Map<number, number>() });
+  const stampRequest = useRef<AbortController | null>(null);
+  const stampTimer = useRef(0);
   const action = useRef(false);
   const inviteRead = useRef(false);
   const matchButton = useRef<HTMLButtonElement>(null);
@@ -456,7 +471,19 @@ export default function Online({ characters, songs, published, nav, accountId }:
   }, [storageKey]);
   useEffect(() => { persistSession(storageKey, remembered.current); }, [storageKey]);
 
+  const abortStamp = useCallback(() => {
+    stampRequest.current?.abort();
+    stampRequest.current = null;
+    window.clearTimeout(stampTimer.current);
+  }, []);
+  useEffect(() => abortStamp, [abortStamp]);
+
   const resetRoom = useCallback(() => {
+    abortStamp();
+    seenStamps.current = { code: '', ids: new Map() };
+    setBubbles([]);
+    setStampCooling(false);
+    setStampEndsAt(null);
     setAudioScope(null);
     latestRoom.current = null;
     clockSample.current = null;
@@ -466,7 +493,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
     setAutoStartAt(null);
     setResultOpen(false);
     remember({ ...remembered.current, code: '', queue: null, queueStarted: null });
-  }, [remember, setAudioScope]);
+  }, [abortStamp, remember, setAudioScope]);
 
   const request = useCallback(async (name: string, data: object, signal?: AbortSignal) => {
     const sentAt = performance.now();
@@ -480,6 +507,24 @@ export default function Online({ characters, songs, published, nav, accountId }:
     return { ...result, receivedAt, latency: receivedAt - sentAt };
   }, [headers]);
 
+  const acceptStamps = useCallback((code: string, selfId: string, stamps: StampEvent[], serverNow: number) => {
+    const sameRoom = seenStamps.current.code === code;
+    const ids = sameRoom ? seenStamps.current.ids : new Map<number, number>();
+    seenStamps.current = { code, ids };
+    const newerThan = serverNow - RECENT_STAMP_MS;
+    for (const [id, at] of ids) {
+      if (at < newerThan) ids.delete(id);
+    }
+    const shownAt = Date.now();
+    const fresh: StampBubble[] = [];
+    for (const stamp of stamps) {
+      if (stamp.at < newerThan || ids.has(stamp.id)) continue;
+      ids.set(stamp.id, stamp.at);
+      fresh.push({ ...stamp, side: stamp.from === selfId ? 'self' : 'other', shownAt });
+    }
+    if (!sameRoom || fresh.length) setBubbles(current => [...(sameRoom ? current : []), ...fresh].slice(-6));
+  }, []);
+
   const acceptRoom = useCallback((next: Room, receivedAt: number, latency: number) => {
     const clockAnchor = Number.isFinite(next.serverNow) ? next.serverNow : Date.now();
     const previous = latestRoom.current;
@@ -487,6 +532,11 @@ export default function Online({ characters, songs, published, nav, accountId }:
       ? `${next.selfId}:${next.code}:${next.round.number}` : null);
     latestRoom.current = next;
     setRoom(next);
+    if (previous?.code !== next.code) {
+      abortStamp();
+      setStampCooling(false);
+    }
+    acceptStamps(next.code, next.selfId, next.stamps ?? [], clockAnchor);
     const roundChanged = previous?.code !== next.code || previous?.round?.number !== next.round?.number || previous?.status !== next.status;
     if (next.round && roundChanged) {
       setDeadline(next.round.deadlineAt === null ? null : receivedAt + next.round.deadlineAt - clockAnchor);
@@ -495,6 +545,9 @@ export default function Online({ characters, songs, published, nav, accountId }:
     }
     if (clockSample.current?.code !== next.code || latency < clockSample.current.latency) {
       clockSample.current = { code: next.code, offset: receivedAt - latency / 2 - clockAnchor, latency };
+    }
+    if (previous?.code !== next.code || previous?.stampUntil !== next.stampUntil) {
+      setStampEndsAt(next.stampUntil == null ? null : next.stampUntil + clockSample.current.offset);
     }
     const cooldown = next.mode === 'character' && next.status === 'playing' ? next.round?.cooldownUntil : null;
     setCooldownAt(cooldown == null ? null : cooldown + clockSample.current.offset);
@@ -516,7 +569,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
     if (saved.code !== next.code || saved.queue) {
       remember({ ...saved, code: next.code, queue: null, queueStarted: null });
     }
-  }, [remember, setAudioScope]);
+  }, [abortStamp, acceptStamps, remember, setAudioScope]);
 
   const operate = useCallback(async (name: string, payload: object) => {
     if (action.current) return false;
@@ -568,7 +621,13 @@ export default function Online({ characters, songs, published, nav, accountId }:
 
   const phase = room?.status;
   useEffect(() => {
-    if (busy || action.current || phase === 'finished' || (!session.code && !session.queue)) return;
+    if (stampEndsAt === null) return;
+    const timer = window.setTimeout(() => setStampEndsAt(null), Math.max(0, stampEndsAt - performance.now()));
+    return () => window.clearTimeout(timer);
+  }, [stampEndsAt]);
+
+  useEffect(() => {
+    if (busy || action.current || (phase === 'finished' && stampEndsAt === null) || (!session.code && !session.queue)) return;
     let timer = 0;
     let closed = false;
     const pollDelay = () => autoStartAt === null ? (phase === 'playing' ? 680 : 1150)
@@ -587,6 +646,8 @@ export default function Online({ characters, songs, published, nav, accountId }:
       } catch (error) {
         if (closed || controller.signal.aborted || currentRevision !== revision.current) return;
         if (error instanceof OnlineError && error.status >= 400 && error.status < 500) {
+          // 已结束的房间过期后保留复盘画面，只停止轮询。
+          if (phase === 'finished') { closed = true; return; }
           resetRoom();
           setNotice(error.message);
           return;
@@ -604,7 +665,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
       window.clearTimeout(timer);
       polling.current?.abort();
     };
-  }, [acceptRoom, autoStartAt, busy, phase, request, resetRoom, session.code, session.queue]);
+  }, [acceptRoom, autoStartAt, busy, phase, request, resetRoom, session.code, session.queue, stampEndsAt]);
 
   const stopAudio = useCallback(() => {
     audioRevision.current += 1;
@@ -713,6 +774,19 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const outcomeLabel = outcome === '对手获胜' && capacity > 2 && winner
     ? t('{player} 获胜', { player: playerName(winner, t) }) : t(outcome);
   const guesses = activeRound?.myGuesses ?? [];
+  const fx = useGuessEffects();
+  const lastGuess = useRef({ key: '', count: -1 });
+  const guessKey = room && activeRound ? room.code + ':' + activeRound.number : '';
+  useEffect(() => {
+    const previous = lastGuess.current;
+    lastGuess.current = { key: guessKey, count: guesses.length };
+    // 只在同一局里自己的猜测变多时触发，刷新或换局不会补播。
+    if (!guessKey || previous.key !== guessKey || guesses.length <= previous.count) return;
+    const guess = guesses.at(-1);
+    if (!guess?.entryId) return;
+    if (guess.entryId === activeRound?.answerId || ('correct' in guess.feedback && guess.feedback.correct === true)) fx.celebrate();
+    else fx.miss();
+  }, [activeRound?.answerId, guessKey, guesses, fx.celebrate, fx.miss]);
   const remaining = Math.max(0, (activeRound?.guessLimit ?? 0) - guesses.length);
   const canAttempt = playing && !self?.forfeited
     && (songTiming ? songPhase === 'answering' && !songTiming.answered : !expired && remaining > 0);
@@ -783,6 +857,34 @@ export default function Online({ characters, songs, published, nav, accountId }:
     const choice = { code: room.code, roundNumber: activeRound.number, songStage: timedStage };
     return entry ? operate('guess', { ...choice, guessId: entry.id }) : operate('skip', choice);
   };
+  const characterMap = useMemo(() => new Map(characters.map(entry => [entry.id, entry])), [characters]);
+  const dropBubble = useCallback((id: number) => setBubbles(list => list.filter(bubble => bubble.id !== id)), []);
+  const canStamp = Boolean(room && self && !self.forfeited
+    && participants.filter(person => !person.forfeited).length >= 2
+    && (phase !== 'finished' || stampEndsAt !== null));
+
+  async function sendStamp(stampId: string) {
+    const current = latestRoom.current;
+    if (!current || !canStamp || stampCooling || stampRequest.current) return;
+    const requestController = new AbortController();
+    stampRequest.current = requestController;
+    setStampCooling(true);
+    try {
+      const { stamp } = await request('stamp', { code: current.code, stampId }, requestController.signal);
+      if (!requestController.signal.aborted && stamp && latestRoom.current?.code === current.code) {
+        acceptStamps(current.code, current.selfId, [stamp], stamp.at);
+      }
+    } catch (error) {
+      if (!requestController.signal.aborted) {
+        setNotice(error instanceof OnlineError ? error.message : '连接失败，请再试一次。');
+      }
+    } finally {
+      if (stampRequest.current === requestController) {
+        stampRequest.current = null;
+        stampTimer.current = window.setTimeout(() => setStampCooling(false), STAMP_COOLDOWN_MS);
+      }
+    }
+  }
   const leaveLabel = inSeries ? '认输离开' : '离开房间';
   const selectedGuesses = useMemo(() => new Set(guesses.map(guess => guess.entryId).filter(id => id !== null)), [guesses]);
   const songCountdown = songPhase === 'answering' ? songClock?.deadlineAt : songPhase === 'listening' ? songClock?.answerAt : songClock?.playAt;
@@ -858,14 +960,18 @@ export default function Online({ characters, songs, published, nav, accountId }:
     ? <CharacterAvatar entry={entry} size={size} /> : <BandGlyph band={entry.band as BandTheme} />);
 
   return (
-    <Page title={t('联机对战')} className={'online-page' + (playing ? ' game-page' : '') + (keyboard && playing ? ' keyboard-active' : '')}
+    <Page title={t('联机对战')} className={'online-page' + (playing ? ' game-page' : '') + fx.className} keyboard={keyboard && playing}
       icon={<Swords size={18} aria-hidden="true" />}
       nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock || waitingDock || betweenDock || undefined}
-      actions={room && (
-        <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={t(leaveLabel)} title={t(leaveLabel)} onClick={leave} disabled={busy}>
+      actions={room && <>
+        {canStamp && <StampPicker characters={characterMap} onSend={stampId => void sendStamp(stampId)} cooling={stampCooling} />}
+        <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={t(leaveLabel)} data-tip={t(leaveLabel)} onClick={leave} disabled={busy}>
           <DoorOpen size={16} aria-hidden="true" /><span className="btn-text">{t(leaveLabel)}</span>
         </button>
-      )}>
+      </>}>
+      {fx.layer}
+      {room && <StampFeed bubbles={bubbles} characters={characterMap} onDone={dropBubble}
+        players={participants.map(person => ({ id: person.id, name: playerName(person, t) }))} />}
       {notice && <p className="notice" role="status">{t(notice)}</p>}
       {connecting && <p className="page-loading" role="status"><span><span className="spinner" aria-hidden="true" /> {t('正在重连…')}</span></p>}
       {setup && (

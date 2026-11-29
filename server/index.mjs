@@ -1,13 +1,14 @@
 import { ORIGINAL_SONG_TRACKS, publishedTrackPath, songTrackPaths } from '../dist/audio.mjs';
 import { isSongDifficulty } from '../dist/song-difficulty.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, songPoolEntries } from '../dist/song-pools.mjs';
+import { STAMP_COOLDOWN_MS, STAMP_IDS, STAMP_LIMIT, STAMP_TTL_MS } from '../dist/stamps.mjs';
 import { accountFor, accountResponse, isSameOriginMutation, matchComparison } from './accounts.mjs';
 import {
   advanceDuel, BEST_OF_OPTIONS, createDuel, duelView, forfeitDuel, isPlayableSong, readyDuel, readyDuelAudio,
   submitDuelGuess, unlockedSongTracks,
 } from './duel.mjs';
 import { guestHasClaim, guestIdFor } from './guest-results.mjs';
-import { OnlineStore } from './rooms.mjs';
+import { COMPLETED_TTL, OnlineStore } from './rooms.mjs';
 import { soloResponse } from './solo.mjs';
 
 const PREFIX = '/api/online/';
@@ -134,6 +135,17 @@ function isRoomMember(room, playerId) {
   return players.some(player => player.id === playerId && !player.forfeited);
 }
 
+function canExchangeStamps(room) {
+  const players = room.duel?.players ?? room.players;
+  return players.filter(player => !player.forfeited).length >= 2;
+}
+
+function finishedStampUntil(room, expiresAt) {
+  if (room.duel?.status === 'finished' && expiresAt !== undefined && canExchangeStamps(room)) {
+    return expiresAt - COMPLETED_TTL + STAMP_TTL_MS;
+  }
+}
+
 function settings(body, catalog, { difficulty, playerCount }) {
   const { mode, bestOf } = body;
   if (!['character', 'song'].includes(mode) || !BEST_OF_OPTIONS.includes(bestOf)) throw new ApiError('invalid_settings');
@@ -162,9 +174,12 @@ function newRoom(options, players) {
   };
 }
 
-function present(room, playerId) {
+function present(room, playerId, expiresAt) {
   const pool = room.pool ?? 'all';
   const playerCount = roomCapacity(room);
+  const serverNow = Date.now();
+  const stampUntil = finishedStampUntil(room, expiresAt);
+  const stamps = (room.stamps ?? []).filter(stamp => serverNow - stamp.at < STAMP_TTL_MS && isRoomMember(room, stamp.from));
   const view = room.duel ? duelView(room.duel, { playerId }) : {
     mode: room.mode, status: 'waiting', bestOf: room.bestOf, winnerId: null, round: null,
     ...(room.mode === 'song' && { difficulty: room.difficulty ?? 'veteran' }),
@@ -173,7 +188,8 @@ function present(room, playerId) {
   return { room: {
     ...view, code: room.code, selfId: playerId, hostId: room.hostId, playerCount,
     ...(!room.duel && room.players.length === playerCount && room.intro && { intro: room.intro }),
-    track: room.track, pool: room.mode === 'character' ? normalizeCharacterPool(pool) : normalizeSongPool(pool), serverNow: Date.now(),
+    track: room.track, pool: room.mode === 'character' ? normalizeCharacterPool(pool) : normalizeSongPool(pool), serverNow,
+    stamps, ...(stampUntil !== undefined && { stampUntil }),
   } };
 }
 
@@ -214,7 +230,7 @@ async function join(store, playerId, code, now) {
     const result = await store.read(code, now);
     if (!result) throw new ApiError('room_not_found', 404);
     const { room } = result;
-    if (isRoomMember(room, playerId)) return present(room, playerId);
+    if (isRoomMember(room, playerId)) return present(room, playerId, result.expiresAt);
     await requireUnclaimedGuest(store.db, playerId);
     const playerCount = roomCapacity(room);
     if (room.duel || room.players.length >= playerCount) throw new ApiError('room_full', 409);
@@ -318,6 +334,33 @@ function setDuelAction(action, duel, body, opts) {
   return next;
 }
 
+async function sendStamp(store, body, playerId) {
+  const code = parseCode(body.code);
+  const { stampId } = body;
+  if (typeof stampId !== 'string' || !STAMP_IDS.has(stampId)) throw new ApiError('invalid_stamp');
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const now = Date.now();
+    const previous = await store.read(code, now);
+    if (!previous) throw new ApiError('room_not_found', 404);
+    const { room } = previous;
+    if (!isRoomMember(room, playerId)) throw new ApiError('not_in_room', 403);
+    if (!canExchangeStamps(room)) throw new ApiError('waiting_for_player', 409);
+    const stampUntil = finishedStampUntil(room, previous.expiresAt);
+    if (stampUntil !== undefined && now >= stampUntil) throw new ApiError('stamp_closed', 409);
+
+    const recent = (room.stamps ?? []).filter(stamp => now - stamp.at < STAMP_TTL_MS);
+    const cooling = recent.filter(stamp => now - stamp.at < STAMP_COOLDOWN_MS);
+    // A full buffer of recent sends must not evict anyone's active cooldown.
+    if (cooling.length >= STAMP_LIMIT || cooling.some(stamp => stamp.from === playerId)) {
+      throw new ApiError('stamp_cooldown', 429);
+    }
+    const stamp = { id: (room.stampSeq ?? 0) + 1, from: playerId, stampId, at: now };
+    const next = { ...room, stampSeq: stamp.id, stamps: [...recent, stamp].slice(-STAMP_LIMIT) };
+    if (await store.saveStamp(previous, next, now)) return { stamp };
+  }
+  throw new ApiError('please_retry', 409);
+}
+
 async function roomAction(store, action, body, playerId, catalog) {
   const code = parseCode(body.code);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
@@ -351,7 +394,8 @@ async function roomAction(store, action, body, playerId, catalog) {
     const next = duel === room.duel ? room : { ...room, duel };
     const membership = action === 'leave' ? { remove: playerId } : undefined;
     if (next !== room && !(await store.save(previous, next, now, membership))) continue;
-    return action === 'leave' ? { left: true } : present(next, playerId);
+    const expiresAt = duel.status === 'finished' && next !== room ? now + COMPLETED_TTL : previous.expiresAt;
+    return action === 'leave' ? { left: true } : present(next, playerId, expiresAt);
   }
   throw new ApiError('please_retry', 409);
 }
@@ -414,6 +458,7 @@ export default {
       const playerId = account ? `account:${account.id}` : await guestIdFor(request);
       if (!playerId) throw new ApiError('unauthorized', 401);
       const store = new OnlineStore(env.DB);
+      if (action === 'stamp') return json(await sendStamp(store, await readBody(request), playerId));
       const now = Date.now();
       const catalog = await catalogFor(env, url);
       if (action === 'audio') return await streamAudio(env, store, playerId, url, catalog);

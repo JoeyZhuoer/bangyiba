@@ -257,3 +257,11 @@
   .band-lockup { padding: 0; }
   .band-lockup-logo { height: 4.5rem; }
 }
+
+/* 矮屏笔记本（如 MacBook Air 使用“更大字体”时约 1280×720 的可视区）：收紧主视觉，让首页入口卡完整露出。 */
+@media (min-width: 721px) and (max-height: 780px) {
+  .home-page .page-scroll { gap: var(--sp-4); }
+  .home-hero { padding-block: var(--sp-6); }
+  .band-lockup { padding-block: var(--sp-1); }
+  .band-lockup-logo { height: clamp(4.5rem, 9vw, 7rem); }
+}

@@ -2,6 +2,13 @@
 :root[data-tone='dark'] [data-logo-ink='dark'] { --logo-filter: drop-shadow(0 0 1px rgb(255 255 255 / 70%)); }
 :root[data-tone='light'] [data-logo-ink='light'] { --logo-plate: color-mix(in oklab, var(--band-shade) 70%, #1b1420); }
 
+.preset-chip img {
+  background: var(--logo-plate, transparent);
+  border-radius: var(--r-xs);
+  filter: var(--logo-filter, none);
+}
+:root[data-tone='light'] .preset-chip img[data-logo-ink='light'] { padding: 2px 4px; }
+
 .logo-chip {
   display: inline-grid;
   place-items: center;
@@ -11,6 +18,7 @@
   padding: 2px 3px;
   border-radius: var(--r-xs);
   background: var(--logo-plate, transparent);
+  grid-template: 100% / 100%;
 }
 .logo-chip img {
   display: block;

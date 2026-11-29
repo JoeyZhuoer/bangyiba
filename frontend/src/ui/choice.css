@@ -76,7 +76,6 @@
   color: var(--item-bright);
 }
 .choice-media .logo-chip { width: 3.25rem; height: 2rem; }
-.choice-media img.pool-logo { display: block; width: 4.5rem; height: 2.25rem; object-fit: contain; }
 .choice-body { display: grid; min-width: 0; flex: 1; }
 .choice-title { font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .choice-meta { display: flex; align-items: center; gap: var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
@@ -163,12 +162,86 @@
 .pool-summary strong { color: var(--text); font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
 .pool-summary[data-empty='true'] [role='status'] { color: var(--warn); font-weight: 650; }
 
-.pool-picker { container: band-pool / inline-size; display: grid; gap: var(--sp-4); min-width: 0; }
-.pool-picker .choice-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(8.5rem, 26cqi, 15rem)), 1fr));
-  gap: clamp(var(--sp-2), 1.25cqi, var(--sp-3));
+.pool-picker {
+  container: band-pool / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  min-width: 0;
 }
-.pool-picker .choice-meta { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+
+/* ---------- 方块选择卡：乐队与曲池 ---------- */
+/* 所有方块同宽同高：每行都取最高一行的高度，长队名换行时不会只撑高那一行。 */
+.pool-picker .tile-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr)); grid-auto-rows: 1fr; gap: var(--sp-3); }
+.choice[data-layout='tile'] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-2);
+  min-height: 9.25rem;
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+}
+.choice[data-layout='tile']::before {
+  inset: 0 0 auto;
+  width: auto;
+  height: 4px;
+}
+.choice[data-layout='tile']:has(.choice-input:checked)::before { width: auto; height: 5px; }
+.choice[data-layout='tile'] .choice-mark { top: var(--sp-3); margin-top: 0; inset-inline-end: var(--sp-3); }
+.choice[data-layout='tile'] .choice-media {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  height: 3rem;
+  min-width: 0;
+  margin-inline-end: 1.75rem;
+}
+.choice[data-layout='tile'] .choice-media .logo-chip { width: 100%; max-width: 8rem; height: 3rem; padding: 0; justify-items: start; }
+.choice[data-layout='tile'] .choice-media .logo-chip img { object-position: left center; }
+.choice[data-layout='tile'] .choice-body { align-content: end; gap: var(--sp-1); }
+.choice[data-layout='tile'] .choice-title { font-size: var(--fs-md); line-height: 1.25; }
+.choice[data-layout='tile'] .choice-meta { justify-content: space-between; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.choice[data-layout='tile'] .choice-avatars { order: -1; padding-inline-start: 6px; }
+.choice[data-layout='tile'] .choice-avatars .avatar { --avatar-size: 1.5rem; margin-inline-start: -6px; font-size: 0.65rem; }
+
+/* 未选中的方块去色，选中后恢复乐队原色并铺上乐队底色，一眼能看出哪些在题库里。 */
+.choice[data-layout='tile'] :is(.choice-media, .choice-avatars) {
+  transition: filter var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.choice[data-layout='tile']:not(:has(.choice-input:checked)) :is(.choice-media, .choice-avatars) {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+}
+.choice[data-layout='tile']:not(:has(.choice-input:checked)) .choice-title { color: var(--text-2); }
+.choice[data-layout='tile']:not(:has(.choice-input:checked)):hover :is(.choice-media, .choice-avatars) {
+  filter: grayscale(0.3);
+  opacity: 0.85;
+}
+.choice[data-layout='tile']:has(.choice-input:checked) {
+  background:
+    radial-gradient(14rem 8rem at 100% 0%, color-mix(in oklab, var(--item-bright) 26%, transparent), transparent 70%),
+    color-mix(in oklab, var(--item-bright) 10%, var(--surface));
+}
+
+@media (min-height: 560px) {
+  .pool-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin-block: calc(var(--sp-2) * -1);
+    padding-block: var(--sp-2);
+    background: color-mix(in oklab, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+  }
+}
+
+@container band-pool (max-width: 34rem) {
+  .pool-picker .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  .choice[data-layout='tile'] { min-height: 7.75rem; padding: var(--sp-3); }
+  .choice[data-layout='tile'] .choice-media,
+  .choice[data-layout='tile'] .choice-media .logo-chip { height: 2.25rem; }
+  .choice[data-layout='tile'] .choice-title { font-size: var(--fs-sm); }
+  .choice[data-layout='tile'] .choice-avatars .avatar { --avatar-size: 1.25rem; margin-inline-start: -5px; }
+}
 
 .song-lobby { --dock-max: var(--content-max); }
 .song-lobby .picker-intro {
@@ -179,7 +252,7 @@
   gap: var(--sp-3);
 }
 .song-lobby .choice-grid { grid-auto-rows: 1fr; }
-.song-lobby .choice-body {
+.song-lobby .choice[data-layout='row'] .choice-body {
   align-self: stretch;
   grid-template-rows: 1fr auto;
 }
@@ -197,7 +270,6 @@
   .choice-mark { top: var(--sp-2); margin-top: 0; inset-inline-end: var(--sp-2); width: 1.25rem; height: 1.25rem; }
   .choice-media { min-width: 0; height: 1.75rem; justify-items: start; }
   .choice-media .logo-chip { width: 3rem; height: 1.75rem; padding: 0; }
-  .choice-media img.pool-logo { width: 3.5rem; height: 1.75rem; }
   .choice-body { width: 100%; }
   .choice-meta { white-space: nowrap; }
   .choice-grid[data-cols='2'] .choice { flex-direction: row; align-items: center; padding-inline-end: 2.25rem; }
@@ -217,18 +289,6 @@
 }
 
 @container band-pool (max-width: 48rem) {
-  .pool-picker .choice {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--sp-1);
-    min-height: 4.75rem;
-    padding: clamp(var(--sp-2), 2.5cqi, var(--sp-3));
-  }
-  .pool-picker .choice-mark { top: var(--sp-2); margin-top: 0; inset-inline-end: var(--sp-2); }
-  .pool-picker .choice-media { min-width: 0; height: 1.75rem; justify-items: start; }
-  .pool-picker .choice-media .logo-chip { width: 3rem; height: 1.75rem; padding: 0; }
-  .pool-picker .choice-body { width: 100%; }
-  .pool-picker .choice-title { font-size: var(--fs-sm); }
   .pool-picker .preset-chip {
     gap: clamp(var(--sp-1), 1.5cqi, var(--sp-2));
     min-height: var(--control-h);

@@ -172,10 +172,18 @@ function App() {
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const sync = () => document.documentElement.style.setProperty('--visual-viewport-height', Math.round(viewport.height) + 'px');
+    const sync = () => {
+      const style = document.documentElement.style;
+      style.setProperty('--visual-viewport-height', Math.round(viewport.height) + 'px');
+      style.setProperty('--visual-viewport-offset', Math.max(0, Math.round(viewport.offsetTop)) + 'px');
+    };
     sync();
     viewport.addEventListener('resize', sync);
-    return () => viewport.removeEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+    };
   }, []);
 
   useEffect(() => {
@@ -248,7 +256,7 @@ function App() {
 
   const accountLabel = account?.username ?? t('登录');
   const nav = <>
-    <a className="btn btn-ghost btn-sm account-link" href="#account" aria-label={t(account ? '我的账号' : '登录')} title={accountLabel}>
+    <a className="btn btn-ghost btn-sm account-link" href="#account" aria-label={t(account ? '我的账号' : '登录')} data-tip={accountLabel}>
       <UserRound size={16} aria-hidden="true" /><span className="btn-text">{accountLabel}</span>
     </a>
     <Appearance band={band} onBandChange={setBand} />

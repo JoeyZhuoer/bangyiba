@@ -65,7 +65,7 @@ function jsonResponse(request, body, revision, suffix) {
 export function usesSongPack(pathname) {
   return pathname === SONG_DATA || pathname === TRACK_DATA || pathname.startsWith(TRACK_PREFIX)
     || pathname.startsWith('/api/solo/')
-    || (pathname.startsWith('/api/online/') && pathname !== '/api/online/health');
+    || (pathname.startsWith('/api/online/') && pathname !== '/api/online/health' && pathname !== '/api/online/stamp');
 }
 
 async function fileRevision(file) {

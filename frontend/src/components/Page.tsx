@@ -14,9 +14,10 @@ interface Props {
   nav?: ReactNode;
   /** 首页自己渲染大标题，顶部栏只显示品牌。 */
   isHome?: boolean;
+  keyboard?: boolean;
 }
 
-export default function Page({ title, className, icon, actions, statusBar, children, dock, nav, isHome = false }: Props) {
+export default function Page({ title, className, icon, actions, statusBar, children, dock, nav, isHome = false, keyboard = false }: Props) {
   const { t } = useI18n();
   const main = useRef<HTMLElement>(null);
   const brandName = t('邦一把');
@@ -26,10 +27,21 @@ export default function Page({ title, className, icon, actions, statusBar, child
     document.title = isHome ? brandName : `${pageTitle} · ${brandName}`;
   }, [brandName, pageTitle, isHome]);
 
+  useEffect(() => {
+    if (!keyboard || !matchMedia('(max-width: 760px), (max-height: 560px)').matches) return;
+    const timer = window.setTimeout(() => {
+      const scroller = main.current;
+      if (!scroller) return;
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      scroller.scrollTo({ top: scroller.scrollHeight, behavior });
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [keyboard]);
+
   const brand = <><BrandMark /><span className="app-brand-text">{brandName}</span></>;
 
   return (
-    <div className={`page${className ? ` ${className}` : ''}`}>
+    <div className={`page${className ? ` ${className}` : ''}${keyboard ? ' keyboard-active' : ''}`}>
       <a className="skip-link" href="#main-content" onClick={event => {
         event.preventDefault();
         main.current?.focus();
@@ -39,7 +51,7 @@ export default function Page({ title, className, icon, actions, statusBar, child
       <header className="app-header">
         <div className="app-header-start">
           {isHome ? <span className="app-brand">{brand}</span>
-            : <a className="app-brand" href="#home" aria-label={t('邦一把首页')} title={t('返回首页')}>{brand}</a>}
+            : <a className="app-brand" href="#home" aria-label={t('邦一把首页')} data-tip={t('返回首页')}>{brand}</a>}
           {!isHome && <>
             <span className="app-header-divider" aria-hidden="true" />
             <h1 className="app-title">{icon}<span>{pageTitle}</span></h1>

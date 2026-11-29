@@ -14,6 +14,7 @@ import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type Cha
 import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS, type SongFeedback } from './songClues';
 import AnswerOverlay from './components/AnswerOverlay';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
+import { useGuessEffects } from './components/GuessEffects';
 import GuessInputBar from './components/GuessInputBar';
 import TrackLadder from './components/TrackLadder';
 import Page from './components/Page';
@@ -241,6 +242,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const locked = useRef(false);
   const [animate, setAnimate] = useState(false);
   const [overlay, setOverlay] = useState(false);
+  const fx = useGuessEffects();
   const [keyboard, setKeyboard] = useState(false);
   const boardEnd = useRef<HTMLDivElement>(null);
   const { round } = state;
@@ -338,6 +340,11 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       : (entry ? submitGuess(round, entry.id, limit) : skipSongGuess(round, limit)) as Round;
     if (!next || next === round) return false;
     if (!tracked) setState({ ...state, round: next });
+    if (entry && next.id === round.id && next.guesses.length === round.guesses.length + 1
+      && next.guesses.at(-1) === entry.id) {
+      if (next.status === 'won' && next.answerId === entry.id) fx.celebrate();
+      else fx.miss();
+    }
     setAnimate(true);
     if (next.status !== 'playing') {
       setKeyboard(false);
@@ -390,10 +397,10 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const poolHref = view === 'song' ? songHash(difficulty) : '#' + view;
   const actions = <>
     {view !== 'daily' && <a href={poolHref} className="btn btn-ghost btn-sm"
-      aria-label={t(view === 'song' ? '返回曲池选择' : '返回角色题库选择')} title={t(view === 'song' ? '曲池' : '题库')}>
+      aria-label={t(view === 'song' ? '返回曲池选择' : '返回角色题库选择')} data-tip={t(view === 'song' ? '曲池' : '题库')}>
       <Layers3 size={16} aria-hidden="true" /><span className="btn-text">{t(view === 'song' ? '曲池' : '题库')}</span>
     </a>}
-    {round && !gameOver && <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={t('揭晓答案')} title={t('揭晓答案')} onClick={reveal} disabled={busy}>
+    {round && !gameOver && <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={t('揭晓答案')} data-tip={t('揭晓答案')} onClick={reveal} disabled={busy}>
       <Lightbulb size={16} aria-hidden="true" /><span className="btn-text">{t('揭晓答案')}</span>
     </button>}
   </>;
@@ -430,9 +437,10 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const Icon = VIEW_ICONS[view];
   const result = gameOver && round ? t(RESULTS[round.status as Exclude<Round['status'], 'playing'>]) : '';
 
-  return <Page title={title} className={'game-page' + (keyboard ? ' keyboard-active' : '')}
+  return <Page title={title} className={'game-page' + fx.className} keyboard={keyboard && !gameOver}
     icon={<Icon size={18} aria-hidden="true" />}
     nav={nav} actions={actions} statusBar={statusBar} dock={dock}>
+    {fx.layer}
     {notice && <p className="notice" role="status">{t(notice)}</p>}
     {tracked && !round && (notice
       ? <button type="button" className="btn btn-secondary" onClick={() => retryLoad(attempt => attempt + 1)}>{t('重试')}</button>

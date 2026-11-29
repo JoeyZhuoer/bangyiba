@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { STAMP_COOLDOWN_MS, STAMP_LIMIT, STAMP_TTL_MS } from '../dist/stamps.mjs';
 import { openLocalD1 } from '../scripts/dev-d1.mjs';
 import { localAssetBinding } from '../scripts/dev-server.mjs';
 import { backfillHistoryDetails } from '../server/game-history.mjs';
@@ -1126,4 +1127,112 @@ test('a saved legacy song room starts with its existing stem and defaults to all
   const next = roomOf(await action('guess', host, { code, roundNumber: 1, guessId: 'roselia-complete' }));
   assert.equal(next.round.clipLength, 4);
   assert.deepEqual(next.round.tracks, ['bass']);
+});
+
+test('stamps reach both players without changing the match and respect validation and cooldown', async t => {
+  const setTime = controlClock(t);
+  const { action, env, database } = await fixture(t);
+  const store = new OnlineStore(database);
+  const alice = randomUUID();
+  const bob = randomUUID();
+  const carol = randomUUID();
+  const waiting = roomOf(await action('create', alice, characterSettings));
+  const { code } = waiting;
+  const send = (token, stampId) => action('stamp', token, { code, stampId });
+  assertError(await send(alice, 'yay'), 409, 'waiting_for_player');
+  assertError(await send(null, 'yay'), 401, 'unauthorized');
+
+  roomOf(await action('join', bob, { code }));
+  const assets = env.ASSETS;
+  env.ASSETS = { fetch: () => assert.fail('Stamps must not load the song catalog') };
+  const sent = await send(alice, 'yay');
+  assert.deepEqual(sent, {
+    status: 200, body: { stamp: { id: 1, from: waiting.selfId, stampId: 'yay', at: testStart } },
+  });
+  assertError(await send(alice, 'gg'), 429, 'stamp_cooldown');
+  assertError(await send(bob, 'not-a-stamp'), 400, 'invalid_stamp');
+  assertError(await send(carol, 'gg'), 403, 'not_in_room');
+  env.ASSETS = assets;
+
+  const seen = roomOf(await action('room', bob, { code }));
+  assert.deepEqual(seen.stamps, [sent.body.stamp]);
+  assert.equal(seen.status, 'waiting');
+
+  const started = roomOf(await action('start', alice, { code }));
+  const burst = await Promise.all([send(bob, 'gg'), send(bob, 'go')]);
+  assert.deepEqual(burst.map(reply => reply.status).sort(), [200, 429]);
+  const after = roomOf(await action('room', alice, { code }));
+  assert.deepEqual(after.round, started.round);
+  assert.deepEqual(after.stamps.map(stamp => stamp.id), [1, 2]);
+
+  for (let interval = 1; interval <= STAMP_LIMIT / 2; interval += 1) {
+    setTime(testStart + STAMP_COOLDOWN_MS * interval);
+    assert.equal((await send(alice, 'gg')).status, 200);
+    assert.equal((await send(bob, 'gg')).status, 200);
+  }
+  const bounded = await store.read(code, Date.now());
+  assert.equal(bounded.room.stamps.length, STAMP_LIMIT);
+  assert.equal(bounded.room.stamps[0].id, 3);
+  setTime(Date.now() + STAMP_TTL_MS);
+  assert.deepEqual(roomOf(await action('room', bob, { code })).stamps, []);
+});
+
+test('four-player stamps survive concurrent gameplay and preserve expiry, accounts, and finished results', async t => {
+  const setTime = controlClock(t);
+  const { action, database, env, register } = await fixture(t, { characters: characterRoster });
+  const store = new OnlineStore(database);
+  const host = await register('StickerHost');
+  const [second, third, departing] = Array.from({ length: 3 }, () => randomUUID());
+  const { code } = roomOf(await host.action('create', { ...characterSettings, playerCount: 4 }));
+  for (const token of [second, third, departing]) roomOf(await action('join', token, { code }));
+  roomOf(await host.action('start', { code }));
+  const initial = await store.read(code, Date.now());
+
+  const foreign = await online.fetch(new Request(origin + '/api/online/stamp', {
+    method: 'POST', headers: { Cookie: host.cookie, Origin: 'https://elsewhere.test', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, stampId: 'yay' }),
+  }), env);
+  assert.equal(foreign.status, 403);
+  assert.deepEqual(await foreign.json(), { error: 'invalid_origin' });
+  assert.equal((await action('stamp', departing, { code, stampId: 'yay' })).status, 200);
+  assert.equal((await store.read(code, Date.now())).expiresAt, initial.expiresAt);
+
+  const target = initial.room.duel.round.answerId;
+  const miss = characterRoster.find(entry => entry.id !== target).id;
+  const round = { code, roundNumber: 1 };
+  const [stamp, guess, left] = await Promise.all([
+    host.action('stamp', { code, stampId: 'go' }),
+    action('guess', second, { ...round, guessId: miss }),
+    action('leave', departing, { code }),
+  ]);
+  assert.equal(stamp.status, 200);
+  assert.equal(guess.status, 200);
+  assert.deepEqual(left, { status: 200, body: { left: true } });
+  const active = roomOf(await action('room', second, { code }));
+  assert.equal(active.playerCount, 4);
+  assert.equal(active.round.myGuesses[0].entryId, miss);
+  assert.deepEqual(active.stamps, [stamp.body.stamp]);
+  assertError(await action('stamp', departing, { code, stampId: 'yay' }), 403, 'not_in_room');
+
+  setTime(testStart + STAMP_COOLDOWN_MS);
+  const finished = roomOf(await host.action('guess', { ...round, guessId: target }));
+  assert.equal(finished.status, 'finished');
+  assert.equal(finished.stampUntil, Date.now() + STAMP_TTL_MS);
+  const settled = await store.read(code, Date.now());
+  const { results: gameResults } = await database.prepare('SELECT * FROM game_results').all();
+  const { results: guestResults } = await database.prepare('SELECT * FROM guest_game_results ORDER BY guest_id').all();
+  assert.equal(gameResults.length, 1);
+  assert.equal(guestResults.length, 3);
+  assert.equal(gameResults[0].completed_at, Date.now());
+  setTime(Date.now() + 3000);
+  const postMatch = await action('stamp', third, { code, stampId: 'gg' });
+  assert.equal(postMatch.status, 200);
+  const after = await store.read(code, Date.now());
+  assert.equal(after.expiresAt, settled.expiresAt);
+  assert.deepEqual(after.room.duel, settled.room.duel);
+  assert.deepEqual((await database.prepare('SELECT * FROM game_results').all()).results, gameResults);
+  assert.deepEqual((await database.prepare('SELECT * FROM guest_game_results ORDER BY guest_id').all()).results, guestResults);
+  assert.equal(roomOf(await host.action('room', { code })).stampUntil, finished.stampUntil);
+  setTime(finished.stampUntil);
+  assertError(await host.action('stamp', { code, stampId: 'gg' }), 409, 'stamp_closed');
 });

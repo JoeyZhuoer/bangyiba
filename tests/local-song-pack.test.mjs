@@ -133,7 +133,7 @@ test('stable song asset bindings coalesce concurrent work and still pick up late
 
 test('only catalog, audio and quiz routes require the song-pack binding', () => {
   for (const pathname of [
-    '/', '/index.html', '/assets/index-a12bcDEF.js', '/data/characters.json', '/api/online/health',
+    '/', '/index.html', '/assets/index-a12bcDEF.js', '/data/characters.json', '/api/online/health', '/api/online/stamp',
     '/api/account/session', '/api/account/history-detail', '/api/leaderboard',
   ]) {
     assert.equal(usesSongPack(pathname), false, pathname);

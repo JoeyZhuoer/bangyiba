@@ -14,6 +14,7 @@ const sourcePaths = [
   'dist/song-pools.mjs',
   'dist/song-search.mjs',
   'dist/song-weights.mjs',
+  'dist/stamps.mjs',
   'dist/data/',
 ];
 

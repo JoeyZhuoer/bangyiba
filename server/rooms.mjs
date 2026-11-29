@@ -12,7 +12,7 @@ function roomExpiry(room, now) {
 }
 
 function record(row) {
-  return row ? { revision: row.revision, room: JSON.parse(row.payload) } : null;
+  return row ? { revision: row.revision, expiresAt: row.expires_at, room: JSON.parse(row.payload) } : null;
 }
 
 export function onlineResults(room) {
@@ -61,14 +61,14 @@ export class OnlineStore {
 
   async read(code, now) {
     return record(await this.statement(
-      'SELECT revision, payload FROM online_rooms WHERE code = ? AND expires_at > ?',
+      'SELECT revision, payload, expires_at FROM online_rooms WHERE code = ? AND expires_at > ?',
       code, now,
     ).first());
   }
 
   async active(playerId, now) {
     return record(await this.statement(
-      'SELECT r.revision, r.payload FROM online_members m JOIN online_rooms r ON m.room_code = r.code WHERE m.player_id = ? AND r.expires_at > ?',
+      'SELECT r.revision, r.payload, r.expires_at FROM online_members m JOIN online_rooms r ON m.room_code = r.code WHERE m.player_id = ? AND r.expires_at > ?',
       playerId, now,
     ).first());
   }
@@ -134,6 +134,15 @@ export class OnlineStore {
       }
     }
     const [result] = await this.db.batch(statements);
+    return result.meta.changes > 0;
+  }
+
+  async saveStamp(previous, room, now) {
+    // Compare with the same room revision as gameplay writes and preserve its original expiry.
+    const result = await this.statement(
+      'UPDATE online_rooms SET revision = revision + 1, payload = ? WHERE code = ? AND revision = ? AND expires_at > ?',
+      JSON.stringify(room), room.code, previous.revision, now,
+    ).run();
     return result.meta.changes > 0;
   }
 
