@@ -12,6 +12,7 @@ import { characterClueDetails } from './characterClues';
 import AnswerOverlay from './components/AnswerOverlay';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import GuessInputBar from './components/GuessInputBar';
+import { useGuessEffects } from './components/GuessEffects';
 import TrackLadder from './components/TrackLadder';
 import Page from './components/Page';
 import type { Entry, QuizCatalog, Track } from './types';
@@ -182,6 +183,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const [animate, setAnimate] = useState(false);
   const [overlay, setOverlay] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
+  const fx = useGuessEffects();
   const boardEnd = useRef<HTMLDivElement>(null);
   const { round } = state;
   const answer = entries.find(entry => entry.id === round?.answerId);
@@ -231,6 +233,8 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     if (next === round) return;
     setState({ ...state, round: next });
     setAnimate(true);
+    if (next.status === 'won') fx.celebrate();
+    else fx.miss();
     if (next.status !== 'playing') {
       setKeyboard(false);
       setOverlay(true);
@@ -314,9 +318,10 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const Icon = VIEW_ICONS[view];
   const result = gameOver && round ? RESULTS[round.status as Exclude<Round['status'], 'playing'>] : '';
 
-  return <Page title={title} className={'game-page' + (keyboard ? ' keyboard-active' : '')}
+  return <Page title={title} className={'game-page' + (keyboard ? ' keyboard-active' : '') + fx.className}
     icon={<Icon size={18} aria-hidden="true" />}
     nav={nav} actions={actions} statusBar={statusBar} dock={dock}>
+    {fx.layer}
     {view === 'song' && <section className="song-stage" aria-label="听歌题目">
       <SongClip key={round?.answerId} paths={paths} tracks={tracks} settled={gameOver} />
     </section>}

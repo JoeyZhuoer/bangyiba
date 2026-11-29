@@ -354,3 +354,82 @@
   @keyframes fade-in { from { opacity: 0; } }
   @keyframes pop-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
 }
+
+/* ---------- 猜对 / 猜错特效 ---------- */
+.fx-burst {
+  position: fixed;
+  z-index: 140;
+  left: 50%;
+  top: 62%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.fx-glow {
+  position: absolute;
+  left: -40vmin;
+  top: -40vmin;
+  width: 80vmin;
+  height: 80vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklab, var(--clue-correct) 45%, transparent), transparent 65%);
+  animation: fx-glow 900ms var(--ease-out) both;
+}
+.fx-piece {
+  position: absolute;
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  background: var(--color);
+  opacity: 0;
+  animation: fx-fly 1300ms cubic-bezier(0.15, 0.7, 0.3, 1) var(--delay) both;
+}
+.fx-piece[data-shape='dot'] { border-radius: 50%; }
+.fx-piece[data-shape='bar'] { height: calc(var(--size) * 0.4); border-radius: 2px; }
+.fx-piece[data-shape='star'] {
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  width: calc(var(--size) * 1.4);
+  height: calc(var(--size) * 1.4);
+}
+@keyframes fx-fly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(0.4); }
+  60% { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(calc(var(--rot) * 0.7)) scale(1); }
+  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.1), calc(var(--dy) + 120px)) rotate(var(--rot)) scale(0.9); }
+}
+@keyframes fx-glow {
+  0% { opacity: 0; transform: scale(0.3); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+.guess-row[data-latest][data-correct] > * { animation: clue-flip 420ms var(--ease-out) both, correct-pop 900ms var(--ease-out) 300ms; }
+@keyframes correct-pop {
+  0%, 100% { box-shadow: none; }
+  40% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--clue-correct) 60%, transparent), 0 0 24px color-mix(in oklab, var(--clue-correct) 50%, transparent); }
+}
+
+.fx-wrong-flash {
+  position: fixed;
+  z-index: 140;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--danger) 70%, transparent), inset 0 0 80px color-mix(in oklab, var(--danger) 35%, transparent);
+  animation: fx-flash 500ms ease-out both;
+}
+@keyframes fx-flash { from { opacity: 1; } to { opacity: 0; } }
+.fx-wrong .guess-field { animation: fx-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.fx-wrong .guess-input { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger) 25%, transparent); }
+@keyframes fx-shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-7px); }
+  40%, 60% { transform: translateX(7px); }
+}
+
+/* 减少动态效果：不撒彩纸、不抖动，只保留一次柔和的颜色提示。 */
+@media (prefers-reduced-motion: reduce) {
+  .fx-piece { display: none; }
+  .fx-glow { animation: fx-flash 700ms ease-out both !important; }
+  .fx-wrong .guess-field { animation: none !important; }
+  .fx-wrong-flash { animation: fx-flash 700ms ease-out both !important; }
+}

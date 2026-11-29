@@ -7,6 +7,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Disc3, DoorOpen, Hourglass, Link2, LogIn, Play, Plus, Shuffle, Square, Swords, Timer, UsersRound } from 'lucide-react';
 import Page from './components/Page';
 import GuessInputBar from './components/GuessInputBar';
+import { useGuessEffects } from './components/GuessEffects';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import TrackLadder from './components/TrackLadder';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
@@ -464,6 +465,18 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
       (phase === 'finished' ? room.winnerId : activeRound.winnerId) === null ? '平局' : '对手获胜'
   ) : '';
   const guesses = activeRound?.myGuesses ?? [];
+  const fx = useGuessEffects();
+  const lastGuess = useRef({ key: '', count: -1 });
+  const guessKey = room && activeRound ? room.code + ':' + activeRound.number : '';
+  useEffect(() => {
+    const previous = lastGuess.current;
+    lastGuess.current = { key: guessKey, count: guesses.length };
+    // 只在同一局里自己的猜测变多时触发，刷新或换局不会补播。
+    if (!guessKey || previous.key !== guessKey || guesses.length <= previous.count) return;
+    const feedback = guesses.at(-1)?.feedback;
+    if (feedback?.correct || (feedback && [feedback.band, feedback.instrument, feedback.birthday].every(level => level === 'match'))) fx.celebrate();
+    else fx.miss();
+  }, [guessKey, guesses, fx.celebrate, fx.miss]);
   const remaining = Math.max(0, (activeRound?.guessLimit ?? 0) - guesses.length);
   const submitLive = playing && !expired && remaining > 0;
 
@@ -609,7 +622,7 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
     ? <CharacterAvatar entry={entry} size={size} /> : <BandGlyph band={entry.band as BandTheme} />);
 
   return (
-    <Page title="联机对战" className={'online-page' + (playing ? ' game-page' : '') + (keyboard && playing ? ' keyboard-active' : '')}
+    <Page title="联机对战" className={'online-page' + (playing ? ' game-page' : '') + (keyboard && playing ? ' keyboard-active' : '') + fx.className}
       icon={<Swords size={18} aria-hidden="true" />}
       nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock || waitingDock || betweenDock || undefined}
       actions={room && (<>
@@ -618,6 +631,7 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
           <DoorOpen size={16} aria-hidden="true" /><span className="btn-text">{leaveLabel}</span>
         </button>
       </>)}>
+      {fx.layer}
       {bubbles.length > 0 && <StampFeed bubbles={bubbles} characters={characterMap} onDone={dropBubble} />}
       {notice && <p className="notice" role="status">{notice}</p>}
       {connecting && <p className="page-loading" role="status"><span><span className="spinner" aria-hidden="true" /> 正在重连…</span></p>}
