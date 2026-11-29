@@ -48,7 +48,7 @@ export default function Page({ title, className, icon, actions, statusBar, child
       <header className="app-header">
         <div className="app-header-start">
           {isHome ? <span className="app-brand">{brand}</span>
-            : <a className="app-brand" href="#home" aria-label="邦一把首页" title="返回首页">{brand}</a>}
+            : <a className="app-brand" href="#home" aria-label="邦一把首页" data-tip="返回首页">{brand}</a>}
           {!isHome && <>
             <span className="app-header-divider" aria-hidden="true" />
             <h1 className="app-title">{icon}<span>{title}</span></h1>

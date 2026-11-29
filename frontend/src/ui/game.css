@@ -171,7 +171,7 @@
   padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--line);
   border-inline-start: 4px solid var(--clue-correct);
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
   background: var(--surface);
 }
 .result-banner[data-tone='lose'] { border-inline-start-color: var(--warn); }

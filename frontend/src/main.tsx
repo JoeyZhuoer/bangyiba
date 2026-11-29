@@ -133,7 +133,7 @@ function App() {
   }, [pickerView, route.pool, catalog, activePool]);
 
   const nav = <>
-    <a className="btn btn-ghost btn-sm" href={SOURCE} aria-label="源代码 · AGPL-3.0" title="源代码 · AGPL-3.0">
+    <a className="btn btn-ghost btn-sm" href={SOURCE} aria-label="源代码 · AGPL-3.0" data-tip="源代码 · AGPL-3.0">
       <Code2 size={16} aria-hidden="true" /><span className="btn-text">源代码</span>
     </a>
     <Appearance band={band} onBandChange={setBand} />

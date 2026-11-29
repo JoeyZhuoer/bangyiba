@@ -57,7 +57,7 @@ export function StampPicker({ characters, onSend, cooling }: {
 
   return <>
     <button ref={button} type="button" className="btn btn-ghost btn-sm stamp-toggle" aria-expanded={open} aria-controls={id}
-      aria-label="发送表情" title="表情" onClick={() => setOpen(value => !value)}>
+      aria-label="发送表情" data-tip="发送表情" onClick={() => setOpen(value => !value)}>
       <Smile size={16} aria-hidden="true" /><span className="btn-text">表情</span>
     </button>
     {open && <ModalPortal>

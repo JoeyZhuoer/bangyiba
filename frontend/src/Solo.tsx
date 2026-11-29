@@ -281,10 +281,10 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
 
   const actions = <>
     {view !== 'daily' && <a href={'#' + view} className="btn btn-ghost btn-sm"
-      aria-label={view === 'song' ? '返回曲池选择' : '返回角色题库选择'} title={view === 'song' ? '曲池' : '题库'}>
+      aria-label={view === 'song' ? '返回曲池选择' : '返回角色题库选择'} data-tip={view === 'song' ? '返回曲池' : '返回题库'}>
       <Layers3 size={16} aria-hidden="true" /><span className="btn-text">{view === 'song' ? '曲池' : '题库'}</span>
     </a>}
-    {round && !gameOver && <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label="揭晓答案" title="揭晓答案" onClick={reveal}>
+    {round && !gameOver && <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label="揭晓答案" data-tip="揭晓答案" onClick={reveal}>
       <Lightbulb size={16} aria-hidden="true" /><span className="btn-text">揭晓答案</span>
     </button>}
   </>;

@@ -632,7 +632,7 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
       nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock || waitingDock || betweenDock || undefined}
       actions={room && (<>
         {canStamp && <StampPicker characters={characterMap} onSend={stampId => void sendStamp(stampId)} cooling={stampCooling} />}
-        <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={leaveLabel} title={leaveLabel} onClick={leave} disabled={busy}>
+        <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={leaveLabel} data-tip={leaveLabel} onClick={leave} disabled={busy}>
           <DoorOpen size={16} aria-hidden="true" /><span className="btn-text">{leaveLabel}</span>
         </button>
       </>)}>
