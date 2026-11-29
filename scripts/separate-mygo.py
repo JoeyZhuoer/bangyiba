@@ -19,6 +19,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 MEDIA_ROOT = PROJECT / 'local-media' / 'mygo'
 MODEL_FILE = '5c90dfd2-34c22ccb.th'
 TRACKS = ('guitar', 'bass', 'drums')
+OPTIONAL_TRACKS = ('keys', 'vocals')
 SOURCE_SUFFIXES = {'.webm', '.m4a', '.wav', '.mp3', '.flac', '.ogg', '.opus', '.aac', '.aiff', '.mp4'}
 ID = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 FORMAT = 'webm-opus-vbr-128k-v2'
@@ -88,7 +89,7 @@ def choose_preview(profiles):
     if min(len(envelope) for _, envelope in profiles) <= width:
         return 0.
 
-    # Scale each stem to its own level before favoring sections audible across all three.
+    # Scale each stem to its own level before favoring sections audible across the selected tracks.
     cumulative = []
     for _, envelope in profiles:
         ranked = sorted(envelope)
@@ -160,7 +161,7 @@ def discover_sources(directory):
     return sources
 
 
-def separated_wavs(source, reuse, scratch, ffmpeg, checkpoint, runtime):
+def separated_wavs(source, reuse, scratch, ffmpeg, checkpoint, runtime, tracks):
     if reuse:
         wavs = reuse
     else:
@@ -176,20 +177,24 @@ def separated_wavs(source, reuse, scratch, ffmpeg, checkpoint, runtime):
                 raise ValueError(f'Demucs model not found: {checkpoint}')
             runner = Path(__file__).with_name('run-demucs.py')
             command = [sys.executable, runner, source, wavs, '--ffmpeg', ffmpeg, '--checkpoint', checkpoint]
+            for track in OPTIONAL_TRACKS:
+                if track in tracks:
+                    command.extend(['--include', track])
         subprocess.run(command, check=True)
-    files = {track: wavs / (track + '.wav') for track in TRACKS}
-    if any(not path.is_file() for path in files.values()):
-        raise ValueError(f'expected guitar.wav, bass.wav and drums.wav in {wavs}')
+    files = {track: wavs / (track + '.wav') for track in tracks}
+    if 'keys' in files and not files['keys'].is_file() and (wavs / 'piano.wav').is_file():
+        files['keys'] = wavs / 'piano.wav'
+    missing = [path.name for path in files.values() if not path.is_file()]
+    if missing:
+        raise ValueError(f'missing stems in {wavs}: {", ".join(missing)}')
     return files
 
 
-def process_song(identifier, source, reuse, root, runtime, ffmpeg, checkpoint):
+def process_song(identifier, source, reuse, root, runtime, ffmpeg, checkpoint, include):
     stems = root / 'stems' / identifier
     preview = root / 'preview' / 'audio' / 'catalog'
     stems.mkdir(parents=True, exist_ok=True)
     preview.mkdir(parents=True, exist_ok=True)
-    full_files = {track: stems / (track + '.webm') for track in TRACKS}
-    preview_files = {track: preview / (identifier + '-' + track + '.webm') for track in TRACKS}
     document = stems / '.separation.json'
 
     # The directory inode stays the same even as complete files are atomically replaced.
@@ -197,6 +202,10 @@ def process_song(identifier, source, reuse, root, runtime, ffmpeg, checkpoint):
     try:
         fcntl.flock(lock, fcntl.LOCK_EX)
         saved = read_manifest(document)
+        tracks = (*TRACKS, *(track for track in OPTIONAL_TRACKS
+                            if track in include or track in (saved.get('tracks') or {})))
+        full_files = {track: stems / (track + '.webm') for track in tracks}
+        preview_files = {track: preview / (identifier + '-' + track + '.webm') for track in tracks}
         checksum = digest(source) if source is not None else saved.get('source_sha256')
         current = bool(checksum) and saved.get('source_sha256') == checksum and saved.get('format') == FORMAT
         full_ready = current and valid_files(full_files, saved.get('tracks'))
@@ -212,10 +221,10 @@ def process_song(identifier, source, reuse, root, runtime, ffmpeg, checkpoint):
                 source_seconds, _ = audio_profile(ffmpeg, source)
                 if source_seconds < PREVIEW_SECONDS:
                     raise ValueError(f'source must contain at least {PREVIEW_SECONDS} seconds of audio')
-                wavs = separated_wavs(source, reuse, scratch, ffmpeg, checkpoint, runtime)
+                wavs = separated_wavs(source, reuse, scratch, ffmpeg, checkpoint, runtime, tracks)
                 full_staged = {track: scratch / path.name for track, path in full_files.items()}
                 lengths = {}
-                for track in TRACKS:
+                for track in tracks:
                     encode(ffmpeg, wavs[track], full_staged[track])
                     lengths[track], _ = audio_profile(ffmpeg, full_staged[track])
                     if abs(lengths[track] - source_seconds) > .10:
@@ -223,27 +232,37 @@ def process_song(identifier, source, reuse, root, runtime, ffmpeg, checkpoint):
                 verify_alignment(lengths, 'Full stems')
                 saved = {'format': FORMAT, 'source_sha256': checksum,
                          'source_seconds': round(source_seconds, 6), 'tracks': describe_files(full_staged, lengths)}
-                for track in TRACKS:
+                for track in tracks:
                     full_staged[track].replace(full_files[track])
-                write_manifest(document, saved, scratch)
 
             duration = min(track['seconds'] for track in saved['tracks'].values())
             start = preview_info.get('start_seconds') if full_ready else None
             if not isinstance(start, (int, float)) or not 0 <= start <= duration - PREVIEW_SECONDS:
-                profiles = [audio_profile(ffmpeg, full_files[track], keep_envelope=True) for track in TRACKS]
+                profiles = [audio_profile(ffmpeg, full_files[track], keep_envelope=True) for track in tracks]
                 start = choose_preview(profiles)
             with TemporaryDirectory(prefix='.preview-', dir=preview) as directory:
                 preview_staged = {track: Path(directory) / path.name for track, path in preview_files.items()}
                 lengths = {}
-                for track in TRACKS:
+                for track in tracks:
                     encode(ffmpeg, full_files[track], preview_staged[track], start)
                     lengths[track], _ = audio_profile(ffmpeg, preview_staged[track])
                     if lengths[track] != PREVIEW_SECONDS:
                         raise ValueError(f'{track} preview is {lengths[track]:.3f}s, expected {PREVIEW_SECONDS}s')
                 verify_alignment(lengths, 'Previews')
-                saved['preview'] = {'format': PREVIEW_FORMAT, 'start_seconds': start,
-                                    'tracks': describe_files(preview_staged, lengths)}
-                for track in TRACKS:
+                recorded = preview_info.get('tracks') or {}
+                ready_tracks = describe_files(preview_staged, lengths)
+                for track in OPTIONAL_TRACKS:
+                    if track in preview_staged:
+                        continue
+                    path = preview / (identifier + '-' + track + '.webm')
+                    if full_ready and start == preview_info.get('start_seconds') and valid_files({track: path}, recorded):
+                        ready_tracks[track] = recorded[track]
+                    else:
+                        path.unlink(missing_ok=True)
+                saved['preview'] = {'format': PREVIEW_FORMAT, 'start_seconds': start, 'tracks': ready_tracks}
+                if len(ready_tracks) > len(preview_staged) and 'supplemental_separation_model' in preview_info:
+                    saved['preview']['supplemental_separation_model'] = preview_info['supplemental_separation_model']
+                for track in sorted(tracks, key=lambda track: track == 'drums'):
                     preview_staged[track].replace(preview_files[track])
                 write_manifest(document, saved, scratch)
         return 'preview regenerated' if full_ready else 'prepared', saved
@@ -258,6 +277,8 @@ def main():
     parser.add_argument('--source', action='append', type=mapping, default=[], metavar='SONG_ID=PATH')
     parser.add_argument('--reuse-wav', action='append', type=mapping, default=[], metavar='SONG_ID=DIRECTORY')
     parser.add_argument('--previews-only', action='store_true', help='Use existing verified full stems without separating audio')
+    parser.add_argument('--include', choices=OPTIONAL_TRACKS, action='append', default=[],
+                        help='Keep an additional instrument where present in the source')
     parser.add_argument('--runtime', type=Path, help='Use an existing runner directory with venv/ and separate.py')
     parser.add_argument('--checkpoint', type=Path, help='Verified six-source model (default: MEDIA_ROOT/models)')
     parser.add_argument('--ffmpeg', default=shutil.which('ffmpeg'))
@@ -292,7 +313,8 @@ def main():
                 if len(paths) != 1:
                     raise ValueError('multiple sources match this ID, choose one with --source')
                 source = paths[0]
-            result, metadata = process_song(identifier, source, reuse.get(identifier), root, args.runtime, args.ffmpeg, checkpoint)
+            result, metadata = process_song(identifier, source, reuse.get(identifier), root, args.runtime,
+                                            args.ffmpeg, checkpoint, args.include)
             full = metadata['tracks']['guitar']['seconds']
             preview = metadata['preview']
             print(f'{identifier}: {result}, {full:.3f}s full, {preview["tracks"]["guitar"]["seconds"]:.3f}s preview '

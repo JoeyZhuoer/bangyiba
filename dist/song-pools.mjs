@@ -22,22 +22,21 @@ const POOLS_BY_ID = new Map(SONG_POOLS.map(pool => [pool.id, pool]));
 const BAND_IDS = Object.keys(BAND_NAMES);
 
 export function isSongPool(id) {
-  return POOLS_BY_ID.has(id);
+  return normalizePool(id) !== null;
 }
 
 export function songPoolEntries(entries, poolId) {
-  if (poolId === 'all') return entries;
-  const group = GROUP_BANDS.get(poolId);
-  if (group) return entries.filter(entry => group.has(entry.band));
-  if (!POOLS_BY_ID.has(poolId)) return [];
-  return entries.filter(entry => entry.band === poolId);
+  const selected = entriesInPool(entries, poolId);
+  const unique = new Map(selected.map(entry => [entry.id, entry]));
+  return unique.size === selected.length ? selected : [...unique.values()];
 }
 
 export function playableSongCount(entries, published, poolId) {
-  return songPoolEntries(entries, poolId).filter(entry => songTrackPaths(published, entry.id)).length;
+  return songPoolEntries(entries, poolId)
+    .filter(entry => songTrackPaths(published, entry.id, entry.openingTrack)).length;
 }
 
-export function characterPoolBands(poolId) {
+function poolBands(poolId) {
   if (poolId === 'all') return [...BAND_IDS];
   const group = GROUP_BANDS.get(poolId);
   if (group) return BAND_IDS.filter(band => group.has(band));
@@ -49,7 +48,7 @@ export function characterPoolBands(poolId) {
   return BAND_IDS.filter(band => selected.has(band));
 }
 
-export function characterPoolId(bands) {
+function poolIdForBands(bands) {
   if (!Array.isArray(bands) || bands.length === 0) return null;
   const selected = new Set(bands);
   if ([...selected].some(band => !BAND_IDS.includes(band))) return null;
@@ -61,20 +60,34 @@ export function characterPoolId(bands) {
   return BAND_IDS.filter(band => selected.has(band)).join('+');
 }
 
-export function normalizeCharacterPool(poolId) {
-  return characterPoolId(characterPoolBands(poolId));
+function normalizePool(poolId) {
+  return poolIdForBands(poolBands(poolId));
 }
 
-export function characterPoolEntries(entries, poolId) {
-  const bands = characterPoolBands(poolId);
+function entriesInPool(entries, poolId) {
+  const bands = poolBands(poolId);
   if (!bands) return [];
   if (bands.length === BAND_IDS.length) return entries;
   return entries.filter(entry => bands.includes(entry.band));
 }
 
-export function characterPoolName(poolId) {
-  const canonical = normalizeCharacterPool(poolId);
+function nameForPool(canonical) {
   if (!canonical) return '';
-  if (canonical === 'all') return '全角色池';
   return POOLS_BY_ID.get(canonical)?.name ?? canonical.split('+').map(band => BAND_NAMES[band]).join('、');
 }
+
+export function characterPoolName(poolId) {
+  const canonical = normalizePool(poolId);
+  return canonical === 'all' ? '全角色池' : nameForPool(canonical);
+}
+
+export function songPoolName(poolId) {
+  return nameForPool(normalizePool(poolId));
+}
+
+export {
+  entriesInPool as characterPoolEntries,
+  normalizePool as normalizeCharacterPool, normalizePool as normalizeSongPool,
+  poolBands as characterPoolBands, poolBands as songPoolBands,
+  poolIdForBands as characterPoolId, poolIdForBands as songPoolId,
+};

@@ -104,6 +104,13 @@ a.app-brand:hover { background: var(--surface-2); }
   gap: var(--sp-1);
   flex-shrink: 0;
 }
+.dialog.language-dialog { width: min(21rem, calc(100% - 2rem)); }
+.language-dialog .dialog-body { gap: var(--sp-2); }
+.language-dialog .theme-option {
+  --option-color: var(--accent);
+  justify-content: space-between;
+}
+.language-dialog .theme-option svg { color: var(--accent-text); }
 
 /* ---------- 状态栏 ---------- */
 .status-bar {

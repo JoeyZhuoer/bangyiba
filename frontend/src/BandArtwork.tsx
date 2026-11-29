@@ -20,29 +20,72 @@ const portraitFiles = import.meta.glob<string>('./assets/characters/*.{webp,png,
 });
 const portraits = new Map(Object.entries(portraitFiles).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')), url]));
 
-// 首页三张入口卡背后的半透明立绘：每个主题各取三位角色，缺图时卡片不显示立绘。
 const standingFiles = import.meta.glob<string>('./assets/standing/*.webp', {
   eager: true, import: 'default', query: '?url&no-inline',
 });
 const standing = new Map(Object.entries(standingFiles).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')), url]));
-const CARD_CAST: Record<BandTheme, readonly [string, string, string]> = {
-  blast: ['kasumi', 'yukina', 'ran'],
-  'poppin-party': ['kasumi', 'tae', 'rimi'],
-  afterglow: ['ran', 'moca', 'himari'],
-  'pastel-palettes': ['aya', 'hina', 'chisato'],
-  roselia: ['yukina', 'sayo', 'lisa'],
-  'hello-happy-world': ['kokoro', 'kaoru', 'hagumi'],
-  morfonica: ['mashiro', 'toko', 'nanami'],
-  'raise-a-suilen': ['layer', 'lock', 'masking'],
-  mygo: ['tomori', 'anon', 'rana'],
-  'ave-mujica': ['uika', 'mutsumi', 'umiri'],
-  yumemita: ['arale', 'nonoka', 'ritsu'],
-  millsage: ['hotaru', 'natsume', 'nagi'],
-  'ikka-dumb-rock': ['raika', 'miku', 'yomogi'],
+type CardSlot = 0 | 1 | 2 | 3;
+const CARD_CAST: Record<BandTheme, readonly [string, string, string, string]> = {
+  blast: ['kasumi', 'yukina', 'ran', 'aya'],
+  'poppin-party': ['kasumi', 'tae', 'rimi', 'arisa'],
+  afterglow: ['ran', 'moca', 'himari', 'tomoe'],
+  'pastel-palettes': ['aya', 'hina', 'chisato', 'eve'],
+  roselia: ['yukina', 'sayo', 'lisa', 'rinko'],
+  'hello-happy-world': ['kokoro', 'kaoru', 'hagumi', 'kanon'],
+  morfonica: ['mashiro', 'toko', 'nanami', 'rui'],
+  'raise-a-suilen': ['layer', 'lock', 'masking', 'pareo'],
+  mygo: ['tomori', 'anon', 'rana', 'taki'],
+  'ave-mujica': ['uika', 'mutsumi', 'umiri', 'sakiko'],
+  yumemita: ['arale', 'nonoka', 'ritsu', 'miyako'],
+  millsage: ['hotaru', 'natsume', 'nagi', 'mahoro'],
+  'ikka-dumb-rock': ['raika', 'miku', 'yomogi', 'shizuku'],
 };
 
-export function cardArt(band: BandTheme, slot: 0 | 1 | 2): string | null {
-  return standing.get(CARD_CAST[band]?.[slot]) ?? null;
+// 源图像素坐标。头顶和下颌确定缩放比例，头部中线决定横向定位。
+// 高举的手、乐器和发饰会超出头顶，所以透明像素边界不能代替这个位置。
+type HeadFrame = readonly [imageWidth: number, headCenterX: number, headTop: number, headHeight: number];
+const STANDING_HEADS: Record<string, HeadFrame> = {
+  anon: [351, 138, 75, 106], arale: [357, 215, 38, 111], aya: [340, 190, 10, 127],
+  chisato: [396, 151, 2, 119], hagumi: [317, 156, 31, 127], himari: [412, 193, 2, 121],
+  hina: [410, 255, 2, 129], hotaru: [515, 252, 2, 126], kaoru: [410, 151, 36, 110],
+  kasumi: [454, 195, 21, 113], kokoro: [471, 267, 88, 121], layer: [411, 133, 3, 122],
+  lisa: [465, 166, 3, 129], lock: [402, 176, 2, 123], mashiro: [302, 106, 4, 126],
+  masking: [245, 99, 8, 111], miku: [344, 150, 0, 121], moca: [388, 120, 44, 117],
+  mutsumi: [337, 145, 27, 119], nagi: [316, 144, 2, 122], nanami: [374, 151, 10, 127],
+  natsume: [381, 137, 2, 122], nonoka: [368, 173, 14, 122], raika: [416, 132, 4, 126],
+  ran: [403, 177, 5, 125], rana: [398, 99, 2, 127], rimi: [404, 149, 17, 111],
+  ritsu: [290, 137, 12, 132], sayo: [454, 171, 5, 123], tae: [497, 195, 17, 118],
+  toko: [420, 178, 2, 127], tomori: [242, 122, 2, 124], uika: [417, 135, 2, 123],
+  umiri: [305, 151, 10, 128], yomogi: [172, 65, 40, 115], yukina: [567, 253, 5, 129],
+};
+const PORTRAIT_HEADS: Record<string, HeadFrame> = {
+  arisa: [160, 60, 19, 124], eve: [160, 85, 8, 129], kanon: [160, 83, 39, 116],
+  mahoro: [165, 82, 3, 110], miyako: [165, 79, 7, 112], pareo: [160, 66, 16, 120],
+  rinko: [160, 92, 12, 124], rui: [160, 82, 12, 120], sakiko: [165, 82, 5, 105],
+  shizuku: [165, 81, 2, 118], taki: [165, 80, 3, 101], tomoe: [160, 87, 9, 112],
+};
+export type CardArt = { id: string; url: string; frame: HeadFrame; feathered: boolean };
+
+export function cardArt(band: BandTheme, slot: CardSlot): CardArt | null {
+  const id = CARD_CAST[band]?.[slot];
+  const standingUrl = standing.get(id);
+  const url = standingUrl ?? portraits.get(id);
+  const frame = standingUrl ? STANDING_HEADS[id] : PORTRAIT_HEADS[id];
+  return url && frame ? { id, url, frame, feathered: !standingUrl } : null;
+}
+
+export function CharacterArt({ art, className }: { art: CardArt; className: string }) {
+  const [width, centerX, top, height] = art.frame;
+  const style = {
+    '--art-width-factor': width / height,
+    '--art-x-factor': centerX / height,
+    '--art-y-factor': top / height,
+    '--art-mask-x': `${100 * centerX / width}%`,
+  } as CSSProperties;
+  return <span className={`character-art ${className}`} style={style} aria-hidden="true"
+    data-character={art.id} data-feathered={art.feathered || undefined}>
+    <img src={art.url} alt="" decoding="async" />
+  </span>;
 }
 
 function logoFor(band: BandTheme) {

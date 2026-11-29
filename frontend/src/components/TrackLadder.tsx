@@ -1,15 +1,22 @@
-import { SONG_CLIP_SECONDS, SONG_STAGES, TRACKS } from '../../../dist/audio.mjs';
+import { SONG_CLIP_SECONDS, TRACKS } from '../../../dist/audio.mjs';
+import { useI18n, type Messages } from '../i18n';
 import type { Track } from '../types';
 
-/** 鼓 → +贝斯 → +吉他：已经加入的音轨点亮，读屏读出当前组合。 */
-export default function TrackLadder({ stage, ready = true, seconds = SONG_CLIP_SECONDS }: { stage: number; ready?: boolean; seconds?: number }) {
-  const tracks = SONG_STAGES[SONG_STAGES.length - 1] as readonly Track[];
-  if (!ready) return <p className="track-ladder-note">音轨准备中</p>;
-  return <ol className="track-ladder" aria-label={'当前音轨：' + (SONG_STAGES[stage] as readonly Track[]).map(track => TRACKS[track]).join('、') + '，' + seconds + ' 秒'}>
-    {tracks.map((track, index) => <li key={track} data-on={index <= stage || undefined} aria-hidden="true">
-      {index > 0 && '+ '}{TRACKS[track]}
+const messages: Messages = {
+  '当前音轨：{tracks}，{length}': ['再生パート：{tracks}、{length}', 'Current tracks: {tracks}, {length}'],
+};
+
+export default function TrackLadder({
+  activeTracks, ready = activeTracks.length > 0, seconds = SONG_CLIP_SECONDS,
+}: { activeTracks: readonly Track[]; ready?: boolean; seconds?: number }) {
+  const { t, language } = useI18n(messages);
+  if (!ready) return <p className="track-ladder-note">{t('音轨准备中')}</p>;
+  const length = t('{count} 秒', { count: seconds });
+  const tracks = activeTracks.map(track => t(TRACKS[track])).join(language === 'en' ? ', ' : '、');
+  return <ol className="track-ladder" aria-label={t('当前音轨：{tracks}，{length}', { tracks, length })}>
+    {activeTracks.map((track, index) => <li key={track} data-on aria-hidden="true">
+      {index > 0 && '+ '}{t(TRACKS[track])}
     </li>)}
-    <li className="track-ladder-time" aria-hidden="true">{seconds} 秒</li>
+    <li className="track-ladder-time" aria-hidden="true">{length}</li>
   </ol>;
 }
-

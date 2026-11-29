@@ -92,12 +92,13 @@
 }
 .home-cast .avatar { width: 100%; height: auto; aspect-ratio: 1; }
 
-/* ---------- 三张入口卡 ---------- */
+/* ---------- 入口卡 ---------- */
 .home-modes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(var(--sp-3), 2vw, var(--sp-5));
 }
+.solo-mode-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mode-card {
   --card-accent: color-mix(in oklab, var(--mode-color) 50%, var(--band-bright));
   position: relative;
@@ -136,29 +137,43 @@
   opacity: 0.8;
   mask-image: linear-gradient(200deg, #000, transparent 60%);
 }
-/* 半透明立绘：靠右、上半身入画，向左淡出，标题始终可读。 */
-.mode-card-art {
+.character-art {
   position: absolute;
+  inset: 0;
   z-index: -1;
-  top: -4%;
-  right: -4%;
-  height: 135%;
-  width: auto;
-  max-width: none;
-  opacity: 0.4;
+  overflow: hidden;
   pointer-events: none;
   user-select: none;
-  mask-image: linear-gradient(100deg, transparent 0%, #000 45%), linear-gradient(180deg, #000 70%, transparent 100%);
-  mask-composite: intersect;
-  -webkit-mask-composite: source-in;
-  transition: opacity var(--dur) var(--ease), transform var(--dur-slow) var(--ease-out);
 }
-:root[data-tone='light'] .mode-card-art { opacity: 0.32; }
-.mode-card:hover .mode-card-art { opacity: 0.55; transform: translateX(-6px); }
-:root[data-tone='light'] .mode-card:hover .mode-card-art { opacity: 0.45; }
+.character-art > img {
+  position: absolute;
+  top: calc(var(--art-head-y) - var(--art-head-size) * var(--art-y-factor));
+  left: calc(var(--art-head-x) - var(--art-head-size) * var(--art-x-factor));
+  width: calc(var(--art-head-size) * var(--art-width-factor));
+  height: auto;
+  max-width: none;
+}
+.character-art[data-feathered] > img {
+  mask-image: radial-gradient(ellipse 55% 78% at var(--art-mask-x) 40%, #000 54%, transparent),
+    linear-gradient(90deg, transparent, #000 12% 88%, transparent),
+    linear-gradient(180deg, transparent, #000 7% 70%, transparent);
+  mask-composite: intersect;
+}
+.mode-card-art {
+  --art-head-size: 4.25rem;
+  --art-head-x: 73%;
+  --art-head-y: var(--sp-3);
+  opacity: 0.68;
+  mask-image: linear-gradient(90deg, transparent 23%, #000 61%), linear-gradient(#000 48%, transparent 97%);
+  mask-composite: intersect;
+  transition: opacity var(--dur) var(--ease);
+}
+:root[data-tone='light'] .mode-card-art { opacity: 0.51; }
+.mode-card:hover .mode-card-art { opacity: 0.83; }
+:root[data-tone='light'] .mode-card:hover .mode-card-art { opacity: 0.63; }
 @media (prefers-reduced-motion: no-preference) {
   .mode-card-art { animation: art-in var(--dur-slow) var(--ease-out) both; }
-  @keyframes art-in { from { opacity: 0; transform: translateX(12px); } }
+  @keyframes art-in { from { opacity: 0; } }
 }
 .mode-card:hover {
   transform: translateY(-3px);
@@ -187,38 +202,22 @@
 .mode-card-arrow { flex-shrink: 0; color: var(--card-accent); transition: transform var(--dur) var(--ease); }
 .mode-card:hover .mode-card-arrow { transform: translateX(4px); }
 
-/* ---------- 乐队主题条 ---------- */
-.home-bands { display: grid; gap: var(--sp-3); }
-.home-bands .section-title { justify-content: flex-start; }
-.home-bands .section-title .muted { font-weight: 500; font-size: var(--fs-xs); }
-.band-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--sp-2);
-}
+.home-footer { color: var(--muted); font-size: var(--fs-sm); }
+.home-footer a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
 
 @media (max-width: 900px) {
-  .home-modes { grid-template-columns: 1fr; }
+  .home-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mode-card { min-height: 8.5rem; padding: var(--sp-5); gap: var(--sp-4); }
-  .mode-card-art { height: 170%; top: -12%; }
+  .mode-card-art { --art-head-size: 3.25rem; --art-head-x: 77%; --art-head-y: var(--sp-2); }
+}
+@media (max-width: 520px) {
+  .home-modes { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
   .home-hero { grid-template-columns: minmax(0, 1fr); padding: var(--sp-6) var(--sp-5); }
   .home-hero::after { left: 70%; }
   .home-hero-copy { justify-items: center; text-align: center; }
   .band-lockup-logo { height: 5.5rem; }
-  .band-strip {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 9.5rem;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: var(--sp-2);
-    margin-inline: calc(var(--page-inline) * -1);
-    padding-inline: var(--page-inline);
-    scroll-padding-inline: var(--page-inline);
-  }
-  .band-strip > * { scroll-snap-align: start; }
 }
 @media (max-width: 720px) {
   .home-roster {
@@ -243,7 +242,13 @@
   .home-roster-role { max-width: 100%; }
   .home-roster-name { font-size: 0.6875rem; }
   .home-roster-role { font-size: 0.625rem; }
-  .home-cast { max-height: 3.75rem; overflow: hidden; mask-image: linear-gradient(#000 55%, transparent); }
+  .home-cast {
+    --home-cast-rows: 2;
+    align-content: start;
+    max-height: 3.75rem;
+    overflow: hidden;
+    mask-image: linear-gradient(#000 55%, transparent);
+  }
   .mode-card-title { font-size: var(--fs-xl); }
   .mode-card-icon { width: 2.75rem; height: 2.75rem; }
 }

@@ -19,7 +19,7 @@ node scripts/dev-server.mjs --port 8790 --song-pack local-media/mygo
 | 文件 | 职责 |
 | --- | --- |
 | [frontend/src/main.tsx](../frontend/src/main.tsx) | 首页、哈希路由、题库加载、主题和页面分发 |
-| [frontend/src/SongLobby.tsx](../frontend/src/SongLobby.tsx) · [CharacterPoolPicker.tsx](../frontend/src/components/CharacterPoolPicker.tsx) · [SongPoolPicker.tsx](../frontend/src/components/SongPoolPicker.tsx) · [ChoiceCard.tsx](../frontend/src/components/ChoiceCard.tsx) | 两种单人入口、角色乐队复选、曲池单选和共用选择卡。选池组件也用于联机 |
+| [frontend/src/SongLobby.tsx](../frontend/src/SongLobby.tsx) · [CharacterPoolPicker.tsx](../frontend/src/components/CharacterPoolPicker.tsx) · [SongPoolPicker.tsx](../frontend/src/components/SongPoolPicker.tsx) · [ChoiceCard.tsx](../frontend/src/components/ChoiceCard.tsx) | 两种单人入口、角色与歌曲的乐队复选、共用选择卡。选池组件也用于联机 |
 | [frontend/src/Solo.tsx](../frontend/src/Solo.tsx) · [Online.tsx](../frontend/src/Online.tsx) | 单人存档、答题、结算，以及联机大厅、匹配、候场、对局和复盘 |
 | [frontend/src/components/](../frontend/src/components/) | 页框、首页卡片、搜索输入、线索表、音轨阶梯、结算弹窗 |
 | [frontend/src/ui/](../frontend/src/ui/) | 设计令牌（深浅色、乐队派生色与纹样）、页框、控件、选择卡、首页、答题与联机样式 |
@@ -34,18 +34,18 @@ React、Vite 和 TypeScript 的源码位于 `frontend/`。`dist/data/` 与上述
 - 首页入口为猜角色、分轨猜曲、联机对战。每日挑战仍可通过 `#daily` 直达。
 - 单人猜角色从 `#character` 开始选池。12 支乐队可独立勾选，也可用全角色、BanG Dream! 和 Our Notes 快速套用。MyGO!!!!! 在两个企划名单中，合并选队时只计一次。未选择时，开始按钮处于禁用状态。
 - 角色题的搜索候选和答案均来自所选队伍，最多猜六次。担当部分重合时列出共同乐器。生日同月时提示答案日期更早或更晚，月份不同则提示月份方向。相同题池组合的顺序会规范化，组合可独立保存进度。单人存档读取 `bangyiba.rounds.v1`，需兼容旧的预设和单队题池。
-- 分轨猜曲从 `#song` 选一个曲池。每题播放同起点的 15 秒，首次鼓，第一次有效猜错加入贝斯，第二次加入吉他，共三次机会。可出题曲目必须有三轨。当前本机曲包是 37 首 MyGO!!!!!、111 个片段。曲包和原始音频位于 Git 忽略目录 `local-media/`。
+- 分轨猜曲从 `#song` 多选曲池，组合曲目按 ID 去重。每题播放同起点的 15 秒，从鼓开始，按贝斯、键盘、吉他、人声顺序逐轨解锁。缺少的音轨直接越过，猜测机会随该曲的实际音轨数而定。猜错或点击跳过均消耗一次机会，跳过只解锁音轨。提交歌名还会比较乐队、录音室专辑归属和首发年份。曲包和原始音频位于 Git 忽略目录 `local-media/`。
 - 联机从 `#online` 选择玩法、BO1/3/5/7 和题池。建房和匹配请求携带 `{ mode, bestOf, pool }`，匹配按三项区分。多队组合沿用 `pool` 字符串，缺省为全池。房间码和 `?room=XXXXXX#online` 为直接加入入口。
 - 联机由服务器判题。对局中每位玩家只收到自己的猜测反馈和对手提交次数，分轨按各自的有效错误解锁。保留正在匹配、取消、房主等人、比赛、刷新重连与复盘的输入和状态。
 
 ## 重构顺序
 
 1. 先统一字体、间距、深浅色与操作层级。首页保留三张入口卡，切换乐队主题时仍同步更换卡片底色。保留官方透明 Logo。
-2. 从两种单人选池和联机大厅开始，复用选择卡的外观和焦点态。角色卡使用实际复选框，歌曲池和 BO 使用单选语义。保留数量、勾选和必要状态，布局能表达的信息交给布局。
+2. 从两种单人选池和联机大厅开始，复用选择卡的外观和焦点态。角色和歌曲的乐队卡使用实际复选框，BO 使用单选语义。保留数量、勾选和必要状态，布局能表达的信息交给布局。
 3. 整理答题页。保留顶部导航、线索表和底部输入的关系。小屏软键盘弹出时，输入框和建议项可见且可提交。线索颜色配合短文字或方向符号，支持减少动态效果。
 4. 最后整理候场、对局和复盘。用两个独立浏览器真实验证创建房间、邀请、按题池匹配、断开后恢复，以及各方音轨独立解锁。
 
-角色资料目前有姓名、别名、乐队、担当、生日和来源。若后续扩充学校、年级或身高，先核对能覆盖哪些角色，以及资料采用的时间点。缺项作为资料缺省处理。新线索优先补入现有反馈，再用同一套数据服务单人和联机。
+角色题库使用单一岁数。补录的 12 名角色按官方档案里的年级及生日，以该学年 7 月 25 日为参考日。MyGO!!!!! 和 Ave Mujica 的参考日来自《It’s MyGO!!!!!》第 13 话的首演海报。其余三人按各自官方档案所列学年的同一月日计算。推算日期在答案详情里显示，角色来源随条目保存。[角色题库](../dist/data/characters.json) · [剧情日期考据](https://note.com/crow_o/n/na3608c087250) · [日本文部科学省学年规定](https://www.mext.go.jp/a_menu/shotou/shugaku/detail/1422233.htm) · [标准学龄图](https://www.mext.go.jp/content/20240531-mxt_chousa01-000036236-20.pdf)
 
 ## 验收与 Git
 
@@ -57,6 +57,6 @@ node scripts/check-site.mjs
 node scripts/build-worker.mjs
 ```
 
-浏览器至少核对 320 px、390 px 和桌面宽度。走通首页切主题、角色多队与空选状态、角色名称搜索和线索、三阶段分轨、房间码加入、匹配与刷新恢复。构建成功后用实际预览检查选中态、键盘焦点和移动端溢出。
+浏览器至少核对 320 px、390 px 和桌面宽度。走通首页切主题、角色多队与空选状态、角色名称搜索和线索、分轨解锁、房间码加入、匹配与刷新恢复。构建成功后用实际预览检查选中态、键盘焦点和移动端溢出。
 
 Git 基线包含这份交接文档。可用 `git remote -v` 核对远程仓库。保留工作区已有改动，新增界面改动按功能提交。发布时的源码提供包由 `node scripts/build-worker.mjs --source-offer` 从干净的 Git 提交生成。构建产物、本机音频、依赖与数据库由 Git 忽略。
