@@ -3,7 +3,6 @@ import { ORIGINAL_SONG_TRACKS, SONG_CLIP_SECONDS, songTrackOrder, tracksAfterMis
 import { chooseSong, isSongDifficulty } from '../dist/song-difficulty.mjs';
 
 export const ROUND_MS = 120_000;
-export const CHARACTER_GUESS_COOLDOWN_MS = 2_000;
 export const BETWEEN_ROUNDS_MS = 8_000;
 export const BEST_OF_OPTIONS = Object.freeze([1, 3, 5, 7]);
 export const SONG_PREP_MS = 3_000;
@@ -194,9 +193,6 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
   const current = advanceDuel(duel, { entries, now, random });
   const { round } = current;
   if (!isActivePlayer(current, playerId) || current.status !== 'playing' || round.number !== roundNumber) return current;
-  const cooldownUntil = round.cooldownUntil?.[playerId];
-  if (current.mode === 'character' && cooldownUntil != null && now < cooldownUntil) return current;
-
   const guessLimit = guessLimitFor(current);
   const previous = round.guesses[playerId];
   if (previous.length >= guessLimit) return current;
@@ -217,9 +213,6 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
   const guesses = [...previous, { entryId, feedback }];
   const nextRound = { ...round, guesses: { ...round.guesses, [playerId]: guesses } };
   if (timing) nextRound.songTiming = { ...timing, answeredPlayerIds: [...timing.answeredPlayerIds, playerId] };
-  if (current.mode === 'character' && !correct) {
-    nextRound.cooldownUntil = { ...round.cooldownUntil, [playerId]: now + CHARACTER_GUESS_COOLDOWN_MS };
-  }
   const next = { ...current, round: nextRound };
   if (correct) return endRound(next, playerId, 'correct', now);
   const active = activePlayers(next.players);
@@ -303,8 +296,7 @@ function publicGuesses(guesses) {
 }
 
 export function duelView(duel, { playerId }) {
-  const viewer = duel.players.find(player => player.id === playerId);
-  if (!viewer) return null;
+  if (!duel.players.some(player => player.id === playerId)) return null;
 
   const { mode, bestOf, status, winnerId, reason, players, round } = duel;
   const opponents = players.filter(player => player.id !== playerId);
@@ -333,7 +325,6 @@ export function duelView(duel, { playerId }) {
     myGuesses: publicGuesses(own),
     opponents: opponentProgress,
     opponentGuessCount: opponentProgress.reduce((total, player) => total + player.guessCount, 0),
-    cooldownUntil: mode === 'character' && !ended && !viewer.forfeited ? round.cooldownUntil?.[playerId] ?? null : null,
     readyPlayerIds: [...round.readyPlayerIds],
     winnerId: round.winnerId,
     reason: round.reason,

@@ -21,7 +21,6 @@ interface Props<T extends GuessEntry> {
   onPick: (entry: T) => boolean | void | Promise<boolean | void>;
   onSkip?: () => boolean | void | Promise<boolean | void>;
   onFocusChange?: (focused: boolean) => void;
-  statusText?: ReactNode;
   disabled?: boolean;
   submitDisabled?: boolean;
   lazySubmit?: boolean;
@@ -53,7 +52,6 @@ export default function GuessInputBar<T extends GuessEntry>({
   onPick,
   onSkip,
   onFocusChange,
-  statusText,
   disabled,
   submitDisabled = false,
   lazySubmit = false,
@@ -216,7 +214,6 @@ export default function GuessInputBar<T extends GuessEntry>({
 
   const listVisible = open && !disabled && !submitting;
   const listOpen = listVisible && items.length > 0;
-  const message = feedback || statusText;
   return (
     <>
       {listOpen && (
@@ -335,7 +332,7 @@ export default function GuessInputBar<T extends GuessEntry>({
           {t('跳过')}
         </button>}
       </form>
-      {message && <div className="guess-input-feedback" role="status" aria-live="polite">{t(message)}</div>}
+      {feedback && <div className="guess-input-feedback" role="status" aria-live="polite">{t(feedback)}</div>}
     </>
   );
 }

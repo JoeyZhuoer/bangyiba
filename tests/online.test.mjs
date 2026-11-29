@@ -447,6 +447,40 @@ const characterRoster = [
   { id: 'fixture-ave', band: 'ave-mujica', instruments: ['drums'], birthday: '02-12', school: 'School B', age: 17, height: 168 },
 ];
 
+test('a running character room ignores its old cooldown and accepts distinct guesses immediately', async t => {
+  controlClock(t);
+  const { action, database } = await fixture(t, { characters: characterRoster });
+  const store = new OnlineStore(database);
+  const host = randomUUID();
+  const guest = randomUUID();
+  const { code, selfId } = roomOf(await action('create', host, characterSettings));
+  roomOf(await action('join', guest, { code }));
+  roomOf(await action('start', host, { code }));
+
+  const stored = await store.read(code, testStart);
+  const { room } = stored;
+  const oldRound = { ...room.duel.round, cooldownUntil: { [selfId]: testStart + 2000 } };
+  assert.equal(await store.save(stored, { ...room, duel: { ...room.duel, round: oldRound } }, testStart), true);
+
+  const resumed = roomOf(await action('room', host, { code }));
+  assert.equal(Object.hasOwn(resumed.round, 'cooldownUntil'), false);
+  const { answerId } = oldRound;
+  const misses = characterRoster.filter(entry => entry.id !== answerId).map(entry => entry.id);
+  const guess = async guessId => roomOf(await action('guess', host, { code, roundNumber: 1, guessId }));
+  const first = await guess(misses[0]);
+  assert.deepEqual(first.round.myGuesses.map(guess => guess.entryId), misses.slice(0, 1));
+  const duplicate = await guess(misses[0]);
+  assert.deepEqual(duplicate.round.myGuesses, first.round.myGuesses);
+  const second = await guess(misses[1]);
+  assert.equal(second.serverNow, testStart);
+  assert.deepEqual(second.round.myGuesses.map(guess => guess.entryId), misses);
+  const won = await guess(answerId);
+  assert.equal(won.status, 'finished');
+  assert.equal(won.winnerId, selfId);
+  assert.equal(won.players.find(player => player.id === selfId).score, 1);
+  assert.deepEqual(won.round.myGuesses.map(guess => guess.entryId), [...misses, answerId]);
+});
+
 test('a character room uses its combined roster for the answer and valid guesses', async t => {
   const { action, database } = await fixture(t, { characters: characterRoster });
   const host = randomUUID();

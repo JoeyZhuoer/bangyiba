@@ -3,7 +3,6 @@ import test from 'node:test';
 import {
   advanceDuel,
   BETWEEN_ROUNDS_MS,
-  CHARACTER_GUESS_COOLDOWN_MS,
   createDuel,
   duelView,
   forfeitDuel,
@@ -51,7 +50,7 @@ test('live views include only own guesses and aggregate opponent progress', () =
   assert.equal(Object.hasOwn(live.round, 'opponentGuesses'), false);
   assert.equal(JSON.stringify(live).includes('character-2'), false);
 
-  duel = guess(duel, 'bob', 'character-0', { now: now + CHARACTER_GUESS_COOLDOWN_MS });
+  duel = guess(duel, 'bob', 'character-0');
   const ended = duelView(duel, { playerId: 'alice' });
   assert.equal(ended.round.answerId, 'character-0');
   assert.deepEqual(ended.round.opponentGuesses.map(entry => entry.entryId), ['character-2', 'character-0']);
@@ -59,35 +58,32 @@ test('live views include only own guesses and aggregate opponent progress', () =
   assert.equal(ended.round.reason, 'correct');
 });
 
-test('only a valid wrong character guess sets that player’s two-second cooldown', () => {
+test('distinct character guesses at the same time count and can win a four-player round', () => {
   const initial = createDuel({ ...options, mode: 'character', bestOf: 3, players: fourPlayers });
-  assert.equal(duelView(initial, { playerId: 'alice' }).round.cooldownUntil, null);
   assert.strictEqual(guess(initial, 'alice', 'unknown'), initial);
   let duel = guess(initial, 'alice', 'character-1');
-  const allowedAt = now + CHARACTER_GUESS_COOLDOWN_MS;
-  assert.equal(duelView(duel, { playerId: 'alice' }).round.cooldownUntil, allowedAt);
-  assert.equal(duelView(duel, { playerId: 'bob' }).round.cooldownUntil, null);
-  assert.strictEqual(guess(duel, 'alice', duel.round.answerId, { now: allowedAt - 1 }), duel);
+  assert.equal(Object.hasOwn(duel.round, 'cooldownUntil'), false);
+  duel = guess(duel, 'alice', 'character-3');
   duel = guess(duel, 'bob', 'character-2');
-  assert.strictEqual(guess(duel, 'alice', 'character-1', { now: allowedAt }), duel);
-  assert.strictEqual(guess(duel, 'alice', 'unknown', { now: allowedAt }), duel);
+  assert.strictEqual(guess(duel, 'alice', 'character-1'), duel);
+  assert.strictEqual(guess(duel, 'alice', 'unknown'), duel);
   const live = duelView(duel, { playerId: 'alice' }).round;
+  assert.deepEqual(live.myGuesses.map(({ entryId }) => entryId), ['character-1', 'character-3']);
   assert.deepEqual(live.opponents, [
     { id: 'bob', guessCount: 1 }, { id: 'carol', guessCount: 0 }, { id: 'dan', guessCount: 0 },
   ]);
   assert.equal(JSON.stringify(live).includes('character-2'), false);
-  duel = guess(duel, 'alice', duel.round.answerId, { now: allowedAt });
+  duel = guess(duel, 'alice', duel.round.answerId);
   assert.equal(duel.round.winnerId, 'alice');
+  assert.equal(duel.players[0].score, 1);
   const ended = duelView(duel, { playerId: 'alice' });
-  assert.equal(ended.round.cooldownUntil, null);
   assert.equal(ended.round.opponents[0].guesses[0].entryId, 'character-2');
   assert.deepEqual(ended.history[0].opponents.map(({ id, guesses }) => [id, guesses.length]), [
     ['bob', 1], ['carol', 0], ['dan', 0],
   ]);
   duel = advanceDuel(duel, { ...options, now: duel.round.nextRoundAt });
   assert.equal(duel.round.number, 2);
-  assert.equal(duelView(duel, { playerId: 'alice' }).round.cooldownUntil, null);
-  assert.equal(duelView(duel, { playerId: 'bob' }).round.cooldownUntil, null);
+  assert.deepEqual(duelView(duel, { playerId: 'alice' }).round.myGuesses, []);
 });
 
 test('detailed clues stay private during play and do not alias the duel state', () => {
@@ -160,16 +156,16 @@ test('invalid and duplicate guesses do not count and both exhausted players draw
   let duel = createCharacterDuel(1);
   assert.strictEqual(guess(duel, 'alice', 'unknown'), duel);
   assert.strictEqual(guess(duel, 'outsider', 'character-0'), duel);
-  for (const [index, candidate] of characters.slice(1).entries()) {
-    duel = guess(duel, 'alice', candidate.id, { now: now + index * CHARACTER_GUESS_COOLDOWN_MS });
+  for (const candidate of characters.slice(1)) {
+    duel = guess(duel, 'alice', candidate.id);
   }
   assert.equal(duel.status, 'playing');
   assert.strictEqual(guess(duel, 'alice', 'character-0'), duel);
 
   duel = guess(duel, 'bob', 'character-1');
   assert.strictEqual(guess(duel, 'bob', 'character-1'), duel);
-  for (const [index, candidate] of characters.slice(2).entries()) {
-    duel = guess(duel, 'bob', candidate.id, { now: now + (index + 1) * CHARACTER_GUESS_COOLDOWN_MS });
+  for (const candidate of characters.slice(2)) {
+    duel = guess(duel, 'bob', candidate.id);
   }
   assert.equal(duel.status, 'finished');
   assert.equal(duel.reason, 'draw');
@@ -206,27 +202,26 @@ test('four-player series clinch on a majority or settle the final unique lead or
 test('exhaustion and readiness only count active players as others forfeit', () => {
   let duel = createDuel({ ...options, mode: 'character', bestOf: 3, players: fourPlayers });
   const drain = playerId => {
-    for (const [index, candidate] of characters.slice(1).entries()) {
-      duel = guess(duel, playerId, candidate.id, { now: now + index * CHARACTER_GUESS_COOLDOWN_MS });
+    for (const candidate of characters.slice(1)) {
+      duel = guess(duel, playerId, candidate.id);
     }
   };
   for (const { id } of fourPlayers.slice(0, 3)) drain(id);
-  const exhaustedAt = now + 5 * CHARACTER_GUESS_COOLDOWN_MS;
   assert.equal(duel.status, 'playing');
-  duel = forfeitDuel(duel, { ...options, now: exhaustedAt, playerId: 'dan' });
+  duel = forfeitDuel(duel, { ...options, playerId: 'dan' });
   assert.equal(duel.status, 'between');
   assert.equal(duel.round.reason, 'exhausted');
   assert.equal(duel.players[3].forfeited, true);
-  assert.strictEqual(readyDuel(duel, { ...options, now: exhaustedAt, playerId: 'dan' }), duel);
+  assert.strictEqual(readyDuel(duel, { ...options, playerId: 'dan' }), duel);
   for (const playerId of ['alice', 'bob']) {
-    duel = readyDuel(duel, { ...options, now: exhaustedAt, playerId });
+    duel = readyDuel(duel, { ...options, playerId });
   }
   assert.equal(duel.status, 'between');
-  duel = forfeitDuel(duel, { ...options, now: exhaustedAt + 1, playerId: 'carol' });
+  duel = forfeitDuel(duel, { ...options, now: now + 1, playerId: 'carol' });
   assert.equal(duel.status, 'playing');
   assert.equal(duel.round.number, 2);
   assert.deepEqual(duel.history[0].guesses.carol.length, 6);
-  duel = forfeitDuel(duel, { ...options, now: exhaustedAt + 2, playerId: 'bob' });
+  duel = forfeitDuel(duel, { ...options, now: now + 2, playerId: 'bob' });
   assert.equal(duel.status, 'finished');
   assert.equal(duel.winnerId, 'alice');
   assert.equal(duel.reason, 'forfeit');
@@ -346,7 +341,6 @@ test('four-player songs synchronize on all active listeners and advance when the
   duel = answer(duel, 'alice', null, answerAt);
   duel = answer(duel, 'bob', 'other-title', answerAt + 1);
   assert.equal(duel.round.songTiming.stage, 1);
-  assert.equal(duelView(duel, { playerId: 'bob' }).round.cooldownUntil, null);
   duel = forfeitDuel(duel, { ...songOptions, playerId: 'carol', now: answerAt + 2 });
   assert.equal(duel.round.songTiming.stage, 2);
   assert.deepEqual(duel.round.songTiming.readyPlayerIds, ['alice', 'bob']);

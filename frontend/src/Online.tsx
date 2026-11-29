@@ -51,7 +51,6 @@ type Round = {
   number: number; deadlineAt: number | null; nextRoundAt: number | null; clipLength: number | null;
   track: Track | null; tracks?: Track[]; guessLimit: number; myGuesses: Guess[]; opponentGuessCount: number;
   opponents?: { id: string; guessCount: number; guesses?: Guess[] }[];
-  cooldownUntil?: number | null;
   readyPlayerIds: string[]; winnerId: string | null; answerId?: string; songTiming?: SongTiming;
 };
 type IntroPlayer = {
@@ -235,27 +234,6 @@ function useSongPhase(clock: SongClock | null) {
   return 'elapsed';
 }
 
-function useCooldownSeconds(deadline: number | null) {
-  const [, refresh] = useState(0);
-  useEffect(() => {
-    if (deadline === null) return;
-    let timer = 0;
-    const tick = () => {
-      const remaining = deadline - performance.now();
-      if (remaining > 0) {
-        timer = window.setTimeout(() => {
-          refresh(revision => revision + 1);
-          tick();
-        }, Math.ceil(remaining % 1000 || 1000));
-      }
-    };
-    if (deadline > performance.now()) tick();
-    else refresh(revision => revision + 1);
-    return () => window.clearTimeout(timer);
-  }, [deadline]);
-  return deadline === null ? 0 : Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
-}
-
 function songPrompt(phase: ReturnType<typeof useSongPhase>, selfReady: boolean, answered: boolean, multiplayer: boolean) {
   switch (phase) {
     case 'waiting': return multiplayer
@@ -429,7 +407,6 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [autoStartAt, setAutoStartAt] = useState<number | null>(null);
   const [songClock, setSongClock] = useState<SongClock | null>(null);
-  const [cooldownAt, setCooldownAt] = useState<number | null>(null);
   const [expired, setExpired] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
   const [audioState, setAudioState] = useState<AudioState>('idle');
@@ -489,7 +466,6 @@ export default function Online({ characters, songs, published, nav, accountId }:
     clockSample.current = null;
     setRoom(null);
     setSongClock(null);
-    setCooldownAt(null);
     setAutoStartAt(null);
     setResultOpen(false);
     remember({ ...remembered.current, code: '', queue: null, queueStarted: null });
@@ -549,8 +525,6 @@ export default function Online({ characters, songs, published, nav, accountId }:
     if (previous?.code !== next.code || previous?.stampUntil !== next.stampUntil) {
       setStampEndsAt(next.stampUntil == null ? null : next.stampUntil + clockSample.current.offset);
     }
-    const cooldown = next.mode === 'character' && next.status === 'playing' ? next.round?.cooldownUntil : null;
-    setCooldownAt(cooldown == null ? null : cooldown + clockSample.current.offset);
     const autoStart = next.intro?.autoStartAt;
     if (previous?.code !== next.code || previous?.intro?.autoStartAt !== autoStart) {
       setAutoStartAt(autoStart == null ? null : autoStart + clockSample.current.offset);
@@ -683,7 +657,6 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const songTiming = activeRound?.songTiming;
   const timedStage = songTiming?.stage;
   const songPhase = useSongPhase(songClock);
-  const cooldownSeconds = useCooldownSeconds(cooldownAt);
   const activeTracks = activeRound?.tracks ?? (activeRound?.track ? [activeRound.track] : []);
   const trackStage = activeTracks.join(',');
   useEffect(() => { stopAudio(); setWaveform(null); setAudioFailed(false); }, [
@@ -790,7 +763,6 @@ export default function Online({ characters, songs, published, nav, accountId }:
   const remaining = Math.max(0, (activeRound?.guessLimit ?? 0) - guesses.length);
   const canAttempt = playing && !self?.forfeited
     && (songTiming ? songPhase === 'answering' && !songTiming.answered : !expired && remaining > 0);
-  const submitLive = canAttempt && cooldownSeconds === 0;
   const editGuess = songTiming ? playing && !self?.forfeited && !songTiming.answered && songPhase !== 'elapsed' : canAttempt;
   const selfAudioReady = !!room && !!songTiming?.readyPlayerIds.includes(room.selfId);
   const needsAudio = !audioUnlocked || !selfAudioReady;
@@ -849,7 +821,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
 
   const leave = () => room && void operate('leave', { code: room.code });
   const submitRoundChoice = (entry: Entry | null) => {
-    if (!room || !activeRound || !submitLive || (cooldownAt !== null && performance.now() < cooldownAt)) return false;
+    if (!room || !activeRound || !canAttempt) return false;
     if (songTiming) {
       const now = performance.now();
       if (!songClock || now < songClock.answerAt || now >= songClock.deadlineAt) return false;
@@ -903,8 +875,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
   </> : undefined;
   const guessDock = playing && room && activeRound ? (
     <GuessInputBar key={`${room.code}:${activeRound.number}`} entries={entries} usedIds={selectedGuesses}
-      searchMode={room.mode} disabled={!editGuess} submitDisabled={busy || !submitLive} lazySubmit={room.mode === 'song'}
-      statusText={canAttempt && cooldownSeconds > 0 ? t('{count} 秒后可提交', { count: cooldownSeconds }) : undefined}
+      searchMode={room.mode} disabled={!editGuess} submitDisabled={busy || !canAttempt} lazySubmit={room.mode === 'song'}
       placeholder={room.mode === 'song' ? '输入曲名' : '输入角色名或别名'}
       onFocusChange={setKeyboard}
       renderOption={entry => <>

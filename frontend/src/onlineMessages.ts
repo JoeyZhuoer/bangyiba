@@ -55,7 +55,6 @@ export const ONLINE_MESSAGES = {
   '对手已作答 {count} 次': ['相手の回答 {count} 回', 'Opponent responses: {count}'],
   '已猜 {count} 次': ['回答 {count} 回', 'Guesses: {count}'],
   '已作答 {count} 次': ['回答 {count} 回', 'Responses: {count}'],
-  '{count} 秒后可提交': ['あと {count} 秒で回答できます', 'Submit in {count}s'],
   '剩余时间': ['残り時間', 'Time remaining'],
   '输入角色名或别名': ['キャラクター名・別名を入力', 'Enter a character name or alias'],
   '随机音轨': ['ランダムパート', 'Random stem'],
