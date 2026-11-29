@@ -541,7 +541,6 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
   }
 
   const leave = () => room && void operate('leave', { code: room.code });
-  const characterMap = useMemo(() => new Map(characters.map(entry => [entry.id, entry])), [characters]);
   const dropBubble = useCallback((id: number) => setBubbles(list => list.filter(bubble => bubble.id !== id)), []);
   async function sendStamp(stampId: string) {
     const current = latestRoom.current;
@@ -631,13 +630,13 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
       icon={<Swords size={18} aria-hidden="true" />}
       nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock || waitingDock || betweenDock || undefined}
       actions={room && (<>
-        {canStamp && <StampPicker characters={characterMap} onSend={stampId => void sendStamp(stampId)} cooling={stampCooling} />}
+        {canStamp && <StampPicker onSend={stampId => void sendStamp(stampId)} cooling={stampCooling} />}
         <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={leaveLabel} data-tip={leaveLabel} onClick={leave} disabled={busy}>
           <DoorOpen size={16} aria-hidden="true" /><span className="btn-text">{leaveLabel}</span>
         </button>
       </>)}>
       {fx.layer}
-      {bubbles.length > 0 && <StampFeed bubbles={bubbles} characters={characterMap} onDone={dropBubble} />}
+      {bubbles.length > 0 && <StampFeed bubbles={bubbles} onDone={dropBubble} />}
       {notice && <p className="notice" role="status">{notice}</p>}
       {connecting && <p className="page-loading" role="status"><span><span className="spinner" aria-hidden="true" /> 正在重连…</span></p>}
       {setup && (

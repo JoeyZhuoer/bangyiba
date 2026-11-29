@@ -1,8 +1,6 @@
 import { Smile, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { STAMPS } from '../../../dist/stamps.mjs';
-import { bandColors, CharacterAvatar } from '../BandArtwork';
-import type { Entry } from '../types';
 import ModalPortal from './ModalPortal';
 
 export type StampEvent = { id: number; from: string; stampId: string; at: number };
@@ -10,25 +8,18 @@ type Bubble = StampEvent & { side: 'self' | 'other'; shownAt: number };
 const BY_ID = new Map(STAMPS.map(stamp => [stamp.id, stamp]));
 const SHOW_MS = 3200;
 
-/** 表情贴纸：角色头像加一句短语，白色描边，像贴纸一样略微倾斜。 */
-export function Stamp({ stampId, characters, size = 'md' }: { stampId: string; characters: ReadonlyMap<string, Entry>; size?: 'sm' | 'md' }) {
-  const stamp = BY_ID.get(stampId);
-  const character = stamp && characters.get(stamp.character);
-  if (!stamp || !character) return null;
-  return (
-    <span className="stamp" data-size={size} style={bandColors(character.band)}>
-      <CharacterAvatar entry={character} size={size === 'sm' ? 'md' : 'lg'} />
-      <span className="stamp-text">{stamp.text}</span>
-    </span>
-  );
+const files = import.meta.glob<string>('../assets/stamps/*.png', { eager: true, import: 'default', query: '?url&no-inline' });
+const IMAGES = new Map(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
+
+/** 表情图本身带文字和描边，直接显示原图。 */
+export function Stamp({ stampId, size = 'md' }: { stampId: string; size?: 'sm' | 'md' }) {
+  const url = IMAGES.get(stampId);
+  if (!url || !BY_ID.has(stampId)) return null;
+  return <img className="stamp" data-size={size} src={url} alt="" decoding="async" draggable={false} />;
 }
 
 /** 顶部栏里的表情按钮和弹出面板。发送后自动收起，冷却期间按钮暂时不可用。 */
-export function StampPicker({ characters, onSend, cooling }: {
-  characters: ReadonlyMap<string, Entry>;
-  onSend: (stampId: string) => void;
-  cooling: boolean;
-}) {
+export function StampPicker({ onSend, cooling }: { onSend: (stampId: string) => void; cooling: boolean }) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -36,7 +27,7 @@ export function StampPicker({ characters, onSend, cooling }: {
 
   useEffect(() => {
     if (!open) return;
-    panel.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    panel.current?.querySelector<HTMLButtonElement>('.stamp-choice:not(:disabled)')?.focus();
     const close = (event: PointerEvent | KeyboardEvent) => {
       if (event instanceof KeyboardEvent) {
         if (event.key !== 'Escape') return;
@@ -72,7 +63,7 @@ export function StampPicker({ characters, onSend, cooling }: {
           {STAMPS.map(stamp => (
             <button key={stamp.id} type="button" className="stamp-choice" disabled={cooling} aria-label={'发送表情：' + stamp.text}
               onClick={() => { onSend(stamp.id); setOpen(false); button.current?.focus(); }}>
-              <Stamp stampId={stamp.id} characters={characters} size="sm" />
+              <Stamp stampId={stamp.id} size="sm" />
             </button>
           ))}
         </div>
@@ -81,12 +72,8 @@ export function StampPicker({ characters, onSend, cooling }: {
   </>;
 }
 
-/** 收到的表情在发送者一侧弹出几秒，读屏会播报“对手：好耶！”。 */
-export function StampFeed({ bubbles, characters, onDone }: {
-  bubbles: readonly Bubble[];
-  characters: ReadonlyMap<string, Entry>;
-  onDone: (id: number) => void;
-}) {
+/** 收到的表情在发送者一侧弹出几秒：你的在左，对手的在右；读屏会播报“对手：…”。 */
+export function StampFeed({ bubbles, onDone }: { bubbles: readonly Bubble[]; onDone: (id: number) => void }) {
   useEffect(() => {
     const timers = bubbles.map(bubble => window.setTimeout(() => onDone(bubble.id), Math.max(0, SHOW_MS - (Date.now() - bubble.shownAt))));
     return () => timers.forEach(timer => window.clearTimeout(timer));
@@ -96,8 +83,7 @@ export function StampFeed({ bubbles, characters, onDone }: {
       <div className="stamp-feed" aria-live="polite">
         {bubbles.map(bubble => (
           <div key={bubble.id} className="stamp-bubble" data-side={bubble.side}>
-            <span className="stamp-bubble-who">{bubble.side === 'self' ? '你' : '对手'}</span>
-            <Stamp stampId={bubble.stampId} characters={characters} />
+            <Stamp stampId={bubble.stampId} />
             <span className="sr-only">{(bubble.side === 'self' ? '你' : '对手') + '：' + (BY_ID.get(bubble.stampId)?.text ?? '')}</span>
           </div>
         ))}
