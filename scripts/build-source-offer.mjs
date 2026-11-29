@@ -11,6 +11,7 @@ const sourcePaths = [
   'dist/daily.mjs',
   'dist/game.mjs',
   'dist/song-pools.mjs',
+  'dist/stamps.mjs',
   'dist/data/',
 ];
 

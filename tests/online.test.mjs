@@ -431,3 +431,33 @@ test('a saved legacy song room starts with its existing stem and defaults to all
   assert.equal(next.round.clipLength, 4);
   assert.deepEqual(next.round.tracks, ['bass']);
 });
+
+test('stamps reach both players without changing the match and respect validation and cooldown', async t => {
+  const { action } = await fixture(t);
+  const alice = randomUUID();
+  const bob = randomUUID();
+  const carol = randomUUID();
+  const waiting = roomOf(await action('create', alice, characterSettings));
+  assertError(await action('stamp', alice, { code: waiting.code, stampId: 'yay' }), 409, 'waiting_for_player');
+
+  roomOf(await action('join', bob, { code: waiting.code }));
+  const sent = roomOf(await action('stamp', alice, { code: waiting.code, stampId: 'yay' }));
+  assert.equal(sent.stamps.length, 1);
+  assert.deepEqual({ from: sent.stamps[0].from, stampId: sent.stamps[0].stampId }, { from: sent.selfId, stampId: 'yay' });
+
+  const seen = roomOf(await action('room', bob, { code: waiting.code }));
+  assert.deepEqual(seen.stamps.map(stamp => [stamp.from, stamp.stampId]), [[sent.selfId, 'yay']]);
+  assert.equal(seen.status, 'waiting');
+
+  assertError(await action('stamp', alice, { code: waiting.code, stampId: 'gg' }), 429, 'stamp_cooldown');
+  assertError(await action('stamp', bob, { code: waiting.code, stampId: 'not-a-stamp' }), 400, 'invalid_stamp');
+  assertError(await action('stamp', carol, { code: waiting.code, stampId: 'gg' }), 403, 'not_in_room');
+
+  const started = roomOf(await action('start', alice, { code: waiting.code }));
+  const reply = roomOf(await action('stamp', bob, { code: waiting.code, stampId: 'gg' }));
+  assert.equal(reply.status, 'playing');
+  assert.equal(reply.round.number, started.round.number);
+  assert.deepEqual(reply.round.myGuesses, []);
+  assert.deepEqual(reply.stamps.map(stamp => stamp.stampId), ['yay', 'gg']);
+  assert.ok(reply.stamps[1].id > reply.stamps[0].id);
+});

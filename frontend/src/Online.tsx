@@ -11,6 +11,8 @@ import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import TrackLadder from './components/TrackLadder';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import AnswerOverlay from './components/AnswerOverlay';
+import { type StampBubble, type StampEvent, StampFeed, StampPicker } from './components/Stamps';
+import { STAMP_COOLDOWN_MS } from '../../dist/stamps.mjs';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
 import ChoiceCard from './components/ChoiceCard';
 import SongPoolPicker from './components/SongPoolPicker';
@@ -35,7 +37,7 @@ type Room = Settings & {
   code: string; selfId: string; hostId: string; serverNow: number; players: Person[];
   track: Track | 'random' | null;
   status: 'waiting' | 'playing' | 'between' | 'finished'; winnerId: string | null;
-  reason: string | null; round: Round | null; history: Settled[];
+  reason: string | null; round: Round | null; history: Settled[]; stamps?: StampEvent[];
 };
 type Reply = { room?: Room; queued?: boolean; left?: boolean; error?: string };
 type CellLevel = 'correct' | 'close' | 'wrong' | 'higher' | 'lower';
@@ -56,6 +58,8 @@ const ERROR_LABELS: Record<string, string> = {
   room_full: '房间已满或对局已经开始。',
   room_not_found: '找不到这个房间，可能已经关闭。',
   room_waiting: '对局尚未开始。',
+  stamp_cooldown: '表情发得太快了。',
+  invalid_stamp: '这个表情不可用。',
   waiting_for_player: '等对手加入后即可开始。',
 };
 const CELL_LEVELS: Record<string, CellLevel> = {
@@ -249,6 +253,9 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
   const [waveform, setWaveform] = useState<number[] | null>(null);
   const [progress, setProgress] = useState(0);
   const [keyboard, setKeyboard] = useState(false);
+  const [bubbles, setBubbles] = useState<StampBubble[]>([]);
+  const [stampCooling, setStampCooling] = useState(false);
+  const seenStamps = useRef({ code: '', id: 0 });
   const action = useRef(false);
   const inviteRead = useRef(false);
   const matchButton = useRef<HTMLButtonElement>(null);
@@ -274,6 +281,7 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
   const resetRoom = useCallback(() => {
     latestRoom.current = null;
     setRoom(null);
+    setBubbles([]);
     setResultOpen(false);
     remember({ ...remembered.current, code: '', queue: null, queueStarted: null });
   }, [remember]);
@@ -294,6 +302,18 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
     const previous = latestRoom.current;
     latestRoom.current = next;
     setRoom(next);
+    // 只弹出新表情：换房间或刷新后，不重放 4 秒以前的旧表情。
+    const seen = seenStamps.current;
+    const stamps = next.stamps ?? [];
+    const sameRoom = seen.code === next.code;
+    const fresh = stamps.filter(stamp => sameRoom ? stamp.id > seen.id : clockAnchor - stamp.at < 4000);
+    seenStamps.current = { code: next.code, id: Math.max(sameRoom ? seen.id : 0, ...stamps.map(stamp => stamp.id)) };
+    if (fresh.length) {
+      const shownAt = Date.now();
+      setBubbles(list => [...list, ...fresh.map(stamp => ({
+        ...stamp, side: stamp.from === next.selfId ? 'self' as const : 'other' as const, shownAt,
+      }))].slice(-6));
+    }
     const stageChanged = previous?.code !== next.code || previous?.round?.number !== next.round?.number || previous?.status !== next.status;
     if (next.round && stageChanged) {
       setDeadline(receipt + next.round.deadlineAt - clockAnchor);
@@ -351,7 +371,7 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
 
   const phase = room?.status;
   useEffect(() => {
-    if (busy || action.current || phase === 'finished' || (!session.code && !session.queue)) return;
+    if (busy || action.current || (!session.code && !session.queue)) return;
     let timer = 0;
     let closed = false;
     const step = async () => {
@@ -368,6 +388,8 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
       } catch (error) {
         if (closed || controller.signal.aborted || currentRevision !== revision.current) return;
         if (error instanceof OnlineError && error.status >= 400 && error.status < 500) {
+          // 已结束的房间过期后保留复盘画面，只停止轮询。
+          if (phase === 'finished') { closed = true; return; }
           resetRoom();
           setNotice(error.message);
           return;
@@ -375,7 +397,7 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
         setNotice('连接中断，正在重试。');
       } finally {
         if (!closed && currentRevision === revision.current) {
-          timer = window.setTimeout(step, phase === 'playing' ? 680 : 1150);
+          timer = window.setTimeout(step, phase === 'playing' ? 680 : phase === 'finished' ? 2500 : 1150);
         }
       }
     };
@@ -506,6 +528,23 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
   }
 
   const leave = () => room && void operate('leave', { code: room.code });
+  const characterMap = useMemo(() => new Map(characters.map(entry => [entry.id, entry])), [characters]);
+  const dropBubble = useCallback((id: number) => setBubbles(list => list.filter(bubble => bubble.id !== id)), []);
+  async function sendStamp(stampId: string) {
+    const current = latestRoom.current;
+    if (!current || stampCooling) return;
+    setStampCooling(true);
+    window.setTimeout(() => setStampCooling(false), STAMP_COOLDOWN_MS);
+    try {
+      const result = await request('stamp', { code: current.code, stampId });
+      if (result.room && latestRoom.current?.code === current.code) acceptRoom(result.room);
+    } catch (error) {
+      if (!(error instanceof OnlineError && error.status === 429)) {
+        setNotice(error instanceof OnlineError ? error.message : '连接失败，请再试一次。');
+      }
+    }
+  }
+  const canStamp = Boolean(room && room.players.length === 2);
   const leaveLabel = inSeries ? '认输离开' : '离开房间';
   const selectedGuesses = useMemo(() => new Set(guesses.map(guess => guess.entryId)), [guesses]);
   const barLevels = waveform ?? Array.from({ length: 52 }, (_item, index) =>
@@ -573,11 +612,13 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
     <Page title="联机对战" className={'online-page' + (playing ? ' game-page' : '') + (keyboard && playing ? ' keyboard-active' : '')}
       icon={<Swords size={18} aria-hidden="true" />}
       nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock || waitingDock || betweenDock || undefined}
-      actions={room && (
+      actions={room && (<>
+        {canStamp && <StampPicker characters={characterMap} onSend={stampId => void sendStamp(stampId)} cooling={stampCooling} />}
         <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={leaveLabel} title={leaveLabel} onClick={leave} disabled={busy}>
           <DoorOpen size={16} aria-hidden="true" /><span className="btn-text">{leaveLabel}</span>
         </button>
-      )}>
+      </>)}>
+      {bubbles.length > 0 && <StampFeed bubbles={bubbles} characters={characterMap} onDone={dropBubble} />}
       {notice && <p className="notice" role="status">{notice}</p>}
       {connecting && <p className="page-loading" role="status"><span><span className="spinner" aria-hidden="true" /> 正在重连…</span></p>}
       {setup && (

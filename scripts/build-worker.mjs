@@ -55,6 +55,7 @@ try {
     cp(join(dist, 'audio.mjs'), join(worker, 'dist', 'audio.mjs')),
     cp(join(dist, 'bands.mjs'), join(worker, 'dist', 'bands.mjs')),
     cp(join(dist, 'song-pools.mjs'), join(worker, 'dist', 'song-pools.mjs')),
+    cp(join(dist, 'stamps.mjs'), join(worker, 'dist', 'stamps.mjs')),
     cp(hostingPath, join(metadata, 'hosting.json')),
     cp(join(root, 'drizzle'), join(metadata, 'drizzle'), { recursive: true }),
   ]);

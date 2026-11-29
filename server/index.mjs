@@ -5,6 +5,7 @@ import {
   submitDuelGuess, unlockedSongTracks,
 } from './duel.mjs';
 import { OnlineStore } from './rooms.mjs';
+import { STAMP_COOLDOWN_MS, STAMP_IDS, STAMP_LIMIT, STAMP_TTL_MS } from '../dist/stamps.mjs';
 
 const PREFIX = '/api/online/';
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -147,9 +148,11 @@ function present(room, playerId, now) {
     mode: room.mode, status: 'waiting', bestOf: room.bestOf, winnerId: null, round: null,
     history: [], players: room.players.map(player => ({ ...player, score: 0 })),
   };
+  const stamps = (room.stamps ?? []).filter(stamp => now - stamp.at < STAMP_TTL_MS)
+    .map(({ id, from, stampId, at }) => ({ id, from, stampId, at }));
   return { room: {
     ...view, code: room.code, selfId: playerId, hostId: room.hostId,
-    track: room.track, pool: room.mode === 'character' ? normalizeCharacterPool(pool) : pool, serverNow: now,
+    track: room.track, pool: room.mode === 'character' ? normalizeCharacterPool(pool) : pool, serverNow: now, stamps,
   } };
 }
 
@@ -223,6 +226,17 @@ async function match(store, playerId, body, catalog, now) {
   return assigned ? present(assigned.room, playerId, now) : { queued: true };
 }
 
+// 表情只追加到房间记录里，不推进对局；同一玩家发送间隔受冷却限制。
+function addStamp(room, playerId, stampId, now) {
+  if (typeof stampId !== 'string' || !STAMP_IDS.has(stampId)) throw new ApiError('invalid_stamp');
+  const recent = (room.stamps ?? []).filter(stamp => now - stamp.at < STAMP_TTL_MS);
+  if (recent.some(stamp => stamp.from === playerId && now - stamp.at < STAMP_COOLDOWN_MS)) {
+    throw new ApiError('stamp_cooldown', 429);
+  }
+  const id = (room.stampSeq ?? 0) + 1;
+  return { ...room, stampSeq: id, stamps: [...recent, { id, from: playerId, stampId, at: now }].slice(-STAMP_LIMIT) };
+}
+
 function setWaitingAction(action, room, playerId, opts) {
   if (action === 'room') return room;
   if (action !== 'start') throw new ApiError('room_waiting', 409);
@@ -261,6 +275,12 @@ async function roomAction(store, action, body, playerId, catalog) {
       legacySong: room.mode === 'song' && typeof room.track === 'string',
       entries: playEntries(catalog, room.mode, room.track, room.pool ?? 'all'),
     };
+    if (action === 'stamp') {
+      if (room.players.length < 2) throw new ApiError('waiting_for_player', 409);
+      const next = addStamp(room, playerId, body.stampId, now);
+      if (await store.save(previous, next, now)) return present(next, playerId, now);
+      continue;
+    }
     if (action === 'leave' && !room.duel) {
       if (playerId === room.hostId) {
         if (await store.close(previous)) return { left: true };
@@ -309,7 +329,7 @@ async function streamAudio(env, store, playerId, url, catalog) {
   });
 }
 
-const ROOM_ACTIONS = new Set(['room', 'start', 'guess', 'ready', 'leave']);
+const ROOM_ACTIONS = new Set(['room', 'start', 'guess', 'ready', 'leave', 'stamp']);
 
 export default {
   async fetch(request, env, ctx) {
