@@ -1,6 +1,9 @@
 /* 页框：顶部栏 + 可选状态栏 + 滚动内容 + 可选底部操作区。
    高度跟随 visualViewport，软键盘弹出时底部操作区留在键盘上方。 */
 .page {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--visual-viewport-offset, 0px);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -168,4 +171,18 @@ a.app-brand:hover { background: var(--surface-2); }
   .keyboard-active .status-bar { display: none; }
   .keyboard-active .page-scroll { padding-block: var(--sp-2); gap: var(--sp-2); }
   .keyboard-active .page-dock { padding-block: var(--sp-2); }
+  .keyboard-active .dock-status { display: flex; }
 }
+
+/* 键盘弹出时顶部栏隐藏，剩余次数、倒计时等挪到输入框上方的一行里。 */
+.dock-status {
+  display: none;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+.dock-status strong { color: var(--text); font-size: var(--fs-sm); }
+.dock-status .countdown { margin-inline-start: auto; padding-block: 0; font-size: var(--fs-xs); }
+.dock-status .guess-pips i { width: 0.875rem; height: 0.375rem; }

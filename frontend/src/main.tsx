@@ -90,10 +90,19 @@ function App() {
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const sync = () => document.documentElement.style.setProperty('--visual-viewport-height', Math.round(viewport.height) + 'px');
+    // 软键盘弹出时可视区会变矮，iOS 还会把页面整体上推；页框跟随可视区的高度和偏移，输入框始终贴在键盘上方。
+    const sync = () => {
+      const root = document.documentElement.style;
+      root.setProperty('--visual-viewport-height', Math.round(viewport.height) + 'px');
+      root.setProperty('--visual-viewport-offset', Math.max(0, Math.round(viewport.offsetTop)) + 'px');
+    };
     sync();
     viewport.addEventListener('resize', sync);
-    return () => viewport.removeEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+    };
   }, []);
 
   useEffect(() => {

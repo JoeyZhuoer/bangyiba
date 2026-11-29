@@ -318,7 +318,13 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const Icon = VIEW_ICONS[view];
   const result = gameOver && round ? RESULTS[round.status as Exclude<Round['status'], 'playing'>] : '';
 
-  return <Page title={title} className={'game-page' + (keyboard ? ' keyboard-active' : '') + fx.className}
+  return <Page title={title} className={'game-page' + fx.className} keyboard={keyboard && !gameOver}
+    dockStatus={round && !gameOver && <>
+      <span className="guess-pips" aria-hidden="true">
+        {Array.from({ length: limit }, (_, index) => <i key={index} data-state={index < round.guesses.length ? 'miss' : 'open'} />)}
+      </span>
+      <span>剩余 <strong>{remaining}</strong> 次</span>
+    </>}
     icon={<Icon size={18} aria-hidden="true" />}
     nav={nav} actions={actions} statusBar={statusBar} dock={dock}>
     {fx.layer}

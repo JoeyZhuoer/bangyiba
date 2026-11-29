@@ -622,7 +622,12 @@ export default function Online({ characters, songs, published, nav }: QuizCatalo
     ? <CharacterAvatar entry={entry} size={size} /> : <BandGlyph band={entry.band as BandTheme} />);
 
   return (
-    <Page title="联机对战" className={'online-page' + (playing ? ' game-page' : '') + (keyboard && playing ? ' keyboard-active' : '') + fx.className}
+    <Page title="联机对战" className={'online-page' + (playing ? ' game-page' : '') + fx.className} keyboard={keyboard && playing}
+      dockStatus={playing && activeRound && <>
+        <span>剩余 <strong>{remaining}</strong> 次</span>
+        <span className="status-opponent">对手 {activeRound.opponentGuessCount} 次</span>
+        <Countdown deadline={deadline} />
+      </>}
       icon={<Swords size={18} aria-hidden="true" />}
       nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock || waitingDock || betweenDock || undefined}
       actions={room && (<>
