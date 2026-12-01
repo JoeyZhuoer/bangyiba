@@ -16,6 +16,7 @@ import AnswerOverlay from './components/AnswerOverlay';
 import AudioSpectrum, { type AudioSpectrumState } from './components/AudioSpectrum';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import { useGuessEffects } from './components/GuessEffects';
+import { ResultVoiceButton, useResultVoice } from './components/ResultVoice';
 import GuessInputBar from './components/GuessInputBar';
 import TrackLadder from './components/TrackLadder';
 import Page from './components/Page';
@@ -239,6 +240,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const [animate, setAnimate] = useState(false);
   const [overlay, setOverlay] = useState(false);
   const fx = useGuessEffects();
+  const resultVoice = useResultVoice();
   const [keyboard, setKeyboard] = useState(false);
   const boardEnd = useRef<HTMLDivElement>(null);
   const { round } = state;
@@ -315,6 +317,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   }
 
   async function restart() {
+    resultVoice.stop();
     if (view === 'daily') {
       location.hash = 'home';
       return;
@@ -330,7 +333,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   }
 
   async function guess(entry: Entry | null) {
-    if (!round) return false;
+    if (round?.status !== 'playing') return false;
     const next = tracked && round.id
       ? await updateTrackedRound('guess', { roundId: round.id, guessId: entry?.id ?? null, expectedGuesses: round.guesses.length })
       : (entry ? submitGuess(round, entry.id, limit) : skipSongGuess(round, limit)) as Round;
@@ -338,8 +341,10 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     if (!tracked) setState({ ...state, round: next });
     if (entry && next.id === round.id && next.guesses.length === round.guesses.length + 1
       && next.guesses.at(-1) === entry.id) {
-      if (next.status === 'won' && next.answerId === entry.id) fx.celebrate();
-      else fx.miss();
+      if (next.status === 'won' && next.answerId === entry.id) {
+        fx.celebrate();
+        resultVoice.play('success');
+      } else fx.miss();
     }
     setAnimate(true);
     if (next.status !== 'playing') {
@@ -447,6 +452,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     {gameOver && answer && <div className="result-banner" data-tone={round!.status === 'won' ? 'win' : 'lose'} aria-live="polite">
       {view === 'song' ? <BandGlyph band={answer.band as BandTheme} /> : <CharacterAvatar entry={answer} />}
       <div><strong>{result}</strong><span>{t('答案：{name}', { name: localEntryName(answer, language) })}</span></div>
+      {!overlay && resultVoice.blocked && <ResultVoiceButton onPlay={resultVoice.retry} />}
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOverlay(true)}>{t('详情')}</button>
     </div>}
     {board.length ? <div className="game-board">
@@ -463,6 +469,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       tone={round.status === 'won' ? 'success' : 'warning'}
       details={view === 'song' ? songAnswerDetails(answer, language) : characterAnswerDetails(answer, language)}
       onClose={() => setOverlay(false)}
-      actions={<button className="btn btn-primary btn-block" type="button" onClick={() => restart()} disabled={busy}>{t(next)}</button>} />}
+      actions={<>{resultVoice.blocked && <ResultVoiceButton onPlay={resultVoice.retry} />}
+        <button className="btn btn-primary btn-block" type="button" onClick={() => restart()} disabled={busy}>{t(next)}</button></>} />}
   </Page>;
 }

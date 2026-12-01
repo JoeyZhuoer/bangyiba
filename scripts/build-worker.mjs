@@ -36,12 +36,9 @@ function buildFrontend(destination) {
   });
 }
 
-async function packageMatchVoices(client) {
-  const configuredPath = values['match-voice-dir'];
-  if (configuredPath !== undefined && !configuredPath.trim()) throw new Error('--match-voice-dir requires a directory.');
-  const directory = resolve(configuredPath ?? join(root, 'local-media', 'match-voices'));
+async function copyVoiceClips(client, directory, optional) {
   const entries = await readdir(directory, { withFileTypes: true }).catch(error => {
-    if (error.code === 'ENOENT' && configuredPath === undefined) return [];
+    if (error.code === 'ENOENT' && optional) return [];
     throw new Error(`Cannot read match voice directory ${directory}: ${error.message}`, { cause: error });
   });
   const names = entries
@@ -59,7 +56,18 @@ async function packageMatchVoices(client) {
     await writeFile(join(client, voicePath), audio);
     voicePaths.add(voicePath);
   }
-  await writeFile(join(client, 'data', 'match-voices.json'), JSON.stringify([...voicePaths]) + '\n');
+  return [...voicePaths];
+}
+
+async function packageMatchVoices(client) {
+  const configuredPath = values['match-voice-dir'];
+  if (configuredPath !== undefined && !configuredPath.trim()) throw new Error('--match-voice-dir requires a directory.');
+  const directory = resolve(configuredPath ?? join(root, 'local-media', 'match-voices'));
+  const opening = await copyVoiceClips(client, directory, configuredPath === undefined);
+  const success = await copyVoiceClips(client, join(directory, 'success'), true);
+  const failure = await copyVoiceClips(client, join(directory, 'failure'), true);
+  await writeFile(join(client, 'data', 'match-voices.json'), JSON.stringify(opening) + '\n');
+  await writeFile(join(client, 'data', 'result-voices.json'), JSON.stringify({ success, failure }) + '\n');
 }
 
 const output = await mkdtemp(join(root, '.worker-build-'));

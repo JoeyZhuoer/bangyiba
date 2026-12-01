@@ -15,9 +15,10 @@ interface Props {
   /** 首页自己渲染大标题，顶部栏只显示品牌。 */
   isHome?: boolean;
   keyboard?: boolean;
+  animate?: boolean;
 }
 
-export default function Page({ title, className, icon, actions, statusBar, children, dock, nav, isHome = false, keyboard = false }: Props) {
+export default function Page({ title, className, icon, actions, statusBar, children, dock, nav, isHome = false, keyboard = false, animate = true }: Props) {
   const { t } = useI18n();
   const main = useRef<HTMLElement>(null);
   const brandName = t('邦一把');
@@ -63,7 +64,7 @@ export default function Page({ title, className, icon, actions, statusBar, child
         </div>
       </header>
       {statusBar && <div className="status-bar"><div className="status-bar-inner">{statusBar}</div></div>}
-      <main className="page-scroll" id="main-content" ref={main} tabIndex={-1}>
+      <main className={animate ? 'page-scroll page-enter' : 'page-scroll'} id="main-content" ref={main} tabIndex={-1}>
         {children}
       </main>
       {dock && <div className="page-dock"><div className="page-dock-inner">{dock}</div></div>}

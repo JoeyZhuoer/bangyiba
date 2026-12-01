@@ -266,14 +266,14 @@ function App() {
     <Appearance band={band} onBandChange={setBand} />
     <LanguageMenu />
   </>;
-  const loadPage = (page: ReactNode) => <Suspense fallback={<Page title={t('邦一把')} nav={nav}>
+  const loadPage = (page: ReactNode) => <Suspense fallback={<Page title={t('邦一把')} nav={nav} animate={false}>
     <p className="page-loading" role="status">{t('正在加载页面…')}</p>
   </Page>}>{page}</Suspense>;
   function renderPage() {
     if (route.view === 'home') return <Home nav={nav} band={band} characters={catalog.characters} />;
     if (route.view === 'leaderboard') return loadPage(<Leaderboard nav={nav} art={cardArt(band, 3)} revision={resultsRevision} />);
     if (route.view === 'solo') return <SoloModeMenu nav={nav} band={band} />;
-    if (account === undefined) return <Page title={t('邦一把')} nav={nav}>
+    if (account === undefined) return <Page title={t('邦一把')} nav={nav} animate={false}>
       {accountError ? <p className="notice" role="alert">{t('无法加载登录状态。')}
         <button className="btn btn-secondary btn-sm" type="button" onClick={retrySession}>{t('重试')}</button>
       </p> : <p className="page-loading" role="status">{t('正在加载登录状态…')}</p>}
@@ -281,7 +281,7 @@ function App() {
     if (route.view === 'account') return loadPage(<AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />);
     if (route.view === 'history') return loadPage(<HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav}
       target={route.historyTarget} revision={resultsRevision} />);
-    if (!catalogReady) return <Page title={t('邦一把')} nav={nav}>
+    if (!catalogReady) return <Page title={t('邦一把')} nav={nav} animate={false}>
       <p className="page-loading" role="status">{t(dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…')}</p>
     </Page>;
 

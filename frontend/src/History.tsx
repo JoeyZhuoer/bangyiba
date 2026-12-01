@@ -63,7 +63,7 @@ const messages: Messages = {
 
 function SignIn() {
   const { t } = useI18n(messages);
-  return <div className="history-sign-in">
+  return <div className="history-sign-in stage-enter">
     <p>{t('登录后查看对局记录。')}</p>
     <a href="#account" className="btn btn-primary">{t('登录')}</a>
   </div>;
@@ -104,7 +104,7 @@ function HistoryRequest<T>({ path, detail, revision, children }: {
   if (!current) return <p className="muted" role="status">{t('正在加载对局记录…')}</p>;
   if (current.status === 'sign-in') return <SignIn />;
   if (current.status === 'missing') return <p className="muted" role="status">{t('找不到这场对局。')}</p>;
-  if (current.status === 'loaded') return children(current.data);
+  if (current.status === 'loaded') return <div className="history-data stage-enter">{children(current.data)}</div>;
   return <p className="notice" role="alert">{t('加载对局记录失败。')}
     <button className="btn btn-secondary btn-sm" type="button" onClick={() => setRequest(value => value + 1)}>{t('重试')}</button>
   </p>;
@@ -218,7 +218,7 @@ export default function HistoryPage({ nav, account, target, revision }: {
     <ArrowLeft size={16} aria-hidden="true" /><span className="btn-text">{t('返回历史')}</span>
   </a>;
 
-  return <Page title={heading} icon={<HistoryIcon size={18} aria-hidden="true" />} actions={back} nav={nav}>
+  return <Page title={heading} icon={<HistoryIcon size={18} aria-hidden="true" />} actions={back} nav={nav} animate={false}>
     <section ref={panel} tabIndex={target ? -1 : undefined} className="stats-panel card history-panel" aria-label={heading}>
       {!account ? <SignIn /> : target ? (
         <HistoryRequest<DetailResponse> path={'api/account/history-detail?' + new URLSearchParams(target)} detail revision={revision}>

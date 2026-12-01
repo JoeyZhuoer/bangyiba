@@ -30,6 +30,16 @@
 }
 .page:not(:has(.page-dock)) .page-scroll { padding-bottom: calc(var(--sp-10) + env(safe-area-inset-bottom)); }
 
+@media (prefers-reduced-motion: no-preference) {
+  .page-enter { animation: page-enter 220ms var(--ease-out); }
+  .stage-enter { animation: stage-enter 200ms var(--ease-out); }
+  .dialog[open] { animation: stage-enter 180ms var(--ease-out); }
+  .dialog[open]::backdrop { animation: page-enter 180ms var(--ease-out); }
+
+  @keyframes page-enter { from { opacity: 0.72; } }
+  @keyframes stage-enter { from { opacity: 0.72; transform: translateY(8px); } }
+}
+
 /* ---------- 顶部栏 ---------- */
 .app-header {
   position: relative;

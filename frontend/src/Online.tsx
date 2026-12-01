@@ -14,6 +14,7 @@ import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import AnswerOverlay from './components/AnswerOverlay';
 import AudioSpectrum, { type AudioSpectrumState } from './components/AudioSpectrum';
 import MatchVoice from './components/MatchVoice';
+import { ResultVoiceButton, useResultVoice } from './components/ResultVoice';
 import { type StampBubble, type StampEvent, STAMP_MESSAGES, StampFeed, StampPicker } from './components/Stamps';
 import { STAMP_COOLDOWN_MS } from '../../dist/stamps.mjs';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
@@ -54,7 +55,7 @@ type Round = {
   number: number; deadlineAt: number | null; nextRoundAt: number | null; clipLength: number | null;
   track: Track | null; tracks?: Track[]; guessLimit: number; myGuesses: Guess[]; opponentGuessCount: number;
   opponents?: { id: string; guessCount: number; guesses?: Guess[] }[];
-  readyPlayerIds: string[]; winnerId: string | null; answerId?: string; songTiming?: SongTiming;
+  readyPlayerIds: string[]; winnerId: string | null; reason: string | null; answerId?: string; songTiming?: SongTiming;
 };
 type PlayerStats = {
   username: string | null; soloAccuracy: number | null; soloWinRate: number | null;
@@ -291,7 +292,7 @@ function MatchIntro({ roomCode, intro, players, selfId, settings, autoStartAt }:
     return { key: person.id, name: record?.username ?? playerName(person, t), isSelf: person.id === selfId, record };
   });
 
-  return <section className="matchup" data-multiplayer={players.length > 2 || undefined} aria-label={t('赛前对比')}>
+  return <section className="matchup stage-enter" data-multiplayer={players.length > 2 || undefined} aria-label={t('赛前对比')}>
     <ul className="room-settings" aria-label={t('房间设置')}>{settings.map(item => <li key={item}>{item}</li>)}</ul>
     <PlayerStatsTable players={comparison} />
     {autoStartAt !== null && intro.autoStartAt !== null && <div className="matchup-countdown">
@@ -429,6 +430,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const latestRoom = useRef<Room | null>(null);
   const clockSample = useRef<ClockSample>(null);
   const token = session.token;
+  const { play: playResultVoice, stop: stopResultVoice, blocked: resultVoiceBlocked, retry: retryResultVoice } = useResultVoice();
 
   const headers = useMemo(() => guestHeaders(accountId ? null : token), [accountId, token]);
   const player = useMemo(() => new ClipPlayer((url: string, { signal }: { signal: AbortSignal }) =>
@@ -458,6 +460,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     setStampCooling(false);
     setStampEndsAt(null);
     setAudioScope(null);
+    stopResultVoice();
     latestRoom.current = null;
     clockSample.current = null;
     setRoom(null);
@@ -465,7 +468,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     setAutoStartAt(null);
     setResultOpen(false);
     remember({ ...remembered.current, code: '', queue: null, queueStarted: null });
-  }, [abortStamp, remember, setAudioScope]);
+  }, [abortStamp, remember, setAudioScope, stopResultVoice]);
 
   const request = useCallback(async (name: string, data: object, signal?: AbortSignal) => {
     const sentAt = performance.now();
@@ -504,6 +507,14 @@ export default function Online({ characters, songs, published, nav, accountId, o
     setAudioScope(next.status === 'playing' && next.mode === 'song' && next.round
       ? `${next.selfId}:${next.code}:${next.round.number}` : null);
     latestRoom.current = next;
+    const sameRound = previous?.code === next.code && previous.selfId === next.selfId
+      && previous.round?.number === next.round?.number;
+    if (!sameRound) stopResultVoice();
+    if (sameRound && previous.status === 'playing' && next.status !== 'playing'
+      && next.round?.reason === 'correct' && next.round.winnerId
+      && next.players.some(player => player.id === next.selfId && !player.forfeited)) {
+      playResultVoice(next.round.winnerId === next.selfId ? 'success' : 'failure');
+    }
     setRoom(next);
     setQueueProgress(null);
     if (previous?.code !== next.code) {
@@ -541,7 +552,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     if (saved.code !== next.code || saved.queue) {
       remember({ ...saved, code: next.code, queue: null, queueStarted: null });
     }
-  }, [abortStamp, acceptStamps, remember, setAudioScope]);
+  }, [abortStamp, acceptStamps, playResultVoice, remember, setAudioScope, stopResultVoice]);
 
   const operate = useCallback(async (name: string, payload: object) => {
     if (action.current) return false;
@@ -959,7 +970,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     ? <CharacterAvatar entry={entry} size={size} /> : <BandGlyph band={entry.band as BandTheme} />);
 
   return (
-    <Page title={t('联机对战')} className={'online-page' + (playing ? ' game-page' : '') + fx.className} keyboard={keyboard && playing}
+    <Page title={t('联机对战')} className={'online-page' + (playing ? ' game-page' : '') + fx.className} keyboard={keyboard && playing} animate={false}
       icon={<Swords size={18} aria-hidden="true" />}
       nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock || waitingDock || betweenDock || undefined}
       actions={room && <>
@@ -974,7 +985,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
       {notice && <p className="notice" role="status">{t(notice)}</p>}
       {connecting && <p className="page-loading" role="status"><span><span className="spinner" aria-hidden="true" /> {t('正在重连…')}</span></p>}
       {setup && (
-        <div className="online-lobby">
+        <div className="online-lobby stage-enter">
           <header className="picker-intro">
             <h2>{t('开一局')}</h2>
           </header>
@@ -1032,7 +1043,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
         </div>
       )}
       {!room && session.queue && (
-        <section className="queue-card" aria-labelledby="queue-title">
+        <section className="queue-card stage-enter" aria-labelledby="queue-title">
           <div className="queue-pulse" aria-hidden="true"><Swords size={30} /></div>
           <h2 id="queue-title" role="status">{t(queueCapacity === 2 ? '正在匹配对手…' : '正在匹配玩家…')}</h2>
           <p className="queue-settings">
@@ -1059,7 +1070,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
       {room && intro && self && full && <MatchIntro roomCode={room.code} intro={intro} players={participants}
         selfId={self.id} settings={settingsLine} autoStartAt={autoStartAt} />}
       {room && waiting && !intro && (
-        <section className="room-card" aria-labelledby="room-title">
+        <section className="room-card stage-enter" aria-labelledby="room-title">
           <div className="room-code-block">
             <h2 id="room-title" className="room-label">{t('房间码')}</h2>
             <p className="room-code" aria-label={t('房间码 {code}', { code: room.code.split('').join(' ') })}>{room.code}</p>
@@ -1097,7 +1108,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
         </section>
       )}
       {room && activeRound && !waiting && (
-        <section className="match" aria-label={t('联机对局')}>
+        <section className="match stage-enter" aria-label={t('联机对局')}>
           <div className="scoreboard" data-multiplayer={capacity > 2 || undefined} data-player-count={capacity}
             role="group" aria-label={t('比分')}>
             {participants.map(person => {
@@ -1147,7 +1158,8 @@ export default function Online({ characters, songs, published, nav, accountId, o
             </section>
           )}
           {!playing && (
-            <section className="round-result" data-tone={outcome === '你赢了' ? 'win' : outcome === '平局' ? 'draw' : 'lose'}
+            <section className={phase === 'between' ? 'round-result stage-enter' : 'round-result'}
+              data-tone={outcome === '你赢了' ? 'win' : outcome === '平局' ? 'draw' : 'lose'}
               key={`${room.code}:${phase}:${activeRound.number}`} aria-label={t('本局结果')}>
               {answerMedia(answer, 'lg')}
               <div>
@@ -1155,6 +1167,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
                 <h2>{titleFor(answer, language)}</h2>
                 {answer && room.mode === 'song' && <p className="muted">{songAnswerDetails(answer, language).map(detail => detail.value).join(' · ')}</p>}
                 {phase === 'finished' && room.reason === 'forfeit' && <p className="muted">{t('有玩家离开了对局。')}</p>}
+                {!resultOpen && resultVoiceBlocked && <ResultVoiceButton onPlay={retryResultVoice} />}
               </div>
               {phase === 'finished' && <button type="button" className="btn btn-secondary" onClick={leave} disabled={busy}>
                 <DoorOpen size={16} aria-hidden="true" />{t('返回大厅')}
@@ -1183,7 +1196,8 @@ export default function Online({ characters, songs, published, nav, accountId, o
               ...(answer ? (room.mode === 'character' ? characterAnswerDetails(answer, language) : songAnswerDetails(answer, language)) : []),
             ]}
             onClose={() => setResultOpen(false)}
-            actions={<button type="button" className="btn btn-primary" onClick={() => setResultOpen(false)}>{t('查看各局复盘')}</button>} />
+            actions={<>{resultVoiceBlocked && <ResultVoiceButton onPlay={retryResultVoice} />}
+              <button type="button" className="btn btn-primary" onClick={() => setResultOpen(false)}>{t('查看各局复盘')}</button></>} />
         </section>
       )}
     </Page>

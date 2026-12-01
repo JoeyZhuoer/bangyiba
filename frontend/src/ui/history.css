@@ -25,6 +25,7 @@
 .history-result[data-outcome='loss'] { color: var(--danger); }
 .history-result[data-outcome='draw'] { color: var(--text-2); }
 .history-panel:focus { outline: none; }
+.history-data { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; }
 
 .history-detail-summary {
   display: grid;
