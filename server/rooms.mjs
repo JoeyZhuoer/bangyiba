@@ -94,9 +94,20 @@ export class OnlineStore {
     // Dependent writes run only for the exact revision and payload saved by this update.
     const saved = 'EXISTS (SELECT 1 FROM online_rooms WHERE code = ? AND revision = ? AND payload = ?)';
     const admission = change.add ? ' AND ' + UNCLAIMED_GUEST : '';
+    const { invitation } = change;
+    const inviteGuard = invitation ? `
+      AND json_extract(online_rooms.payload, '$.resultId') = ?
+      AND EXISTS (
+        SELECT 1 FROM room_invitations WHERE id = ? AND claim_token = ?
+          AND room_code = online_rooms.code AND room_id = ?
+          AND sender_id = ? AND recipient_id = ? AND expires_at > ? AND claim_expires_at > ?
+      )` : '';
+    const inviteParams = invitation ? [invitation.resultId, invitation.inviteId, invitation.claimToken,
+      invitation.resultId, invitation.inviterId.slice('account:'.length), change.add.slice('account:'.length), now, now] : [];
     const update = this.statement(
-      'UPDATE online_rooms SET revision = revision + 1, payload = ?, expires_at = ? WHERE code = ? AND revision = ? AND expires_at > ?' + admission,
-      payload, roomExpiry(room, now), room.code, previous.revision, now, ...(change.add ? [change.add] : []),
+      'UPDATE online_rooms SET revision = revision + 1, payload = ?, expires_at = ? WHERE code = ? AND revision = ? AND expires_at > ?'
+        + admission + inviteGuard,
+      payload, roomExpiry(room, now), room.code, previous.revision, now, ...(change.add ? [change.add] : []), ...inviteParams,
     );
     const statements = [update];
     if (change.add) {

@@ -9,6 +9,8 @@ import {
 } from './duel.mjs';
 import { guestHasClaim, guestIdFor } from './guest-results.mjs';
 import { COMPLETED_TTL, OnlineStore } from './rooms.mjs';
+import { presenceResponse } from './presence.mjs';
+import { socialResponse } from './social.mjs';
 import { soloResponse } from './solo.mjs';
 
 const PREFIX = '/api/online/';
@@ -224,10 +226,12 @@ async function create(store, playerId, body, catalog, now) {
   throw new ApiError('please_retry', 409);
 }
 
-async function join(store, playerId, code, now) {
+async function join(store, playerId, code, now, invitation) {
   await store.releaseExpiredMembership(playerId, now);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    const result = await store.read(code, now);
+    const result = await store.read(code, invitation ? Date.now() : now);
+    if (invitation && (!result || result.room.resultId !== invitation.resultId
+      || !isRoomMember(result.room, invitation.inviterId))) throw new ApiError('invite_unavailable', 409);
     if (!result) throw new ApiError('room_not_found', 404);
     const { room } = result;
     if (isRoomMember(room, playerId)) return present(room, playerId, result.expiresAt);
@@ -244,7 +248,9 @@ async function join(store, playerId, code, now) {
       : undefined;
     const next = { ...room, players, intro };
     try {
-      if (await store.save(result, next, now, { add: playerId })) return present(next, playerId);
+      const savedAt = invitation ? Date.now() : now;
+      const change = { add: playerId, invitation };
+      if (await store.save(result, next, savedAt, change)) return present(next, playerId);
     } catch (error) {
       if (!uniqueConflict(error)) throw error;
     }
@@ -435,11 +441,18 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const accountRoute = url.pathname.startsWith('/api/account/') || url.pathname === '/api/leaderboard';
+    const presenceRoute = url.pathname.startsWith('/api/presence/');
+    const socialRoute = url.pathname.startsWith('/api/social/');
     const soloRoute = url.pathname.startsWith('/api/solo/');
-    if (!accountRoute && !soloRoute && !url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
+    if (!accountRoute && !presenceRoute && !socialRoute && !soloRoute && !url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
     const action = url.pathname.slice(PREFIX.length);
     try {
       if (accountRoute) return await accountResponse(request, env.DB, readBody, env, ctx);
+      if (presenceRoute) return await presenceResponse(request, env.DB, readBody);
+      if (socialRoute) return await socialResponse(request, env.DB, readBody, {
+        joinRoom: (accountId, code, invitation) =>
+          join(new OnlineStore(env.DB), `account:${accountId}`, parseCode(code), Date.now(), invitation),
+      });
       if (soloRoute) {
         const account = await accountFor(request, env.DB);
         const guestId = account ? null : await guestIdFor(request);

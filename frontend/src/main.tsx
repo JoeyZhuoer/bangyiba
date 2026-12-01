@@ -2,6 +2,8 @@ import { Disc3, Gamepad2, History, Swords, Trophy, User, UserRound } from 'lucid
 import { lazy, Suspense, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
+import { PresenceBadge, usePresence } from './Presence';
+import { FriendsBadge, InviteToasts } from './Social';
 import Appearance, { initialBandTheme, saveBandTheme } from './Appearance';
 import BandArtwork, { type BandTheme, cardArt, CharacterAvatar } from './BandArtwork';
 import { INSTRUMENT_NAMES } from '../../dist/bands.mjs';
@@ -158,6 +160,7 @@ function App() {
   const catalogReady = (!needsCharacters || !!characters) && (!needsSongs || !!songAssets);
   const dataError = (needsCharacters && charactersFailed) || (needsSongs && songsFailed);
   const [account, setAccount] = useState<Account | null>();
+  const presence = usePresence(account === undefined ? undefined : account?.id ?? null);
   const [accountError, setAccountError] = useState(false);
   const [sessionCheck, setSessionCheck] = useState<{ account?: Account | null }>({});
   const [resultsRevision, setResultsRevision] = useState(0);
@@ -256,6 +259,8 @@ function App() {
 
   const accountLabel = account?.username ?? t('登录');
   const nav = <>
+    {account && <FriendsBadge key={account.id} accountId={account.id} />}
+    <PresenceBadge key={account?.id ?? 'guest'} snapshot={presence} />
     <a className="btn btn-ghost btn-sm account-link" href="#account" aria-label={t(account ? '我的账号' : '登录')} data-tip={accountLabel}>
       <UserRound size={16} aria-hidden="true" /><span className="btn-text">{accountLabel}</span>
     </a>
@@ -265,32 +270,39 @@ function App() {
   const loadPage = (page: ReactNode) => <Suspense fallback={<Page title={t('邦一把')} nav={nav}>
     <p className="page-loading" role="status">{t('正在加载页面…')}</p>
   </Page>}>{page}</Suspense>;
-  if (route.view === 'home') return <Home nav={nav} band={band} characters={catalog.characters} />;
-  if (route.view === 'leaderboard') return loadPage(<Leaderboard nav={nav} art={cardArt(band, 3)} revision={resultsRevision} />);
-  if (route.view === 'solo') return <SoloModeMenu nav={nav} band={band} />;
-  if (account === undefined) return <Page title={t('邦一把')} nav={nav}>
-    {accountError ? <p className="notice" role="alert">{t('无法加载登录状态。')}
-      <button className="btn btn-secondary btn-sm" type="button" onClick={retrySession}>{t('重试')}</button>
-    </p> : <p className="page-loading" role="status">{t('正在加载登录状态…')}</p>}
-  </Page>;
-  if (route.view === 'account') return loadPage(<AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />);
-  if (route.view === 'history') return loadPage(<HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav}
-    target={route.historyTarget} revision={resultsRevision} />);
-  if (!catalogReady) return <Page title={t('邦一把')} nav={nav}>
-    <p className="page-loading" role="status">{t(dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…')}</p>
-  </Page>;
+  function renderPage() {
+    if (route.view === 'home') return <Home nav={nav} band={band} characters={catalog.characters} />;
+    if (route.view === 'leaderboard') return loadPage(<Leaderboard nav={nav} art={cardArt(band, 3)} revision={resultsRevision} />);
+    if (route.view === 'solo') return <SoloModeMenu nav={nav} band={band} />;
+    if (account === undefined) return <Page title={t('邦一把')} nav={nav}>
+      {accountError ? <p className="notice" role="alert">{t('无法加载登录状态。')}
+        <button className="btn btn-secondary btn-sm" type="button" onClick={retrySession}>{t('重试')}</button>
+      </p> : <p className="page-loading" role="status">{t('正在加载登录状态…')}</p>}
+    </Page>;
+    if (route.view === 'account') return loadPage(<AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />);
+    if (route.view === 'history') return loadPage(<HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav}
+      target={route.historyTarget} revision={resultsRevision} />);
+    if (!catalogReady) return <Page title={t('邦一把')} nav={nav}>
+      <p className="page-loading" role="status">{t(dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…')}</p>
+    </Page>;
 
-  const identity = account?.id ?? 'guest';
-  if (route.view === 'online') return loadPage(<Online key={identity} {...catalog} accountId={account?.id} nav={nav} />);
-  if (pickerView && !activePool) return loadPage(<PoolLobby key={pickerView} mode={pickerView} nav={nav}
-    countEntries={id => poolCount(catalog, pickerView, id)} characters={catalog.characters}
-    initialPool={pickerView === 'character' ? previousCharacterPool(catalog.characters) : 'all'}
-    difficulty={difficulty} onDifficultyChange={next => {
-      history.replaceState(history.state, '', songHash(next));
-      setRoute({ view: 'song', difficulty: next });
-    }} />);
-  return loadPage(<Solo key={`${identity}/${route.view}/${activePool ?? ''}/${route.difficulty ?? ''}`} {...catalog} account={account ?? null}
-    nav={nav} view={route.view} pool={activePool} difficulty={difficulty} />);
+    const identity = account?.id ?? 'guest';
+    if (route.view === 'online') return loadPage(<Online key={identity} {...catalog} accountId={account?.id} nav={nav} />);
+    if (pickerView && !activePool) return loadPage(<PoolLobby key={pickerView} mode={pickerView} nav={nav}
+      countEntries={id => poolCount(catalog, pickerView, id)} characters={catalog.characters}
+      initialPool={pickerView === 'character' ? previousCharacterPool(catalog.characters) : 'all'}
+      difficulty={difficulty} onDifficultyChange={next => {
+        history.replaceState(history.state, '', songHash(next));
+        setRoute({ view: 'song', difficulty: next });
+      }} />);
+    return loadPage(<Solo key={`${identity}/${route.view}/${activePool ?? ''}/${route.difficulty ?? ''}`} {...catalog} account={account ?? null}
+      nav={nav} view={route.view} pool={activePool} difficulty={difficulty} />);
+  }
+
+  return <>
+    {renderPage()}
+    {account && <InviteToasts key={account.id} accountId={account.id} />}
+  </>;
 }
 
 createRoot(document.getElementById('root')!).render(<LanguageProvider><App /></LanguageProvider>);

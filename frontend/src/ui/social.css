@@ -1,0 +1,66 @@
+.friends-dialog .dialog-body { gap: var(--sp-4); }
+.social-search {
+  display: grid;
+  align-items: center;
+  position: relative;
+}
+.social-search svg { position: absolute; inset-inline-start: var(--sp-3); color: var(--text-2); pointer-events: none; }
+.social-search .input { padding-inline-start: 2.5rem; }
+.social-group { display: grid; gap: var(--sp-2); min-width: 0; }
+.social-group h3 { color: var(--text-2); font-size: var(--fs-sm); }
+.social-list {
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--line);
+  list-style: none;
+}
+.social-person {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding-block: var(--sp-2);
+}
+.social-person + .social-person { border-block-start: 1px solid var(--line); }
+.social-username { min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.social-actions { display: flex; flex: none; flex-wrap: wrap; gap: var(--sp-1); }
+.social-state { color: var(--text-2); font-size: var(--fs-sm); }
+.social-online { display: inline-flex; gap: var(--sp-2); align-items: center; }
+.social-online::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+}
+.social-online[data-online]::before { background: var(--success); }
+.social-error { color: var(--warn); font-size: var(--fs-sm); }
+.social-failure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+
+.social-toasts {
+  position: fixed;
+  z-index: 160;
+  inset-block-start: calc(3.75rem + env(safe-area-inset-top));
+  inset-inline-end: max(var(--sp-3), env(safe-area-inset-right));
+  display: grid;
+  gap: var(--sp-2);
+  width: min(21rem, calc(100% - var(--sp-3) * 2));
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 4.75rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1px;
+}
+.social-toast {
+  display: flex;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.social-toast > svg { flex: none; margin-block-start: 0.125rem; color: var(--accent-text); }
+.social-toast-content { display: grid; gap: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
+.social-toast-content > p:first-child { font-weight: 650; }

@@ -1,0 +1,36 @@
+.room-friends-dialog { width: min(25rem, calc(100% - 2rem)); }
+.room-friends-dialog .dialog-body { gap: var(--sp-3); }
+.room-friends-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.room-friends-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-block: var(--sp-2);
+}
+.room-friends-list li + li { border-block-start: 1px solid var(--line); }
+.room-friends-list li > .btn { flex: none; }
+.room-friends-name { min-width: 0; overflow-wrap: anywhere; }
+.room-friends-online {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+.room-friends-online i { width: .45rem; height: .45rem; border-radius: 50%; background: var(--line-strong); }
+.room-friends-online[data-online='true'] i { background: var(--success); }
+.room-friends-message { display: grid; justify-items: start; gap: var(--sp-2); }
+.post-match-friends {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}

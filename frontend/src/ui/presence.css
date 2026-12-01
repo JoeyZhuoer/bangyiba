@@ -1,0 +1,53 @@
+.presence-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h-sm);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.presence-badge-static { padding-inline: var(--sp-3); font-weight: 650; }
+.presence-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: var(--r-pill);
+  background: var(--success);
+}
+.presence-compact { display: none; }
+
+.presence-total {
+  margin-inline-start: var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.presence-users {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.presence-users li {
+  display: grid;
+  gap: var(--sp-1);
+  padding-block: var(--sp-3);
+  overflow-wrap: anywhere;
+}
+.presence-users li:first-child { padding-block-start: 0; }
+.presence-users li:last-child { padding-block-end: 0; }
+.presence-users li + li { border-block-start: 1px solid var(--line); }
+.presence-users li > span { font-weight: 650; }
+.presence-users code { color: var(--text-2); font-size: var(--fs-xs); }
+.presence-message { color: var(--text-2); }
+.presence-message .btn { margin-block-start: var(--sp-3); }
+
+@media (max-width: 480px) {
+  .presence-badge { gap: var(--sp-1); }
+  .presence-badge-static { padding-inline: var(--sp-2); }
+  .presence-full { display: none; }
+  .presence-compact { display: inline; }
+}

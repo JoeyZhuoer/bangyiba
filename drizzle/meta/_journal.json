@@ -8,6 +8,8 @@
     { "idx": 3, "version": "6", "when": 1795860000002, "tag": "0003_oauth", "breakpoints": true },
     { "idx": 4, "version": "6", "when": 1795860000003, "tag": "0004_email_accounts", "breakpoints": true },
     { "idx": 5, "version": "6", "when": 1795860000004, "tag": "0005_game_result_details", "breakpoints": true },
-    { "idx": 6, "version": "6", "when": 1795860000005, "tag": "0006_guest_results", "breakpoints": true }
+    { "idx": 6, "version": "6", "when": 1795860000005, "tag": "0006_guest_results", "breakpoints": true },
+    { "idx": 7, "version": "6", "when": 1795860000006, "tag": "0007_presence", "breakpoints": true },
+    { "idx": 8, "version": "6", "when": 1795860000007, "tag": "0008_social", "breakpoints": true }
   ]
 }

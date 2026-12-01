@@ -26,6 +26,7 @@ import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type Cha
 import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS, type SongFeedback } from './songClues';
 import { SONG_DIFFICULTY_LABELS } from './songDifficulty';
 import { sitePath } from './sitePath';
+import { InviteFriendButton, PostMatchFriends } from './SocialRoomActions';
 import type { Entry, QuizCatalog, QuizMode as Mode, SongDifficulty, Track } from './types';
 import { ClipPlayer, TRACKS } from '../../dist/audio.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount, SONG_POOLS, songPoolEntries } from '../../dist/song-pools.mjs';
@@ -587,7 +588,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
     inviteRead.current = true;
     const code = new URLSearchParams(location.search).get('room')?.trim().toUpperCase() ?? '';
     const stored = remembered.current;
-    if (ROOM_CODE.test(code) && !stored.code && !stored.queue) {
+    if (ROOM_CODE.test(code) && (code !== stored.code || stored.queue)) {
       setCodeInput(code);
       void operate('join', { code });
     }
@@ -1030,6 +1031,7 @@ export default function Online({ characters, songs, published, nav, accountId }:
                 url.hash = 'online';
                 void copy(url.href, '已复制邀请链接。');
               }}><Link2 size={15} aria-hidden="true" />{t('复制邀请链接')}</button>
+              {accountId && !full && <InviteFriendButton key={room.code} roomCode={room.code} />}
             </div>
           </div>
           <ul className="room-settings" aria-label={t('房间设置')}>{settingsLine.map(item => <li key={item}>{item}</li>)}</ul>
@@ -1117,6 +1119,9 @@ export default function Online({ characters, songs, published, nav, accountId }:
               </button>}
             </section>
           )}
+          {phase === 'finished' && accountId && <PostMatchFriends key={room.code} players={participants
+            .filter(person => person.id !== room.selfId)
+            .map(person => ({ id: person.id, name: playerName(person, t) }))} />}
           {phase === 'finished' && room.history.length ? (
             <Replay key={room.code} room={room} entries={entriesById} />
           ) : guesses.length > 0 && (
