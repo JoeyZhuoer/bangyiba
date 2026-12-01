@@ -187,48 +187,68 @@ test('signed-in song difficulties draw playable songs and resume separately in t
   assert.equal(roundOf(await post('start', settings)).id, legacy.id);
 });
 
-test('guest solo song recency is scoped to one pool and difficulty and permits later repeats', async t => {
-  let pick = 0;
-  t.mock.method(crypto, 'getRandomValues', values => values.fill(pick));
+test('guest solo song rounds exclude the last five draws separately by pool and difficulty', async t => {
+  t.mock.method(crypto, 'getRandomValues', values => values.fill(0));
+  const songIds = Array.from({ length: 7 }, (_, index) => 'mygo-' + (index + 1));
   const { post } = await fixture(t, {
     ...catalog,
-    song: [
-      { id: 'mygo-first', band: 'mygo' },
-      { id: 'mygo-second', band: 'mygo' },
-      { id: 'mygo-third', band: 'mygo' },
-      { id: 'mygo-fourth', band: 'mygo' },
-      { id: 'roselia-only', band: 'roselia' },
-    ],
-    published: Object.fromEntries(['mygo-first', 'mygo-second', 'mygo-third', 'mygo-fourth', 'roselia-only'].map(
-      id => [id, { drums: './audio/catalog/' + id + '-drums.webm' }],
-    )),
+    song: songIds.map(id => ({ id, band: 'mygo' })),
+    published: Object.fromEntries(songIds.map(id => [id, { drums: './audio/catalog/' + id + '-drums.webm' }])),
   });
   const guest = { id: randomUUID(), guest: true };
-  const settings = { mode: 'song', difficulty: 'veteran' };
-  const start = (pool, difficulty = 'veteran') => post('start', { ...settings, pool, difficulty }, guest).then(roundOf);
+  const start = settings => post('start', { ...settings, mode: 'song' }, guest).then(roundOf);
   const reveal = round => post('reveal', { roundId: round.id }, guest).then(roundOf);
-  const advance = (round, pool = 'mygo') => post('start', {
+
+  for (const difficulty of ['veteran', 'normal']) {
+    const settings = { pool: 'mygo', difficulty };
+    const first = await start(settings);
+    assert.equal(first.answerId, null);
+    let settled = await reveal(first);
+    assert.equal(settled.answerId, songIds[0]);
+    const answers = [settled.answerId];
+
+    for (let index = 1; index <= 7; index += 1) {
+      const advance = { ...settings, newRound: true, previousRoundId: settled.id };
+      const [next, duplicate] = await Promise.all([start(advance), start(advance)]);
+      assert.deepEqual(next, duplicate);
+      assert.notEqual(next.id, settled.id);
+      assert.equal(next.answerId, null);
+      assert.deepEqual(await start(settings), next);
+      settled = await reveal(next);
+      assert.ok(!answers.slice(-5).includes(settled.answerId), difficulty + ' draw ' + (index + 1));
+      answers.push(settled.answerId);
+    }
+
+    // With a fixed draw, the first song becomes eligible again as soon as five others pass.
+    assert.equal(answers[6], answers[0]);
+  }
+
+  const otherPool = await start({ pool: 'all', difficulty: 'veteran' });
+  assert.equal((await reveal(otherPool)).answerId, songIds[0]);
+});
+
+test('a small solo song pool rotates by the longest gap when five new songs are unavailable', async t => {
+  t.mock.method(crypto, 'getRandomValues', values => values.fill(0));
+  const songs = Array.from({ length: 5 }, (_, index) => ({ id: 'short-pool-' + index, band: 'mygo' }));
+  const single = { id: 'one-song', band: 'roselia' };
+  const { post } = await fixture(t, {
+    ...catalog,
+    song: [...songs, single],
+    published: Object.fromEntries([...songs, single].map(({ id }) => [id, { drums: './audio/catalog/' + id + '-drums.webm' }])),
+  });
+  const settings = { mode: 'song', pool: 'mygo', difficulty: 'normal' };
+  const reveal = round => post('reveal', { roundId: round.id }).then(roundOf);
+  const next = (round, pool = settings.pool) => post('start', {
     ...settings, pool, newRound: true, previousRoundId: round.id,
-  }, guest).then(roundOf);
+  }).then(roundOf);
 
-  const first = await start('mygo');
-  assert.equal(first.answerId, null);
-  assert.equal((await reveal(first)).answerId, 'mygo-first');
-  const [second, duplicate] = await Promise.all([advance(first), advance(first)]);
-  assert.deepEqual(second, duplicate);
-  assert.equal((await reveal(second)).answerId, 'mygo-second');
-  assert.equal((await reveal(await start('all'))).answerId, 'mygo-first');
-  assert.equal((await reveal(await start('mygo', 'normal'))).answerId, 'mygo-first');
-
-  // The same pool resumes its existing round. The draw would favor the first track without the recent-song penalty.
-  assert.equal((await start('mygo')).id, second.id);
-  pick = Math.floor(0.2 * 2 ** 32);
-  const third = await advance(second);
-  assert.equal((await reveal(third)).answerId, 'mygo-third');
-  pick = 0;
-  assert.equal((await reveal(await advance(third))).answerId, 'mygo-first');
-
-  const only = await start('roselia');
-  assert.equal((await reveal(only)).answerId, 'roselia-only');
-  assert.equal((await reveal(await advance(only, 'roselia'))).answerId, 'roselia-only');
+  let current = await post('start', settings).then(roundOf);
+  for (let index = 0; index < 10; index += 1) {
+    current = await reveal(current);
+    assert.equal(current.answerId, songs[index % songs.length].id);
+    if (index < 9) current = await next(current);
+  }
+  const one = await post('start', { ...settings, pool: 'roselia' }).then(roundOf);
+  assert.equal((await reveal(one)).answerId, single.id);
+  assert.equal((await reveal(await next(one, 'roselia'))).answerId, single.id);
 });
