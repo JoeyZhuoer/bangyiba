@@ -410,7 +410,7 @@ function setDuelAction(action, duel, body, opts) {
   return next;
 }
 
-async function sendStamp(store, body, playerId) {
+async function sendStamp(store, body, playerId, username) {
   const code = parseCode(body.code);
   const { stampId } = body;
   if (typeof stampId !== 'string' || !STAMP_IDS.has(stampId)) throw new ApiError('invalid_stamp');
@@ -430,7 +430,10 @@ async function sendStamp(store, body, playerId) {
     if (cooling.length >= STAMP_LIMIT || cooling.some(stamp => stamp.from === playerId)) {
       throw new ApiError('stamp_cooldown', 429);
     }
-    const stamp = { id: (room.stampSeq ?? 0) + 1, from: playerId, stampId, at: now };
+    const stamp = {
+      id: (room.stampSeq ?? 0) + 1, from: playerId, stampId, at: now,
+      ...(username && { username }),
+    };
     const next = { ...room, stampSeq: stamp.id, stamps: [...recent, stamp].slice(-STAMP_LIMIT) };
     if (await store.saveStamp(previous, next, now)) return { stamp };
   }
@@ -542,7 +545,7 @@ export default {
       const playerId = account ? `account:${account.id}` : await guestIdFor(request);
       if (!playerId) throw new ApiError('unauthorized', 401);
       const store = new OnlineStore(env.DB);
-      if (action === 'stamp') return json(await sendStamp(store, await readBody(request), playerId));
+      if (action === 'stamp') return json(await sendStamp(store, await readBody(request), playerId, account?.username));
       const now = Date.now();
       if (action === 'queue-offers') return json(await listQueueOffers(store, playerId, now));
       const catalog = await catalogFor(env, url);

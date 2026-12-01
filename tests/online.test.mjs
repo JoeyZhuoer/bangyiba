@@ -1481,7 +1481,7 @@ test('stamps reach both players without changing the match and respect validatio
   roomOf(await action('join', bob, { code }));
   const assets = env.ASSETS;
   env.ASSETS = { fetch: () => assert.fail('Stamps must not load the song catalog') };
-  const sent = await send(alice, 'yay');
+  const sent = await action('stamp', alice, { code, stampId: 'yay', username: 'SpoofedName' });
   assert.deepEqual(sent, {
     status: 200, body: { stamp: { id: 1, from: waiting.selfId, stampId: 'yay', at: testStart } },
   });
@@ -1537,11 +1537,12 @@ test('four-player stamps survive concurrent gameplay and preserve expiry, accoun
   const miss = characterRoster.find(entry => entry.id !== target).id;
   const round = { code, roundNumber: 1 };
   const [stamp, guess, left] = await Promise.all([
-    host.action('stamp', { code, stampId: 'go' }),
+    host.action('stamp', { code, stampId: 'go', username: 'SpoofedName' }),
     action('guess', second, { ...round, guessId: miss }),
     action('leave', departing, { code }),
   ]);
   assert.equal(stamp.status, 200);
+  assert.equal(stamp.body.stamp.username, host.account.username);
   assert.equal(guess.status, 200);
   assert.deepEqual(left, { status: 200, body: { left: true } });
   const active = roomOf(await action('room', second, { code }));

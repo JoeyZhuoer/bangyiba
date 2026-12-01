@@ -6,7 +6,7 @@ import { useI18n, type Language, type Messages } from '../i18n';
 import type { Entry } from '../types';
 import ModalPortal from './ModalPortal';
 
-export type StampEvent = { id: number; from: string; stampId: string; at: number };
+export type StampEvent = { id: number; from: string; stampId: string; at: number; username?: string };
 type Bubble = StampEvent & { side: 'self' | 'other'; shownAt: number };
 const GAME_STAMPS = new Map(STAMPS.map(stamp => [stamp.id, stamp]));
 const OLD_STAMPS = new Map(LEGACY_STAMPS.map(stamp => [stamp.id, stamp]));
@@ -191,7 +191,7 @@ export function StampPicker({ characters, onSend, cooling }: {
   </>;
 }
 
-/** 收到的表情在发送者一侧弹出几秒，读屏会播报“对手：好耶！”。 */
+/** 收到的表情在发送者一侧弹出几秒，读屏会播报发送者和表情文字。 */
 export function StampFeed({ bubbles, characters, onDone, players }: {
   bubbles: readonly Bubble[];
   characters: ReadonlyMap<string, Entry>;
@@ -208,7 +208,8 @@ export function StampFeed({ bubbles, characters, onDone, players }: {
       <div className="stamp-feed" aria-live="polite">
         {bubbles.map(bubble => {
           const gameStamp = GAME_STAMPS.get(bubble.stampId);
-          const sender = bubble.side === 'self' ? t('你') : players.find(player => player.id === bubble.from)?.name ?? t('对手');
+          const sender = bubble.username
+            ?? (bubble.side === 'self' ? t('你') : players.find(player => player.id === bubble.from)?.name ?? t('对手'));
           return (
             <div key={bubble.id} className="stamp-bubble" data-side={bubble.side}>
               <span className="stamp-bubble-who">{sender}</span>
