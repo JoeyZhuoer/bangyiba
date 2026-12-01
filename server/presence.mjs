@@ -1,6 +1,8 @@
 import { accountFor, isSameOriginMutation } from './accounts.mjs';
 import { guestIdFor } from './guest-results.mjs';
 import { DEFAULT_PLAYER_COUNT, gameSettings, queueSettings } from './match-settings.mjs';
+import { isSongDifficulty } from '../dist/song-difficulty.mjs';
+import { normalizeCharacterPool, normalizeSongPool } from '../dist/song-pools.mjs';
 
 const BROWSER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PRESENCE_MS = 120_000;
@@ -18,24 +20,42 @@ async function browserHash(browserId) {
   return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+function soloSettings(value) {
+  if (!value || typeof value !== 'object' || typeof value.pool !== 'string') return null;
+  const { mode, pool, difficulty } = value;
+  if (mode === 'character') {
+    const normalized = normalizeCharacterPool(pool);
+    return normalized && { mode, pool: normalized };
+  }
+  if (mode === 'song' && isSongDifficulty(difficulty)) {
+    const normalized = normalizeSongPool(pool);
+    return normalized && { mode, pool: normalized, difficulty };
+  }
+  return null;
+}
+
 async function heartbeat(request, db, readBody) {
   if (!isSameOriginMutation(request)) return json({ error: 'invalid_origin' }, 403);
   const now = Date.now();
-  const { browserId } = await readBody(request);
+  const { browserId, solo } = await readBody(request);
   if (typeof browserId !== 'string' || !BROWSER_ID.test(browserId)) {
     return json({ error: 'invalid_browser_id' }, 400);
   }
+
+  const activity = soloSettings(solo);
+  if (solo != null && !activity) return json({ error: 'invalid_activity' }, 400);
 
   const [hash, account] = await Promise.all([browserHash(browserId), accountFor(request, db)]);
   const accountId = account?.id ?? null;
   const guestId = account ? null : await guestIdFor(request);
   const [, , snapshot] = await db.batch([
     db.prepare(`
-      INSERT INTO online_presence (browser_id_hash, account_id, guest_id, expires_at) VALUES (?, ?, ?, ?)
+      INSERT INTO online_presence (browser_id_hash, account_id, guest_id, expires_at, solo_activity) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (browser_id_hash) DO UPDATE SET
-        account_id = excluded.account_id, guest_id = excluded.guest_id, expires_at = excluded.expires_at
+        account_id = excluded.account_id, guest_id = excluded.guest_id,
+        expires_at = excluded.expires_at, solo_activity = excluded.solo_activity
       WHERE excluded.expires_at >= online_presence.expires_at
-    `).bind(hash, accountId, guestId, now + PRESENCE_MS),
+    `).bind(hash, accountId, guestId, now + PRESENCE_MS, activity ? JSON.stringify(activity) : null),
     db.prepare(`
       DELETE FROM online_presence WHERE browser_id_hash IN (
         SELECT browser_id_hash FROM online_presence WHERE expires_at <= ? ORDER BY expires_at LIMIT ?
@@ -61,7 +81,9 @@ function userActivity(row) {
     return { id, username, status: 'playing', settings };
   }
   const queued = queueSettings(row.match_key);
-  return { id, username, status: queued ? 'matching' : 'browsing', settings: queued };
+  if (queued) return { id, username, status: 'matching', settings: queued };
+  if (row.solo_activity) return { id, username, status: 'solo', settings: JSON.parse(row.solo_activity) };
+  return { id, username, status: 'browsing', settings: null };
 }
 
 async function onlineUsers(request, db) {
@@ -72,15 +94,21 @@ async function onlineUsers(request, db) {
 
   const now = Date.now();
   const { results } = await db.prepare(`
-    WITH active AS (SELECT browser_id_hash, account_id, guest_id FROM online_presence WHERE expires_at > ?),
-    identities AS (
-      SELECT DISTINCT a.id, a.username, 'account:' || a.id AS player_id
-        FROM active p JOIN accounts a ON a.id = p.account_id
+    WITH active AS (
+      SELECT browser_id_hash, account_id, guest_id, solo_activity,
+        ROW_NUMBER() OVER (
+          PARTITION BY coalesce(account_id, browser_id_hash)
+          ORDER BY solo_activity IS NOT NULL DESC, expires_at DESC, browser_id_hash
+        ) AS account_rank
+      FROM online_presence WHERE expires_at > ?
+    ), identities AS (
+      SELECT a.id, a.username, 'account:' || a.id AS player_id, p.solo_activity
+        FROM active p JOIN accounts a ON a.id = p.account_id WHERE p.account_rank = 1
       UNION ALL
-      SELECT 'guest:' || p.browser_id_hash, NULL AS username, p.guest_id
+      SELECT 'guest:' || p.browser_id_hash, NULL, p.guest_id, p.solo_activity
         FROM active p WHERE p.account_id IS NULL
     )
-    SELECT i.id, i.username, q.match_key,
+    SELECT i.id, i.username, i.solo_activity, q.match_key,
       json_extract(r.payload, '$.mode') AS room_mode,
       json_extract(r.payload, '$.bestOf') AS room_best_of,
       json_extract(r.payload, '$.pool') AS room_pool,

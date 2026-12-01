@@ -22,6 +22,7 @@ const messages: Messages = {
   '匹配中': ['マッチング中', 'Matchmaking'],
   '房间中': ['ルームで待機中', 'In Lobby'],
   '对局中': ['対戦中', 'In Match'],
+  '单人游戏中': ['ソロプレイ中', 'Playing Solo'],
   '{count} 人': ['{count}人', '{count} players'],
   '{joined}/{count} 人': ['{joined}/{count}人', '{joined}/{count} players'],
 };
@@ -31,6 +32,7 @@ const ACTIVITY_LABELS = {
   matching: '匹配中',
   waiting: '房间中',
   playing: '对局中',
+  solo: '单人游戏中',
 } as const;
 
 type Identity = string | null | undefined;
@@ -44,7 +46,11 @@ type ActivitySettings = {
   difficulty?: SongDifficulty;
   joined?: number;
 };
-type OnlineUser = { id: string; username: string | null; status?: Activity; settings?: ActivitySettings | null };
+export type SoloActivity = { mode: 'character'; pool: string }
+  | { mode: 'song'; pool: string; difficulty: SongDifficulty };
+type OnlineUser = {
+  id: string; username: string | null; status?: Activity; settings?: ActivitySettings | SoloActivity | null;
+};
 type Roster =
   | { phase: 'loading' | 'error' }
   | { phase: 'ready'; online: number; users: OnlineUser[] };
@@ -74,7 +80,7 @@ function ensureBrowserId(signal: AbortSignal) {
     : readBrowserId();
 }
 
-function pollWhileVisible(interval: number, poll: (signal: AbortSignal) => Promise<void>) {
+function pollWhileVisible(interval: number, poll: (signal: AbortSignal) => Promise<void>, refreshOnFocus = false) {
   let request: AbortController | undefined;
   function refresh() {
     request?.abort();
@@ -85,10 +91,12 @@ function pollWhileVisible(interval: number, poll: (signal: AbortSignal) => Promi
   refresh();
   const timer = window.setInterval(refresh, interval);
   document.addEventListener('visibilitychange', refresh);
+  if (refreshOnFocus) window.addEventListener('focus', refresh);
   return () => {
     request?.abort();
     window.clearInterval(timer);
     document.removeEventListener('visibilitychange', refresh);
+    if (refreshOnFocus) window.removeEventListener('focus', refresh);
   };
 }
 
@@ -96,10 +104,10 @@ function validCount(count: unknown): count is number {
   return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0;
 }
 
-export function usePresence(identity: Identity) {
+export function usePresence(identity: Identity, solo: SoloActivity | null) {
   const [current, setCurrent] = useState<{ identity: Identity; snapshot: PresenceSnapshot } | null>(null);
+  useEffect(() => { setCurrent(null); }, [identity]);
   useEffect(() => {
-    setCurrent(null);
     if (identity === undefined) return;
 
     return pollWhileVisible(HEARTBEAT_MS, async signal => {
@@ -111,7 +119,7 @@ export function usePresence(identity: Identity) {
           credentials: 'same-origin',
           cache: 'no-store',
           headers: { 'Content-Type': 'application/json', ...guestHeaders(identity === null ? ensureGuestToken() : null) },
-          body: JSON.stringify({ browserId }),
+          body: JSON.stringify({ browserId, solo }),
           signal,
         });
         if (!response.ok) throw new Error('Presence heartbeat failed');
@@ -121,8 +129,8 @@ export function usePresence(identity: Identity) {
       } catch {
         if (!signal.aborted) setCurrent(null);
       }
-    });
-  }, [identity]);
+    }, true);
+  }, [identity, solo]);
   return current?.identity === identity ? current?.snapshot ?? null : null;
 }
 
@@ -209,12 +217,14 @@ function PresenceDirectory({ online }: { online: number }) {
           {roster.users.map(({ id, username, status = 'browsing', settings }) => {
             const details = settings && [
               t(settings.mode === 'song' ? '分轨猜曲' : '猜角色'),
-              `BO${settings.bestOf}`,
-              settings.joined === undefined
-                ? t('{count} 人', { count: settings.playerCount })
-                : t('{joined}/{count} 人', { joined: settings.joined, count: settings.playerCount }),
+              ...('bestOf' in settings ? [
+                `BO${settings.bestOf}`,
+                settings.joined === undefined
+                  ? t('{count} 人', { count: settings.playerCount })
+                  : t('{joined}/{count} 人', { joined: settings.joined, count: settings.playerCount }),
+              ] : []),
               localPoolName(settings.pool, settings.mode, language),
-              settings.difficulty && t(SONG_DIFFICULTY_LABELS[settings.difficulty]),
+              'difficulty' in settings && settings.difficulty && t(SONG_DIFFICULTY_LABELS[settings.difficulty]),
             ].filter(Boolean).join(' · ');
             return <li key={id}>
               <div className="presence-user-heading">

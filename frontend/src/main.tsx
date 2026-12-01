@@ -2,7 +2,7 @@ import { Disc3, Gamepad2, History, Swords, Trophy, User, UserRound } from 'lucid
 import { lazy, Suspense, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
-import { PresenceBadge, usePresence } from './Presence';
+import { PresenceBadge, usePresence, type SoloActivity } from './Presence';
 import { FriendsBadge, InviteToasts } from './Social';
 import Appearance, { initialBandTheme, saveBandTheme } from './Appearance';
 import BandArtwork, { type BandTheme, cardArt, CharacterAvatar } from './BandArtwork';
@@ -158,7 +158,6 @@ function App() {
   const catalogReady = (!needsCharacters || !!characters) && (!needsSongs || !!songAssets);
   const dataError = (needsCharacters && charactersFailed) || (needsSongs && songsFailed);
   const [account, setAccount] = useState<Account | null>();
-  const presence = usePresence(account === undefined ? undefined : account?.id ?? null);
   const [inRoom, setInRoom] = useState(false);
   const [accountError, setAccountError] = useState(false);
   const [sessionCheck, setSessionCheck] = useState<{ account?: Account | null }>({});
@@ -244,6 +243,13 @@ function App() {
   const normalizedPool = normalizedRoutePool(pickerView, route.pool);
   const activePool = pickerView && normalizedPool && catalogReady && poolCount(catalog, pickerView, normalizedPool) > 0
     ? normalizedPool : undefined;
+  const soloActivity = useMemo<SoloActivity | null>(() => {
+    if (!activePool || !pickerView) return null;
+    return pickerView === 'song'
+      ? { mode: 'song', pool: activePool, difficulty }
+      : { mode: 'character', pool: activePool };
+  }, [activePool, pickerView, difficulty]);
+  const presence = usePresence(account === undefined ? undefined : account?.id ?? null, soloActivity);
 
   useEffect(() => {
     const current = routeFromLocation();

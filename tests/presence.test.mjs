@@ -59,8 +59,8 @@ async function fixture(t) {
   return { db, call, register, bindAdmin };
 }
 
-async function beat(call, browserId, cookie, online, canViewUsers = false, guestToken) {
-  const response = await call('presence/heartbeat', { body: { browserId }, cookie, guestToken });
+async function beat(call, browserId, cookie, online, canViewUsers = false, guestToken, solo) {
+  const response = await call('presence/heartbeat', { body: { browserId, solo }, cookie, guestToken });
   assert.equal(response.status, 200, JSON.stringify(response.data));
   assert.deepEqual(response.data, { online, canViewUsers });
 }
@@ -233,4 +233,68 @@ test('admin presence reads live room and matching settings for guests and accoun
   await beat(call, guestBrowser, host.cookie, 2, false, guestToken);
   assert.equal(await db.prepare('SELECT COUNT(*) AS linked FROM online_presence WHERE guest_id = ?')
     .bind(guestPlayerId).first('linked'), 0);
+});
+
+test('admin presence reports current solo play for accounts and guests and prioritizes online activity', async t => {
+  const { call, register, bindAdmin } = await fixture(t);
+  const admin = await register('木头', 'solo-presence-admin@example.test');
+  const player = await register('SoloPlayer', 'solo-presence-player@example.test');
+  await bindAdmin(admin.account);
+  await beat(call, randomUUID(), admin.cookie, 1, true);
+  const browser = randomUUID();
+  const guestBrowser = randomUUID();
+  const guestToken = randomUUID();
+  const song = { mode: 'song', pool: 'roselia+mygo', difficulty: 'normal' };
+  const character = { mode: 'character', pool: 'all' };
+  await beat(call, browser, player.cookie, 2, false, undefined, {
+    ...song, pool: 'mygo+roselia', answerId: 'never-include-the-answer',
+  });
+  await beat(call, randomUUID(), player.cookie, 2);
+  await beat(call, guestBrowser, undefined, 3, false, guestToken, character);
+
+  async function roster() {
+    const response = await call('presence/users', { cookie: admin.cookie });
+    assert.equal(response.status, 200);
+    assert.equal(response.data.online, 3);
+    return {
+      account: response.data.users.find(user => user.id === player.account.id),
+      guest: response.data.users.find(user => user.username === null),
+    };
+  }
+
+  const initial = await roster();
+  const guest = { id: initial.guest.id, username: null };
+  assert.deepEqual(initial, {
+    account: { ...player.account, status: 'solo', settings: song },
+    guest: { ...guest, status: 'solo', settings: character },
+  });
+  const invalid = await call('presence/heartbeat', { cookie: player.cookie, body: {
+    browserId: browser, solo: { ...song, difficulty: 'expert' },
+  } });
+  assert.deepEqual(invalid.data, { error: 'invalid_activity' });
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(await roster(), initial);
+
+  const settings = { mode: 'character', bestOf: 1, pool: 'all', playerCount: 2 };
+  const queue = await call('online/queue', { guestToken, body: settings });
+  assert.deepEqual(queue.data, { queued: true });
+  assert.deepEqual((await roster()).guest, { ...guest, status: 'matching', settings });
+  const created = await call('online/create', { cookie: player.cookie, body: settings });
+  assert.equal(created.status, 200);
+  const { code } = created.data.room;
+  assert.deepEqual((await roster()).account, {
+    ...player.account, status: 'waiting', settings: { ...settings, joined: 1 },
+  });
+  assert.equal((await call('online/join', { guestToken, body: { code } })).status, 200);
+  assert.equal((await call('online/start', { cookie: player.cookie, body: { code } })).status, 200);
+  assert.deepEqual(await roster(), {
+    account: { ...player.account, status: 'playing', settings },
+    guest: { ...guest, status: 'playing', settings },
+  });
+
+  assert.equal((await call('online/leave', { guestToken, body: { code } })).status, 200);
+  assert.deepEqual(await roster(), initial);
+  await beat(call, browser, player.cookie, 3, false, undefined, null);
+  await beat(call, guestBrowser, undefined, 3, false, guestToken);
+  assert.deepEqual(await roster(), { account: browsing(player.account), guest: browsing(guest) });
 });
