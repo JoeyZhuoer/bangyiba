@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { openLocalD1 } from '../scripts/dev-d1.mjs';
+import { localAssetBinding } from '../scripts/dev-server.mjs';
 import worker from '../server/index.mjs';
 import { testAccountMail } from './helpers/account-mail.mjs';
 
@@ -12,15 +14,24 @@ async function fixture(t) {
   const db = await openLocalD1(':memory:');
   t.after(() => db.close());
   const mail = testAccountMail();
-  const env = { DB: db, ...mail.env };
+  const assets = localAssetBinding(fileURLToPath(new URL('../dist/', import.meta.url)));
+  const env = { DB: db, ...mail.env, ASSETS: {
+    fetch(request) {
+      if (new URL(request.url).pathname === '/data/published-tracks.json') {
+        return Response.json({ mayoiuta: { drums: './audio/catalog/mayoiuta-drums.webm' } });
+      }
+      return assets.fetch(request);
+    },
+  } };
 
-  async function call(path, { body, cookie, from = origin } = {}) {
+  async function call(path, { body, cookie, from = origin, guestToken } = {}) {
     const headers = new Headers();
     if (body !== undefined) {
       headers.set('Origin', from);
       headers.set('Content-Type', 'application/json');
     }
     if (cookie) headers.set('Cookie', cookie);
+    if (guestToken) headers.set('Authorization', `Bearer ${guestToken}`);
     const request = new Request(`${origin}/api/${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers,
@@ -48,10 +59,14 @@ async function fixture(t) {
   return { db, call, register, bindAdmin };
 }
 
-async function beat(call, browserId, cookie, online, canViewUsers = false) {
-  const response = await call('presence/heartbeat', { body: { browserId }, cookie });
+async function beat(call, browserId, cookie, online, canViewUsers = false, guestToken) {
+  const response = await call('presence/heartbeat', { body: { browserId }, cookie, guestToken });
   assert.equal(response.status, 200, JSON.stringify(response.data));
   assert.deepEqual(response.data, { online, canViewUsers });
+}
+
+function browsing(user) {
+  return { ...user, status: 'browsing', settings: null };
 }
 
 test('presence counts distinct guest browsers and validates heartbeat input and origin', async t => {
@@ -92,7 +107,7 @@ test('signing in replaces guest presence and separate sessions of one account co
   const list = await call('presence/users', { cookie: owner.cookie });
   assert.equal(list.status, 200);
   assert.equal(list.data.online, 2);
-  assert.deepEqual(list.data.users.filter(user => user.username !== null), [owner.account]);
+  assert.deepEqual(list.data.users.filter(user => user.username !== null), [browsing(owner.account)]);
 });
 
 test('presence excludes heartbeats older than two minutes', async t => {
@@ -108,7 +123,7 @@ test('presence excludes heartbeats older than two minutes', async t => {
 
   const list = await call('presence/users', { cookie: admin.cookie });
   assert.equal(list.status, 200);
-  assert.deepEqual(list.data, { online: 1, users: [admin.account] });
+  assert.deepEqual(list.data, { online: 1, users: [browsing(admin.account)] });
   await beat(call, randomUUID(), undefined, 2);
 });
 
@@ -143,10 +158,79 @@ test('only the bound account can list online identities and the list contains no
   assert.equal(new Set(guests.map(user => user.id)).size, 2);
   for (const guest of guests) {
     assert.match(guest.id, /^guest:[a-f0-9]{64}$/);
-    assert.deepEqual(guest, { id: guest.id, username: null });
+    assert.deepEqual(guest, browsing({ id: guest.id, username: null }));
   }
-  assert.deepEqual(list.data.users.find(user => user.id === admin.account.id), {
-    id: admin.account.id, username: 'RenamedAdmin',
+  assert.deepEqual(list.data.users.find(user => user.id === admin.account.id),
+    browsing({ id: admin.account.id, username: 'RenamedAdmin' }));
+  assert.deepEqual(list.data.users.find(user => user.id === impersonator.account.id), browsing(impersonator.account));
+});
+
+test('admin presence reads live room and matching settings for guests and accounts', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const { db, call, register, bindAdmin } = await fixture(t);
+  const admin = await register('木头', 'activity-admin@example.test');
+  const host = await register('ActivityHost', 'activity-host@example.test');
+  await bindAdmin(admin.account);
+  await beat(call, randomUUID(), admin.cookie, 1, true);
+  await beat(call, randomUUID(), host.cookie, 2);
+  const guestBrowser = randomUUID();
+  const guestToken = randomUUID();
+  const guestPlayerId = createHash('sha256').update(guestToken).digest('hex');
+  await beat(call, guestBrowser, undefined, 3, false, guestToken);
+
+  async function roster() {
+    const list = await call('presence/users', { cookie: admin.cookie });
+    assert.equal(list.status, 200);
+    assert.equal(list.data.online, 3);
+    const { users } = list.data;
+    return { hostRow: users.find(user => user.id === host.account.id), guestRow: users.find(user => user.username === null) };
+  }
+
+  const songSettings = { mode: 'song', bestOf: 5, pool: 'roselia+mygo', playerCount: 4, difficulty: 'normal' };
+  const queued = await call('online/queue', { guestToken, body: songSettings });
+  assert.deepEqual(queued.data, { queued: true });
+  const matching = (await roster()).guestRow;
+  const guestIdentity = { id: matching.id, username: null };
+  assert.notEqual(matching.id, 'guest:' + guestPlayerId);
+  assert.deepEqual(matching, { ...guestIdentity, status: 'matching', settings: songSettings });
+
+  now += 25_001;
+  assert.deepEqual((await roster()).guestRow, browsing(guestIdentity));
+  const legacySettings = { mode: 'character', bestOf: 1, pool: 'all', playerCount: 2 };
+  const legacyQueue = await call('online/queue', { guestToken, body: { mode: 'character', bestOf: 1 } });
+  assert.deepEqual(legacyQueue.data, { queued: true });
+  assert.deepEqual((await roster()).guestRow, { ...guestIdentity, status: 'matching', settings: legacySettings });
+
+  const roomSettings = { mode: 'character', bestOf: 1, pool: 'roselia+mygo', playerCount: 2 };
+  const created = await call('online/create', { cookie: host.cookie, body: roomSettings });
+  assert.equal(created.status, 200, JSON.stringify(created.data));
+  const { code } = created.data.room;
+  assert.deepEqual((await roster()).hostRow, { ...host.account, status: 'waiting', settings: { ...roomSettings, joined: 1 } });
+  assert.equal((await call('online/join', { guestToken, body: { code } })).status, 200);
+  assert.deepEqual((await roster()).guestRow, { ...guestIdentity, status: 'waiting', settings: { ...roomSettings, joined: 2 } });
+  assert.equal((await call('online/start', { cookie: host.cookie, body: { code } })).status, 200);
+  const playing = await roster();
+  assert.deepEqual(playing, {
+    hostRow: { ...host.account, status: 'playing', settings: roomSettings },
+    guestRow: { ...guestIdentity, status: 'playing', settings: roomSettings },
   });
-  assert.deepEqual(list.data.users.find(user => user.id === impersonator.account.id), impersonator.account);
+  const forbidden = await call('presence/users', { cookie: host.cookie });
+  assert.deepEqual(forbidden.data, { error: 'forbidden' });
+  const serialized = JSON.stringify(playing);
+  for (const secret of [code, guestToken, guestPlayerId, 'answerId', 'activity-host@example.test']) {
+    assert.ok(!serialized.includes(secret));
+  }
+
+  assert.equal((await call('online/leave', { guestToken, body: { code } })).status, 200);
+  assert.deepEqual(await roster(), { hostRow: browsing(host.account), guestRow: browsing(guestIdentity) });
+
+  assert.equal((await call('online/create', { guestToken, body: roomSettings })).status, 200);
+  assert.equal((await roster()).guestRow.status, 'waiting');
+  await db.prepare('UPDATE online_rooms SET expires_at = ? WHERE code IN (SELECT room_code FROM online_members WHERE player_id = ?)')
+    .bind(now, guestPlayerId).run();
+  assert.deepEqual((await roster()).guestRow, browsing(guestIdentity));
+  await beat(call, guestBrowser, host.cookie, 2, false, guestToken);
+  assert.equal(await db.prepare('SELECT COUNT(*) AS linked FROM online_presence WHERE guest_id = ?')
+    .bind(guestPlayerId).first('linked'), 0);
 });

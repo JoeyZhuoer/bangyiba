@@ -1119,11 +1119,11 @@ export default function Online({ characters, songs, published, nav, accountId }:
               </button>}
             </section>
           )}
-          {phase === 'finished' && accountId && <PostMatchFriends key={room.code} players={participants
+          {phase === 'finished' && accountId && <PostMatchFriends key={`friends:${room.code}`} players={participants
             .filter(person => person.id !== room.selfId)
             .map(person => ({ id: person.id, name: playerName(person, t) }))} />}
           {phase === 'finished' && room.history.length ? (
-            <Replay key={room.code} room={room} entries={entriesById} />
+            <Replay key={`replay:${room.code}`} room={room} entries={entriesById} />
           ) : guesses.length > 0 && (
             <GuessBoard columns={columns} guesses={guessRows(guesses, entriesById, room.mode, language, t, activeRound?.answerId)} animateLatest={playing} />
           )}

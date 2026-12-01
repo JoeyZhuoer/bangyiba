@@ -1,13 +1,16 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { newGuestToken } from './guestSession';
-import { useI18n, type Messages } from './i18n';
+import { ensureGuestToken, guestHeaders, newGuestToken } from './guestSession';
+import { localPoolName, useI18n, type Messages } from './i18n';
 import { sitePath } from './sitePath';
+import { SONG_DIFFICULTY_LABELS } from './songDifficulty';
+import type { QuizMode, SongDifficulty } from './types';
 import './ui/presence.css';
 
 const BROWSER_KEY = 'bangyiba.presence.v1';
 const BROWSER_ID = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
-const REFRESH_MS = 30_000;
+const HEARTBEAT_MS = 30_000;
+const ROSTER_REFRESH_MS = 5_000;
 const messages: Messages = {
   '在线 {count}': ['オンライン {count}', 'Online {count}'],
   '查看在线用户（{count}）': ['オンラインユーザーを表示（{count}）', 'View online users ({count})'],
@@ -15,11 +18,33 @@ const messages: Messages = {
   '正在加载在线用户…': ['オンラインユーザーを読み込み中…', 'Loading online users…'],
   '无法加载在线用户。': ['オンラインユーザーを読み込めません。', 'Could not load online users.'],
   '暂无在线用户': ['オンラインユーザーはいません', 'No users online'],
+  '在线': ['オンライン', 'Online'],
+  '匹配中': ['マッチング中', 'Matchmaking'],
+  '房间中': ['ルームで待機中', 'In Lobby'],
+  '对局中': ['対戦中', 'In Match'],
+  '{count} 人': ['{count}人', '{count} players'],
+  '{joined}/{count} 人': ['{joined}/{count}人', '{joined}/{count} players'],
 };
+
+const ACTIVITY_LABELS = {
+  browsing: '在线',
+  matching: '匹配中',
+  waiting: '房间中',
+  playing: '对局中',
+} as const;
 
 type Identity = string | null | undefined;
 type PresenceSnapshot = { online: number; canViewUsers: boolean };
-type OnlineUser = { id: string; username: string | null };
+type Activity = keyof typeof ACTIVITY_LABELS;
+type ActivitySettings = {
+  mode: QuizMode;
+  bestOf: number;
+  pool: string;
+  playerCount: 2 | 3 | 4;
+  difficulty?: SongDifficulty;
+  joined?: number;
+};
+type OnlineUser = { id: string; username: string | null; status?: Activity; settings?: ActivitySettings | null };
 type Roster =
   | { phase: 'loading' | 'error' }
   | { phase: 'ready'; online: number; users: OnlineUser[] };
@@ -49,7 +74,7 @@ function ensureBrowserId(signal: AbortSignal) {
     : readBrowserId();
 }
 
-function pollWhileVisible(poll: (signal: AbortSignal) => Promise<void>) {
+function pollWhileVisible(interval: number, poll: (signal: AbortSignal) => Promise<void>) {
   let request: AbortController | undefined;
   function refresh() {
     request?.abort();
@@ -58,7 +83,7 @@ function pollWhileVisible(poll: (signal: AbortSignal) => Promise<void>) {
     void poll(request.signal);
   }
   refresh();
-  const timer = window.setInterval(refresh, REFRESH_MS);
+  const timer = window.setInterval(refresh, interval);
   document.addEventListener('visibilitychange', refresh);
   return () => {
     request?.abort();
@@ -77,7 +102,7 @@ export function usePresence(identity: Identity) {
     setCurrent(null);
     if (identity === undefined) return;
 
-    return pollWhileVisible(async signal => {
+    return pollWhileVisible(HEARTBEAT_MS, async signal => {
       try {
         const browserId = await ensureBrowserId(signal);
         if (signal.aborted) return;
@@ -85,7 +110,7 @@ export function usePresence(identity: Identity) {
           method: 'POST',
           credentials: 'same-origin',
           cache: 'no-store',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...guestHeaders(identity === null ? ensureGuestToken() : null) },
           body: JSON.stringify({ browserId }),
           signal,
         });
@@ -124,7 +149,7 @@ function PresenceDirectory({ online }: { online: number }) {
 
   useEffect(() => {
     if (!open) return;
-    return pollWhileVisible(async signal => {
+    return pollWhileVisible(ROSTER_REFRESH_MS, async signal => {
       try {
         const response = await fetch(sitePath('api/presence/users'), {
           credentials: 'same-origin',
@@ -134,7 +159,8 @@ function PresenceDirectory({ online }: { online: number }) {
         if (!response.ok) throw new Error('Presence roster request failed');
         const { online, users } = await response.json();
         if (!validCount(online) || !Array.isArray(users) || !users.every(user =>
-          user && typeof user.id === 'string' && (typeof user.username === 'string' || user.username === null)
+          user && typeof user.id === 'string' && (typeof user.username === 'string' || user.username === null) &&
+          (user.status === undefined || Object.hasOwn(ACTIVITY_LABELS, user.status))
         )) throw new Error('Invalid presence roster');
         if (!signal.aborted) setRoster({ phase: 'ready', online, users });
       } catch {
@@ -180,10 +206,25 @@ function PresenceDirectory({ online }: { online: number }) {
           }}>{t('重试')}</button>
         </div>}
         {roster.phase === 'ready' && (roster.users.length ? <ul className="presence-users">
-          {roster.users.map(({ id, username }) => <li key={id}>
-            <span>{username ?? t('游客')}</span>
-            <code dir="ltr">{id}</code>
-          </li>)}
+          {roster.users.map(({ id, username, status = 'browsing', settings }) => {
+            const details = settings && [
+              t(settings.mode === 'song' ? '分轨猜曲' : '猜角色'),
+              `BO${settings.bestOf}`,
+              settings.joined === undefined
+                ? t('{count} 人', { count: settings.playerCount })
+                : t('{joined}/{count} 人', { joined: settings.joined, count: settings.playerCount }),
+              localPoolName(settings.pool, settings.mode, language),
+              settings.difficulty && t(SONG_DIFFICULTY_LABELS[settings.difficulty]),
+            ].filter(Boolean).join(' · ');
+            return <li key={id}>
+              <div className="presence-user-heading">
+                <strong>{username ?? t('游客')}</strong>
+                <span className="badge presence-activity" data-status={status}>{t(ACTIVITY_LABELS[status])}</span>
+              </div>
+              {details && <span className="presence-settings">{details}</span>}
+              <code dir="ltr">{id}</code>
+            </li>;
+          })}
         </ul> : <p className="presence-message">{t('暂无在线用户')}</p>)}
       </div>
     </dialog>

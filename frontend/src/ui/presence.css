@@ -40,7 +40,17 @@
 .presence-users li:first-child { padding-block-start: 0; }
 .presence-users li:last-child { padding-block-end: 0; }
 .presence-users li + li { border-block-start: 1px solid var(--line); }
-.presence-users li > span { font-weight: 650; }
+.presence-user-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.presence-user-heading strong { min-width: 0; font-weight: 650; }
+.presence-activity { flex: none; }
+.presence-activity:not([data-status='browsing']) { background: var(--accent-soft); color: var(--accent-text); }
+.presence-settings { color: var(--text-2); font-size: var(--fs-sm); }
 .presence-users code { color: var(--text-2); font-size: var(--fs-xs); }
 .presence-message { color: var(--text-2); }
 .presence-message .btn { margin-block-start: var(--sp-3); }
