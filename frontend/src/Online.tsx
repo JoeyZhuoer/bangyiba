@@ -33,9 +33,10 @@ import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playab
 
 type PlayerCount = 2 | 3 | 4;
 type Settings = { mode: Mode; bestOf: number; pool: string; difficulty?: SongDifficulty; playerCount?: PlayerCount };
+type QueueProgress = { waiting: number; playerCount: PlayerCount; isHost: boolean; canStart: boolean };
 type Session = { token: string; code: string; queue: Settings | null; queueStarted: number | null };
 type Guess = { entryId: string | null; feedback: Partial<CharacterFeedback> | Partial<SongFeedback> };
-type Person = { id: string; name: string; score: number; forfeited?: boolean };
+type Person = { id: string; name: string; username?: string; score: number; forfeited?: boolean };
 type Settled = {
   number: number; winnerId: string | null; answerId: string; myGuesses?: Guess[]; opponentGuesses?: Guess[];
   opponents?: { id: string; guesses: Guess[] }[];
@@ -66,7 +67,7 @@ type Room = Settings & {
   reason: string | null; round: Round | null; history: Settled[]; intro?: RoomIntro;
   stamps?: StampEvent[]; stampUntil?: number;
 };
-type Reply = { room?: Room; stamp?: StampEvent; queued?: boolean; settings?: Settings; left?: boolean; error?: string };
+type Reply = { room?: Room; stamp?: StampEvent; queued?: boolean; progress?: QueueProgress; settings?: Settings; left?: boolean; error?: string };
 
 const ROOM_CODE = /^[2-9A-HJ-NP-Z]{6}$/;
 const BO_OPTIONS = [1, 3, 5, 7];
@@ -78,6 +79,9 @@ const ERROR_LABELS: Record<string, string> = {
   invalid_room_code: '请输入正确的 6 位房间码。',
   invalid_settings: '这个题池或赛制不可用。',
   queue_offer_unavailable: '这场随机匹配已结束。',
+  queue_not_found: '当前匹配已失效。',
+  queue_not_ready: '至少两名玩家才能提前开局。',
+  queue_not_host: '由匹配发起人提前开局。',
   no_characters: '这个题池没有可用角色。',
   no_song_tracks: '音轨准备中。',
   not_host: '由房主开始对局。',
@@ -168,6 +172,7 @@ function formatSeconds(value: number) {
 function titleFor(entry: Entry | undefined, language: Language) { return localEntryName(entry, language) || '—'; }
 
 function playerName(person: Person, t: Translator) {
+  if (person.username) return person.username;
   const number = /^玩家 (\d+)$/.exec(person.name)?.[1];
   return number ? t('玩家 {number}', { number }) : person.name;
 }
@@ -323,7 +328,7 @@ function Replay({ room, entries }: { room: Room; entries: Map<string, Entry> }) 
     { id: room.selfId, label: t('我的猜测'), guesses: round.myGuesses },
     ...opponents.map((person, index) => ({
       id: person.id,
-      label: opponents.length === 1 ? t('对手猜测') : t('{player} 的猜测', { player: playerName(person, t) }),
+      label: opponents.length === 1 && !person.username ? t('对手猜测') : t('{player} 的猜测', { player: playerName(person, t) }),
       guesses: round.opponents?.find(item => item.id === person.id)?.guesses ?? (index === 0 ? round.opponentGuesses : undefined),
     })),
   ];
@@ -404,6 +409,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const [difficulty, setDifficulty] = useState<SongDifficulty>(() => session.queue?.mode === 'song'
     ? session.queue.difficulty ?? 'veteran' : 'normal');
   const [room, setRoom] = useState<Room | null>(null);
+  const [queueProgress, setQueueProgress] = useState<QueueProgress | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [codeInput, setCodeInput] = useState('');
@@ -477,9 +483,10 @@ export default function Online({ characters, songs, published, nav, accountId, o
 
   const request = useCallback(async (name: string, data: object, signal?: AbortSignal) => {
     const sentAt = performance.now();
+    const body = name === 'queue' || name === 'queue-offer' ? { ...data, includeProgress: true } : data;
     const response = await fetch(sitePath(`api/online/${name}`), {
       method: 'POST', cache: 'no-store', signal,
-      headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+      headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
     const result: Reply = await response.json().catch(() => ({}));
     if (!response.ok) throw new OnlineError(result.error, response.status);
@@ -512,6 +519,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
       ? `${next.selfId}:${next.code}:${next.round.number}` : null);
     latestRoom.current = next;
     setRoom(next);
+    setQueueProgress(null);
     if (previous?.code !== next.code) {
       abortStamp();
       setStampCooling(false);
@@ -559,6 +567,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     try {
       const previousRound = latestRoom.current?.round;
       const result = await request(name, payload);
+      if (result.queued) setQueueProgress(result.progress ?? null);
       if (result.room) {
         acceptRoom(result.room, result.receivedAt, result.latency);
         if (name === 'guess' && result.room.mode === 'character' && previousRound
@@ -585,6 +594,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
         }
         setCodeInput('');
       } else if (name === 'cancel') {
+        setQueueProgress(null);
         remember({ ...remembered.current, queue: null, queueStarted: null });
       }
       return true;
@@ -647,6 +657,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
           : await request('queue', session.queue!, controller.signal);
         if (closed || currentRevision !== revision.current) return;
         if (response.room) acceptRoom(response.room, response.receivedAt, response.latency);
+        if (response.queued) setQueueProgress(response.progress ?? null);
         setNotice(message => message === '连接中断，正在重试。' ? '' : message);
       } catch (error) {
         if (closed || controller.signal.aborted || currentRevision !== revision.current) return;
@@ -761,6 +772,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const intro = waiting ? room?.intro : undefined;
   const playing = phase === 'playing';
   const queued = Boolean(session.queue);
+  const queueCapacity = queueProgress?.playerCount ?? validPlayerCount(session.queue?.playerCount);
   const connecting = Boolean(session.code && !room);
   const setup = !room && !queued && !connecting;
   const countCharacters = (pool: string) => characterPoolEntries(characters, pool).length;
@@ -775,7 +787,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   ) : '';
   const winnerId = phase === 'finished' ? room?.winnerId : activeRound?.winnerId;
   const winner = participants.find(person => person.id === winnerId);
-  const outcomeLabel = outcome === '对手获胜' && capacity > 2 && winner
+  const outcomeLabel = outcome === '对手获胜' && winner && (capacity > 2 || (phase === 'finished' && winner.username))
     ? t('{player} 获胜', { player: playerName(winner, t) }) : t(outcome);
   const guesses = activeRound?.myGuesses ?? [];
   const fx = useGuessEffects();
@@ -810,6 +822,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     if (action.current || !settings) return;
     const keepFocus = document.activeElement === matchButton.current;
     const now = Date.now();
+    setQueueProgress(null);
     remember({ ...remembered.current, queue: settings, queueStarted: now });
     await operate('queue', settings);
     if (keepFocus) requestAnimationFrame(() => cancelButton.current?.focus());
@@ -1037,12 +1050,22 @@ export default function Online({ characters, songs, published, nav, accountId, o
       {!room && session.queue && (
         <section className="queue-card" aria-labelledby="queue-title">
           <div className="queue-pulse" aria-hidden="true"><Swords size={30} /></div>
-          <h2 id="queue-title" role="status">{t(validPlayerCount(session.queue.playerCount) === 2 ? '正在匹配对手…' : '正在匹配玩家…')}</h2>
+          <h2 id="queue-title" role="status">{t(queueCapacity === 2 ? '正在匹配对手…' : '正在匹配玩家…')}</h2>
           <p className="queue-settings">
             {settingsSummary(session.queue).join(' · ')}
           </p>
+          <p className="room-capacity" role="status">{t('{joined}/{capacity} 人已加入', {
+            joined: queueProgress?.waiting ?? 1, capacity: queueCapacity,
+          })}</p>
           <p className="queue-elapsed">{t('已等待')} <QueueElapsed startedAt={session.queueStarted ?? Date.now()} /></p>
-          <button ref={cancelButton} type="button" className="btn btn-secondary" disabled={busy} onClick={() => void cancelMatch()}>{t('取消匹配')}</button>
+          <div className="queue-actions">
+            {queueCapacity > 2 && queueProgress?.isHost && <button type="button" className="btn btn-primary"
+              disabled={busy || !queueProgress.canStart} onClick={() => void operate('start-queue', {})}>
+              <Play size={16} fill="currentColor" aria-hidden="true" />{t('提前开局')}
+            </button>}
+            <button ref={cancelButton} type="button" className="btn btn-secondary" disabled={busy}
+              onClick={() => void cancelMatch()}>{t('取消匹配')}</button>
+          </div>
         </section>
       )}
       {intro && self && full && <MatchIntro intro={intro} players={participants} selfId={self.id} settings={settingsLine} autoStartAt={autoStartAt} />}
@@ -1165,7 +1188,8 @@ export default function Online({ characters, songs, published, nav, accountId, o
             media={answerMedia(answer, 'lg')}
             tone={room.winnerId === room.selfId ? 'success' : room.winnerId ? 'danger' : 'neutral'}
             details={[
-              { label: t('比分'), value: capacity === 2 ? participants.map(person => person.score).join(' : ')
+              { label: t('比分'), value: capacity === 2 && !opponents.some(person => person.username)
+                ? participants.map(person => person.score).join(' : ')
                 : participants.map(person => `${person.id === room.selfId ? t('你') : playerName(person, t)} ${person.score}`).join(' · ') },
               ...(answer ? (room.mode === 'character' ? characterAnswerDetails(answer, language) : songAnswerDetails(answer, language)) : []),
             ]}

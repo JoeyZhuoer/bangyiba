@@ -9,6 +9,7 @@ import {
 } from './duel.mjs';
 import { guestHasClaim, guestIdFor } from './guest-results.mjs';
 import { DEFAULT_PLAYER_COUNT, matchKeyFor, queueSettings } from './match-settings.mjs';
+import { onlineResultNames } from './result-details.mjs';
 import { COMPLETED_TTL, OnlineStore } from './rooms.mjs';
 import { presenceResponse } from './presence.mjs';
 import { socialResponse } from './social.mjs';
@@ -176,7 +177,7 @@ function newRoom(options, players) {
   };
 }
 
-function present(room, playerId, expiresAt) {
+async function present(store, room, playerId, expiresAt) {
   const pool = room.pool ?? 'all';
   const playerCount = roomCapacity(room);
   const serverNow = Date.now();
@@ -187,6 +188,13 @@ function present(room, playerId, expiresAt) {
     ...(room.mode === 'song' && { difficulty: room.difficulty ?? 'veteran' }),
     history: [], players: room.players.map(player => ({ ...player, score: 0 })),
   };
+  if (view.status === 'finished') {
+    const names = await onlineResultNames(store.db, view.players);
+    view.players = view.players.map(player => {
+      const username = names.get(player.id);
+      return username ? { ...player, username } : player;
+    });
+  }
   return { room: {
     ...view, code: room.code, selfId: playerId, hostId: room.hostId, playerCount,
     ...(!room.duel && room.players.length === playerCount && room.intro && { intro: room.intro }),
@@ -209,18 +217,18 @@ async function create(store, playerId, body, catalog, now) {
   const difficulty = requestedDifficulty(body);
   const playerCount = requestedPlayerCount(body);
   const active = await store.active(playerId, now);
-  if (active) return present(active.room, playerId);
+  if (active) return present(store, active.room, playerId);
   const options = settings(body, catalog, { difficulty, playerCount });
   await store.releaseExpiredMembership(playerId, now);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const room = newRoom(options, [newPlayer(playerId, 1)]);
     try {
       if (!(await store.create(room, playerId, now))) throw new ApiError('guest_claimed', 409);
-      return present(room, playerId);
+      return present(store, room, playerId);
     } catch (error) {
       if (!uniqueConflict(error)) throw error;
       const concurrent = await store.active(playerId, now);
-      if (concurrent) return present(concurrent.room, playerId);
+      if (concurrent) return present(store, concurrent.room, playerId);
     }
   }
   throw new ApiError('please_retry', 409);
@@ -234,7 +242,7 @@ async function join(store, playerId, code, now, invitation) {
       || !isRoomMember(result.room, invitation.inviterId))) throw new ApiError('invite_unavailable', 409);
     if (!result) throw new ApiError('room_not_found', 404);
     const { room } = result;
-    if (isRoomMember(room, playerId)) return present(room, playerId, result.expiresAt);
+    if (isRoomMember(room, playerId)) return present(store, room, playerId, result.expiresAt);
     await requireUnclaimedGuest(store.db, playerId);
     const playerCount = roomCapacity(room);
     if (room.duel || room.players.length >= playerCount) throw new ApiError('room_full', 409);
@@ -250,7 +258,7 @@ async function join(store, playerId, code, now, invitation) {
     try {
       const savedAt = invitation ? Date.now() : now;
       const change = { add: playerId, invitation };
-      if (await store.save(result, next, savedAt, change)) return present(next, playerId);
+      if (await store.save(result, next, savedAt, change)) return present(store, next, playerId);
     } catch (error) {
       if (!uniqueConflict(error)) throw error;
     }
@@ -273,13 +281,27 @@ async function listQueueOffers(store, playerId, now) {
   return { offers };
 }
 
-async function match(store, playerId, body, catalog, now, offer = false) {
+async function openMatchedRoom(store, playerIds, options, matchKey, queueSnapshot) {
+  const players = playerIds.map((id, index) => newPlayer(id, index + 1));
+  const room = newRoom(options, players);
+  const comparison = await matchComparison(store.db, players, room.mode);
+  const pairedAt = Date.now();
+  room.intro = { autoStartAt: pairedAt + MATCH_INTRO_MS, players: comparison };
+  try {
+    return await store.claimGroup(room, playerIds, matchKey, pairedAt, queueSnapshot) ? room : null;
+  } catch (error) {
+    if (!uniqueConflict(error)) throw error;
+    return null;
+  }
+}
+
+async function match(store, playerId, body, catalog, now, { offer = false, includeProgress = body.includeProgress === true } = {}) {
   const difficulty = requestedDifficulty(body);
   const playerCount = requestedPlayerCount(body);
   const active = await store.active(playerId, now);
   if (active) {
     if (offer) throw new ApiError('active_room', 409);
-    return present(active.room, playerId);
+    return present(store, active.room, playerId);
   }
   const options = settings(body, catalog, { difficulty, playerCount });
   const key = matchKeyFor(options);
@@ -295,24 +317,46 @@ async function match(store, playerId, body, catalog, now, offer = false) {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const opponents = await store.opponents(playerId, key, Date.now(), playerCount - 1);
     if (opponents.length !== playerCount - 1) break;
-    const playerIds = [...opponents, playerId];
-    const players = playerIds.map((id, index) => newPlayer(id, index + 1));
-    const room = newRoom(options, players);
-    const comparison = await matchComparison(store.db, players, room.mode);
-    const pairedAt = Date.now();
-    room.intro = { autoStartAt: pairedAt + MATCH_INTRO_MS, players: comparison };
-    try {
-      if (await store.claimGroup(room, playerIds, key, pairedAt)) return present(room, playerId);
-    } catch (error) {
-      if (!uniqueConflict(error)) throw error;
-    }
+    const room = await openMatchedRoom(store, [...opponents, playerId], options, key);
+    if (room) return present(store, room, playerId);
     const assigned = await store.active(playerId, now);
-    if (assigned) return present(assigned.room, playerId);
+    if (assigned) return present(store, assigned.room, playerId);
   }
   const assigned = await store.active(playerId, now);
-  if (assigned) return present(assigned.room, playerId);
+  if (assigned) return present(store, assigned.room, playerId);
   await requireUnclaimedGuest(store.db, playerId);
-  return offer ? { queued: true, settings: body } : { queued: true };
+  const response = offer ? { queued: true, settings: body } : { queued: true };
+  if (!includeProgress) return response;
+  const group = await store.queueGroup(key, Date.now(), playerCount);
+  const waiting = group.length;
+  const isHost = group[0]?.playerId === playerId;
+  return { ...response, progress: { waiting, playerCount, isHost, canStart: isHost && waiting >= 2 && waiting < playerCount } };
+}
+
+async function startQueue(store, playerId, catalog) {
+  await requireUnclaimedGuest(store.db, playerId);
+  const entry = await store.queueEntry(playerId, Date.now());
+  const queuedSettings = offeredSettings(entry?.matchKey);
+  if (!queuedSettings) {
+    const active = await store.active(playerId, Date.now());
+    if (active) return present(store, active.room, playerId);
+    throw new ApiError('queue_not_found', 409);
+  }
+  const group = await store.queueGroup(entry.matchKey, Date.now(), queuedSettings.playerCount);
+  if (!group.some(member => member.playerId === playerId && member.joinedAt === entry.joinedAt)) {
+    const active = await store.active(playerId, Date.now());
+    if (active) return present(store, active.room, playerId);
+    throw new ApiError('queue_not_found', 409);
+  }
+  if (group[0].playerId !== playerId) throw new ApiError('queue_not_host', 403);
+  if (group.length < 2) throw new ApiError('queue_not_ready', 409);
+  const options = settings(queuedSettings, catalog, { difficulty: queuedSettings.difficulty, playerCount: group.length });
+  const room = await openMatchedRoom(store, group.map(member => member.playerId), options, entry.matchKey,
+    { capacity: queuedSettings.playerCount, players: group });
+  if (room) return present(store, room, playerId);
+  const active = await store.active(playerId, Date.now());
+  if (active) return present(store, active.room, playerId);
+  throw new ApiError('please_retry', 409);
 }
 
 function setWaitingAction(action, room, playerId, opts) {
@@ -412,7 +456,7 @@ async function roomAction(store, action, body, playerId, catalog) {
     }
     if (!room.duel) {
       const next = setWaitingAction(action, room, playerId, opts);
-      if (next === room || await store.save(previous, next, now)) return present(next, playerId);
+      if (next === room || await store.save(previous, next, now)) return present(store, next, playerId);
       continue;
     }
     const duel = setDuelAction(action, room.duel, body, opts);
@@ -420,7 +464,7 @@ async function roomAction(store, action, body, playerId, catalog) {
     const membership = action === 'leave' ? { remove: playerId } : undefined;
     if (next !== room && !(await store.save(previous, next, now, membership))) continue;
     const expiresAt = duel.status === 'finished' && next !== room ? now + COMPLETED_TTL : previous.expiresAt;
-    return action === 'leave' ? { left: true } : present(next, playerId, expiresAt);
+    return action === 'leave' ? { left: true } : present(store, next, playerId, expiresAt);
   }
   throw new ApiError('please_retry', 409);
 }
@@ -487,7 +531,7 @@ export default {
       const read = action === 'audio' || action === 'queue-offers';
       if (request.method !== (read ? 'GET' : 'POST')) throw new ApiError('invalid_method', 405);
       const account = await accountFor(request, env.DB);
-      if ((account || action === 'queue-offer') && !read && !isSameOriginMutation(request)) throw new ApiError('invalid_origin', 403);
+      if ((account || ['queue-offer', 'start-queue'].includes(action)) && !read && !isSameOriginMutation(request)) throw new ApiError('invalid_origin', 403);
       const playerId = account ? `account:${account.id}` : await guestIdFor(request);
       if (!playerId) throw new ApiError('unauthorized', 401);
       const store = new OnlineStore(env.DB);
@@ -506,12 +550,14 @@ export default {
       if (action === 'queue-offer') {
         const settings = offeredSettings(body.matchKey);
         if (!settings) throw new ApiError('queue_offer_unavailable', 409);
-        return json(await match(store, playerId, settings, catalog, Date.now(), true));
+        return json(await match(store, playerId, settings, catalog, Date.now(),
+          { offer: true, includeProgress: body.includeProgress === true }));
       }
+      if (action === 'start-queue') return json(await startQueue(store, playerId, catalog));
       if (action === 'cancel') {
         await store.cancel(playerId);
         const active = await store.active(playerId, now);
-        return json(active ? present(active.room, playerId) : { queued: false });
+        return json(active ? await present(store, active.room, playerId) : { queued: false });
       }
       if (ROOM_ACTIONS.has(action)) return json(await roomAction(store, action, body, playerId, catalog));
       throw new ApiError('not_found', 404);

@@ -344,6 +344,87 @@ test('matching notice preserves four-player song settings and drops canceled, ex
 
 });
 
+test('queue progress lets a four-player queue leader start with two players', async t => {
+  const setTime = controlClock(t);
+  const { action, count, env, register } = await fixture(t);
+  const host = await register('EarlyHost');
+  const guest = randomUUID();
+  const options = { mode: 'character', bestOf: 3, pool: 'roselia+mygo', playerCount: 4 };
+  const matchKey = 'character/3/roselia+mygo/4';
+  const progress = (waiting, isHost, canStart) => ({ waiting, playerCount: 4, isHost, canStart });
+  const enqueue = () => host.action('queue', { ...options, includeProgress: true });
+  assertError(await action('start-queue', null), 401, 'unauthorized');
+  assertError(await action('start-queue', guest), 409, 'queue_not_found');
+  assert.deepEqual((await enqueue()).body, { queued: true, progress: progress(1, true, false) });
+  assertError(await host.action('start-queue'), 409, 'queue_not_ready');
+  assert.equal(await count('online_queue'), 1);
+
+  setTime(testStart + 1);
+  assert.deepEqual((await action('queue-offer', guest, { matchKey, includeProgress: true })).body, {
+    queued: true, settings: options, progress: progress(2, false, false),
+  });
+  assert.deepEqual((await enqueue()).body, { queued: true, progress: progress(2, true, true) });
+  assertError(await action('start-queue', guest), 403, 'queue_not_host');
+  const crossSite = await online.fetch(new Request(`${origin}/api/online/start-queue`, {
+    method: 'POST', headers: { Origin: 'https://other.test', 'Content-Type': 'application/json', Authorization: `Bearer ${guest}` },
+    body: '{}',
+  }), env);
+  assertError({ status: crossSite.status, body: await crossSite.json() }, 403, 'invalid_origin');
+  assert.equal(await count('online_queue'), 2);
+
+  const early = roomOf(await host.action('start-queue'));
+  assert.equal(early.status, 'waiting');
+  assert.equal(early.hostId, early.selfId);
+  assert.equal(early.playerCount, 2);
+  assert.equal(early.intro.players.length, 2);
+  assert.equal(early.intro.players[0].username, 'EarlyHost');
+  assert.equal(early.bestOf, options.bestOf);
+  assert.equal(early.pool, options.pool);
+  assert.equal(roomOf(await action('queue', guest, options)).code, early.code);
+  assert.equal(roomOf(await host.action('start-queue')).code, early.code);
+  assert.equal(await count('online_rooms'), 1);
+  assert.equal(await count('online_members'), 2);
+  assert.equal(await count('online_queue'), 0);
+
+  setTime(early.intro.autoStartAt);
+  assert.equal(roomOf(await action('room', guest, { code: early.code })).status, 'playing');
+});
+
+test('early starting rechecks queue order atomically and retains song settings with three players', async t => {
+  const setTime = controlClock(t);
+  const { action, count } = await fixture(t, { songs, published });
+  const [first, second, third] = Array.from({ length: 3 }, () => randomUUID());
+  const options = { mode: 'song', bestOf: 5, pool: 'mygo', difficulty: 'normal', playerCount: 4 };
+  for (const [index, token] of [first, second, third].entries()) {
+    setTime(testStart + index);
+    assert.deepEqual(await action('queue', token, options), { status: 200, body: { queued: true } });
+  }
+  const claim = OnlineStore.prototype.claimGroup;
+  const guard = t.mock.method(OnlineStore.prototype, 'claimGroup', async function(...args) {
+    guard.mock.restore();
+    assert.deepEqual((await action('cancel', first)).body, { queued: false });
+    setTime(testStart + 3);
+    assert.deepEqual((await action('queue', first, options)).body, { queued: true });
+    return claim.apply(this, args);
+  });
+
+  assertError(await action('start-queue', first), 409, 'please_retry');
+  assert.equal(await count('online_queue'), 3);
+  assert.equal(await count('online_rooms'), 0);
+  assert.deepEqual((await action('queue', second, { ...options, includeProgress: true })).body, {
+    queued: true, progress: { waiting: 3, playerCount: 4, isHost: true, canStart: true },
+  });
+  const early = roomOf(await action('start-queue', second));
+  assert.equal(early.hostId, early.selfId);
+  assert.equal(early.playerCount, 3);
+  assert.equal(early.intro.players.length, 3);
+  const { playerCount, ...expected } = options;
+  for (const [key, value] of Object.entries(expected)) assert.equal(early[key], value);
+  assert.equal(roomOf(await action('queue', first, options)).code, early.code);
+  assert.equal(roomOf(await action('queue', third, options)).code, early.code);
+  assert.equal(await count('online_queue'), 0);
+});
+
 test('a player leaving a matched group during introductions closes the waiting room', async t => {
   const { action, count } = await fixture(t);
   const clients = Array.from({ length: 3 }, () => randomUUID());
@@ -554,6 +635,34 @@ test('resumed requests get private round state and a finished player can create 
   assert.equal(next.status, 'waiting');
   assert.equal(roomOf(await action('room', host, { code })).status, 'finished');
   assert.equal(await count('online_members'), 1);
+});
+
+test('finished rooms show current usernames to their players while guests keep their seat labels', async t => {
+  const { action, database, register } = await fixture(t);
+  const host = await register('LunaHost');
+  const opponent = await register('MygoFan');
+  const guest = randomUUID();
+  const { code } = roomOf(await host.action('create', { ...characterSettings, playerCount: 3 }));
+  const joined = roomOf(await action('join', guest, { code }));
+  const rival = roomOf(await opponent.action('join', { code }));
+  const started = roomOf(await host.action('start', { code }));
+  assert.ok(started.players.every(player => !Object.hasOwn(player, 'username')));
+
+  const snapshot = () => database.prepare('SELECT payload FROM online_rooms WHERE code = ?').bind(code).first('payload');
+  const { answerId } = JSON.parse(await snapshot()).duel.round;
+  const result = roomOf(await opponent.action('guess', { code, guessId: answerId, roundNumber: 1 }));
+  assert.equal(result.status, 'finished');
+  assert.equal(result.winnerId, rival.selfId);
+  const names = result.players.map(({ id, name, username }) => ({ id, name, username }));
+  assert.deepEqual(names, [
+    { id: started.selfId, name: '玩家 1', username: host.account.username },
+    { id: joined.selfId, name: '玩家 2', username: undefined },
+    { id: rival.selfId, name: '玩家 3', username: opponent.account.username },
+  ]);
+  assert.ok(JSON.parse(await snapshot()).duel.players.every(player => !Object.hasOwn(player, 'username')));
+  assert.deepEqual(roomOf(await action('room', guest, { code })).players, result.players);
+  assert.deepEqual(roomOf(await host.action('join', { code })).players, result.players);
+  assertError(await action('room', randomUUID(), { code }), 403, 'not_in_room');
 });
 
 test('a deployment without published audio disables both song room creation and matching', async t => {

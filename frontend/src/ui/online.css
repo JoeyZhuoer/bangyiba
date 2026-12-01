@@ -112,6 +112,7 @@
 }
 .queue-card h2 { font-size: var(--fs-xl); }
 .queue-settings { color: var(--text-2); }
+.queue-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
 .queue-elapsed { color: var(--text-3); font-size: var(--fs-sm); }
 .queue-elapsed time { font-family: var(--font-mono); color: var(--text); font-weight: 700; }
 

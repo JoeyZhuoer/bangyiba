@@ -6,6 +6,13 @@ const PLAYING_TTL = 90 * 60_000;
 export const COMPLETED_TTL = 45 * 60_000;
 const QUEUE_TTL = 25_000;
 const QUEUE_OFFER_LIMIT = 6;
+const QUEUE_GROUP = `
+  SELECT q.player_id, q.joined_at FROM online_queue q
+  WHERE q.match_key = ? AND q.expires_at > ?
+    AND NOT EXISTS (SELECT 1 FROM guest_claims c WHERE c.guest_id = q.player_id)
+    AND NOT EXISTS (SELECT 1 FROM online_members m WHERE m.player_id = q.player_id)
+  ORDER BY q.joined_at, q.player_id LIMIT ?
+`;
 
 function roomExpiry(room, now) {
   if (!room.duel) return now + WAITING_TTL;
@@ -216,19 +223,39 @@ export class OnlineStore {
     return results.map(row => row.player_id);
   }
 
-  async claimGroup(room, playerIds, matchKey, now) {
+  async queueEntry(playerId, now) {
+    return this.statement(
+      'SELECT match_key AS matchKey, joined_at AS joinedAt FROM online_queue WHERE player_id = ? AND expires_at > ?',
+      playerId, now,
+    ).first();
+  }
+
+  async queueGroup(matchKey, now, limit) {
+    const { results } = await this.statement(
+      'SELECT player_id AS playerId, joined_at AS joinedAt FROM (' + QUEUE_GROUP + ')', matchKey, now, limit,
+    ).all();
+    return results;
+  }
+
+  async claimGroup(room, playerIds, matchKey, now, queueSnapshot) {
     const payload = JSON.stringify(room);
     const exists = 'EXISTS (SELECT 1 FROM online_rooms WHERE code = ? AND payload = ?)';
     const queueEntry = 'EXISTS (SELECT 1 FROM online_queue WHERE player_id = ? AND match_key = ? AND expires_at > ?)';
     const ready = playerIds.map(() => queueEntry).join(' AND ');
+    // An early start commits only the same waiting players in the same order.
+    const unchangedGroup = queueSnapshot ? `
+      AND (SELECT json_group_array(json_array(player_id, joined_at)) FROM (${QUEUE_GROUP})) = ?
+    ` : '';
+    const snapshotParams = queueSnapshot ? [matchKey, now, queueSnapshot.capacity,
+      JSON.stringify(queueSnapshot.players.map(({ playerId, joinedAt }) => [playerId, joinedAt]))] : [];
     const slots = playerIds.map(() => '?').join(', ');
     const available = 'NOT EXISTS (SELECT 1 FROM online_members WHERE player_id IN (' + slots + '))';
     const unclaimed = 'NOT EXISTS (SELECT 1 FROM guest_claims WHERE guest_id IN (' + slots + '))';
     // Claim only if every picked player is still available in this same queue.
     const [result] = await this.db.batch([
       this.statement(
-        'INSERT INTO online_rooms (code, payload, expires_at) SELECT ?, ?, ? WHERE ' + ready + ' AND ' + available + ' AND ' + unclaimed,
-        room.code, payload, roomExpiry(room, now), ...playerIds.flatMap(id => [id, matchKey, now]), ...playerIds, ...playerIds,
+        'INSERT INTO online_rooms (code, payload, expires_at) SELECT ?, ?, ? WHERE ' + ready + ' AND ' + available + ' AND ' + unclaimed + unchangedGroup,
+        room.code, payload, roomExpiry(room, now), ...playerIds.flatMap(id => [id, matchKey, now]), ...playerIds, ...playerIds, ...snapshotParams,
       ),
       ...playerIds.map(id => this.statement(
         'INSERT INTO online_members (player_id, room_code) SELECT ?, ? WHERE ' + exists,
