@@ -2,7 +2,7 @@
 
 首页入口卡背后的半透明立绘。主题与角色的对应关系见 [BandArtwork.tsx](../../BandArtwork.tsx) 的 `CARD_CAST`。
 
-原图为官网透明底全身立绘：Girls Band Party 官网 1100×1400（第三季服装），Our Notes 官网 1800×2160。用 [scripts/standing-art.py](../../../../scripts/standing-art.py) 裁到上半身 70%、缩到 520 px 高的 WebP。通常保留转换后的文件。椎名立希使用原样保存的官网透明立绘，通过 CSS 分别在入口卡和头像取景。
+原图为官网透明底全身立绘：Girls Band Party 官网 1100×1400（第三季服装），Our Notes 官网 1800×2160。用 [scripts/standing-art.py](../../../../scripts/standing-art.py) 裁到上半身 70%、缩到 520 px 高的 WebP。大多数素材高 520 px。修复缩略图替代的 11 个入口后，使用高 760 px 的新版本。椎名立希使用原样保存的官网透明立绘，通过 CSS 分别在入口卡和头像取景。
 
 | 角色 | 乐队 | 本地文件 | 官方原图 |
 | --- | --- | --- | --- |
@@ -43,3 +43,14 @@
 | 须贺蕾叶 | 一家 Dumb Rock! | `raika.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_suga-raika.webp) |
 | 马桥心玖 | 一家 Dumb Rock! | `miku.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_mahashi-miku.webp) |
 | 矢仓蓬咲 | 一家 Dumb Rock! | `yomogi.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_yakura-yomogi.webp) |
+| 市谷有咲 | Poppin’Party | `arisa.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/poppinparty/s3/img_ichigaya-arisa_1.webp) |
+| 宇田川巴 | Afterglow | `tomoe.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/afterglow/s3/img_udagawa-tomoe_1.webp) |
+| 若宫伊芙 | Pastel＊Palettes | `eve.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/pastel-palettes/s3/img_wakamiya-eve_1.webp) |
+| 白金燐子 | Roselia | `rinko.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/roselia/s3/img_shirokane-rinko_1.webp) |
+| 松原花音 | Hello, Happy World! | `kanon.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/hello-happy-world/s3/img_matsubara-kanon_1.webp) |
+| 八潮瑠唯 | Morfonica | `rui.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/morfonica/s3/img_yashio-rui_1.webp) |
+| 鳰原令王那 | RAISE A SUILEN | `pareo.webp` | [原图](https://bang-dream.bushimo.jp/wordpress/wp-content/themes/bang-dream_gbp_v2/assets/webp/common/character/raise-a-suilen/s3/img_pareo_1.webp) |
+| 丰川祥子 | Ave Mujica | `sakiko.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_togawa-sakiko.webp) |
+| 藤都子 | 梦限大MewType | `miyako.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_fuji-miyako.webp) |
+| 滨崎茉幌 | millsage | `mahoro.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_hamasaki-mahoro.webp) |
+| 四宫宁月 | 一家 Dumb Rock! | `shizuku.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_shinomiya-shizuku.webp) |

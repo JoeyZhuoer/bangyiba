@@ -151,17 +151,11 @@
 }
 .character-art > img {
   position: absolute;
-  top: calc(var(--art-head-y) - var(--art-head-size) * var(--art-y-factor));
+  top: calc(var(--art-head-y) + var(--art-head-offset, 0px) - var(--art-head-size) * var(--art-y-factor));
   left: calc(var(--art-head-x) - var(--art-head-size) * var(--art-x-factor));
   width: calc(var(--art-head-size) * var(--art-width-factor));
   height: auto;
   max-width: none;
-}
-.character-art[data-feathered] > img {
-  mask-image: radial-gradient(ellipse 55% 78% at var(--art-mask-x) 40%, #000 54%, transparent),
-    linear-gradient(90deg, transparent, #000 12% 88%, transparent),
-    linear-gradient(180deg, transparent, #000 7% 70%, transparent);
-  mask-composite: intersect;
 }
 .mode-card-art {
   --art-head-size: 4.25rem;
@@ -172,6 +166,12 @@
   mask-composite: intersect;
   transition: opacity var(--dur) var(--ease);
 }
+.mode-card-art[data-character='mutsumi'] { --art-head-offset: 5px; }
+.mode-card-art[data-character='hagumi'] { --art-head-offset: 7px; }
+.mode-card-art[data-character='kanon'],
+.leaderboard-art[data-character='kanon'] { --art-head-offset: 8px; }
+.mode-card-art[data-character='kaoru'] { --art-head-offset: 12px; }
+.mode-card-art[data-character='arale'] { --art-head-offset: 13px; }
 :root[data-tone='light'] .mode-card-art { opacity: 0.51; }
 .mode-card:hover .mode-card-art { opacity: 0.83; }
 :root[data-tone='light'] .mode-card:hover .mode-card-art { opacity: 0.63; }
