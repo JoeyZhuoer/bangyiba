@@ -243,6 +243,16 @@
 .matchup[data-multiplayer] .matchup-name { font-size: clamp(var(--fs-xs), 2.4vw, var(--fs-lg)); }
 .matchup[data-multiplayer] .matchup-center { width: clamp(3.75rem, 21%, 7rem); }
 .matchup[data-multiplayer] .matchup-table tbody th { overflow-wrap: anywhere; }
+.queue-roster .matchup-center { width: clamp(4.75rem, 27%, 7rem); }
+.queue-roster thead th { vertical-align: top; padding-block: var(--sp-2); }
+.queue-roster .matchup-name { font-size: clamp(var(--fs-xs), 3vw, var(--fs-md)); }
+.queue-roster .matchup-sample { margin-block-start: var(--sp-1); overflow-wrap: anywhere; }
+.queue-roster tbody tr > * { padding-block: var(--sp-2); }
+.queue-roster tbody th { font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.queue-roster td { font-size: var(--fs-md); }
+@media (max-width: 380px) {
+  .queue-card:has(.queue-roster) { padding-inline: var(--sp-3); }
+}
 .matchup-countdown {
   display: flex;
   align-items: center;

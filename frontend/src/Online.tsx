@@ -34,7 +34,8 @@ import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playab
 
 type PlayerCount = 2 | 3 | 4;
 type Settings = { mode: Mode; bestOf: number; pool: string; difficulty?: SongDifficulty; playerCount?: PlayerCount };
-type QueueProgress = { waiting: number; playerCount: PlayerCount; isHost: boolean; canStart: boolean };
+type QueuedPlayer = PlayerStats & { seat: number; isSelf: boolean };
+type QueueProgress = { waiting: number; playerCount: PlayerCount; isHost: boolean; canStart: boolean; players?: QueuedPlayer[] };
 type Session = { token: string; code: string; queue: Settings | null; queueStarted: number | null };
 type Guess = { entryId: string | null; feedback: Partial<CharacterFeedback> | Partial<SongFeedback> };
 type Person = { id: string; name: string; username?: string; score: number; forfeited?: boolean };
@@ -54,10 +55,11 @@ type Round = {
   opponents?: { id: string; guessCount: number; guesses?: Guess[] }[];
   readyPlayerIds: string[]; winnerId: string | null; answerId?: string; songTiming?: SongTiming;
 };
-type IntroPlayer = {
-  id: string; username: string | null; soloAccuracy: number | null; soloWinRate: number | null;
+type PlayerStats = {
+  username: string | null; soloAccuracy: number | null; soloWinRate: number | null;
   onlineWinRate: number | null; soloGames: number; onlineGames: number;
 };
+type IntroPlayer = PlayerStats & { id: string };
 type RoomIntro = { autoStartAt: number | null; players: IntroPlayer[] };
 type Room = Settings & {
   code: string; selfId: string; hostId: string; serverNow: number; players: Person[];
@@ -97,7 +99,7 @@ const ERROR_LABELS: Record<string, string> = {
 const MESSAGES = { ...ONLINE_MESSAGES, ...STAMP_MESSAGES };
 const RECENT_STAMP_MS = 4_000;
 const SONG_COLUMNS = [...SONG_CLUE_COLUMNS, { key: 'result', label: '结果' }];
-const INTRO_STATS = [
+const PLAYER_STATS = [
   ['soloAccuracy', '单人正确率'], ['soloWinRate', '单人胜率'], ['onlineWinRate', '联机胜率'],
 ] as const;
 
@@ -235,30 +237,27 @@ function QueueElapsed({ startedAt }: { startedAt: number }) {
   return <time aria-label={t('匹配等待时间')}>{formatSeconds(seconds)}</time>;
 }
 
-function MatchIntro({ intro, players, selfId, settings, autoStartAt }: {
-  intro: RoomIntro; players: Person[]; selfId: string; settings: string[]; autoStartAt: number | null;
-}) {
+type StatsPlayer = { key: string; name: string; isSelf: boolean; record?: PlayerStats };
+
+function PlayerStatsTable({ players, waiting = false }: { players: StatsPlayer[]; waiting?: boolean }) {
   const { t, language } = useI18n(ONLINE_MESSAGES);
   const id = useId();
-  const multiplayer = players.length > 2;
-  const columns = multiplayer ? [null, ...players] : [players[0], null, players[1]];
-  const records = new Map(intro.players.map(player => [player.id, player]));
+  const versus = !waiting && players.length === 2;
+  const columns = versus ? [players[0], null, players[1]] : [null, ...players];
 
-  return <section className="matchup" data-multiplayer={multiplayer || undefined} aria-label={t('赛前对比')}>
-    <ul className="room-settings" aria-label={t('房间设置')}>{settings.map(item => <li key={item}>{item}</li>)}</ul>
-    <table className="matchup-table">
+  return <table className={waiting ? 'matchup-table queue-roster' : 'matchup-table'}>
       <caption className="sr-only">{t('玩家战绩')}</caption>
       <thead><tr>
         {columns.map(person => {
           if (!person) return <th key="stats" scope="col" className="matchup-center">
-            {!multiplayer && <span className="matchup-vs" aria-hidden="true">VS</span>}
+            {versus && <span className="matchup-vs" aria-hidden="true">VS</span>}
             <span className="sr-only">{t('战绩')}</span>
           </th>;
-          const record = records.get(person.id);
-          return <th key={person.id} scope="col" id={`${id}-${person.id}`}>
+          const { key, name, isSelf, record } = person;
+          return <th key={key} scope="col" id={`${id}-${key}`}>
             <strong className="matchup-name">
-              {record?.username ?? playerName(person, t)}
-              {person.id === selfId && <span className="matchup-you">{t('你')}</span>}
+              {name}
+              {isSelf && <span className="matchup-you">{t('你')}</span>}
             </strong>
             {record && record.soloGames + record.onlineGames > 0 && <span className="matchup-sample">
               {t('单人 {solo} 局 · 联机 {online} 场', { solo: record.soloGames, online: record.onlineGames })}
@@ -266,19 +265,34 @@ function MatchIntro({ intro, players, selfId, settings, autoStartAt }: {
           </th>;
         })}
       </tr></thead>
-      <tbody>{INTRO_STATS.map(([key, label]) => {
+      <tbody>{PLAYER_STATS.map(([key, label]) => {
         const stat = `${id}-${key}`;
         return <tr key={key}>
           {columns.map(person => {
             if (!person) return <th key="stats" scope="row" id={stat}>{t(label)}</th>;
-            const value = records.get(person.id)?.[key] ?? null;
-            return <td key={person.id} headers={`${id}-${person.id} ${stat}`} data-missing={value == null || undefined}>
+            const value = person.record?.[key] ?? null;
+            return <td key={person.key} headers={`${id}-${person.key} ${stat}`} data-missing={value == null || undefined}>
               {formatPercent(value, language)}
             </td>;
           })}
         </tr>;
       })}</tbody>
-    </table>
+    </table>;
+}
+
+function MatchIntro({ intro, players, selfId, settings, autoStartAt }: {
+  intro: RoomIntro; players: Person[]; selfId: string; settings: string[]; autoStartAt: number | null;
+}) {
+  const { t } = useI18n(ONLINE_MESSAGES);
+  const records = new Map(intro.players.map(player => [player.id, player]));
+  const comparison = players.map(person => {
+    const record = records.get(person.id);
+    return { key: person.id, name: record?.username ?? playerName(person, t), isSelf: person.id === selfId, record };
+  });
+
+  return <section className="matchup" data-multiplayer={players.length > 2 || undefined} aria-label={t('赛前对比')}>
+    <ul className="room-settings" aria-label={t('房间设置')}>{settings.map(item => <li key={item}>{item}</li>)}</ul>
+    <PlayerStatsTable players={comparison} />
     {autoStartAt !== null && <div className="matchup-countdown"><span>{t('自动开局')}</span><Countdown deadline={autoStartAt} urgent={false} /></div>}
   </section>;
 }
@@ -738,6 +752,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const playing = phase === 'playing';
   const queued = Boolean(session.queue);
   const queueCapacity = queueProgress?.playerCount ?? validPlayerCount(session.queue?.playerCount);
+  const queuePlayers = queueProgress?.players;
   const connecting = Boolean(session.code && !room);
   const setup = !room && !queued && !connecting;
   const countCharacters = (pool: string) => characterPoolEntries(characters, pool).length;
@@ -1023,6 +1038,10 @@ export default function Online({ characters, songs, published, nav, accountId, o
             joined: queueProgress?.waiting ?? 1, capacity: queueCapacity,
           })}</p>
           <p className="queue-elapsed">{t('已等待')} <QueueElapsed startedAt={session.queueStarted ?? Date.now()} /></p>
+          {queuePlayers && queuePlayers.length > 0 && <PlayerStatsTable waiting players={queuePlayers.map(player => ({
+            key: String(player.seat), name: player.username ?? t('游客 {number}', { number: player.seat }),
+            isSelf: player.isSelf, record: player,
+          }))} />}
           <div className="queue-actions">
             {queueCapacity > 2 && queueProgress?.isHost && <button type="button" className="btn btn-primary"
               disabled={busy || !queueProgress.canStart} onClick={() => void operate('start-queue', {})}>

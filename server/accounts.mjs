@@ -470,9 +470,9 @@ function totals(row = {}) {
     accuracy: guesses ? correct / guesses : null, winRate: games ? wins / games : null };
 }
 
-export async function matchComparison(db, players, mode) {
-  const accountIds = players.map(({ id }) => id.startsWith('account:') ? id.slice('account:'.length) : null);
-  const registeredIds = accountIds.filter(Boolean);
+export async function matchComparison(db, players, mode, { includeGuestStats = false } = {}) {
+  const registeredIds = players.filter(({ id }) => id.startsWith('account:')).map(({ id }) => id.slice('account:'.length));
+  const guestIds = includeGuestStats ? players.filter(({ id }) => !id.startsWith('account:')).map(({ id }) => id) : [];
   const snapshots = new Map();
   if (registeredIds.length) {
     const slots = registeredIds.map(() => '?').join(', ');
@@ -484,13 +484,29 @@ export async function matchComparison(db, players, mode) {
       GROUP BY a.id, r.play_type
     `).bind(mode, ...registeredIds).all();
     for (const row of results) {
-      const account = snapshots.get(row.id) ?? { username: row.username };
+      const id = 'account:' + row.id;
+      const account = snapshots.get(id) ?? { username: row.username };
       if (row.play) account[row.play] = totals(row);
-      snapshots.set(row.id, account);
+      snapshots.set(id, account);
     }
   }
-  return players.map(({ id }, index) => {
-    const account = snapshots.get(accountIds[index]);
+  if (guestIds.length) {
+    const slots = guestIds.map(() => '?').join(', ');
+    const { results } = await db.prepare(`
+      SELECT r.guest_id AS id, r.play_type AS play, ${TOTALS}
+      FROM guest_game_results r
+      WHERE r.quiz_mode = ? AND r.guest_id IN (${slots})
+        AND NOT EXISTS (SELECT 1 FROM guest_claims c WHERE c.guest_id = r.guest_id)
+      GROUP BY r.guest_id, r.play_type
+    `).bind(mode, ...guestIds).all();
+    for (const row of results) {
+      const guest = snapshots.get(row.id) ?? {};
+      guest[row.play] = totals(row);
+      snapshots.set(row.id, guest);
+    }
+  }
+  return players.map(({ id }) => {
+    const account = snapshots.get(id);
     return {
       id, username: account?.username ?? null,
       soloAccuracy: account?.solo?.accuracy ?? null,

@@ -24,6 +24,7 @@ export const ONLINE_MESSAGES = {
   '已复制邀请链接。': ['招待リンクをコピーしました。', 'Invite link copied.'],
   '房间设置': ['ルーム設定', 'Room settings'],
   '房间成员': ['ルーム参加者', 'Room players'],
+  '游客 {number}': ['ゲスト {number}', 'Guest {number}'],
   '人数': ['人数', 'Players'],
   '{count} 人': ['{count} 人', '{count} players'],
   '{joined}/{capacity} 人已加入': ['{joined}/{capacity} 人が参加済み', '{joined}/{capacity} players joined'],

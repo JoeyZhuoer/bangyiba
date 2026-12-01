@@ -108,6 +108,10 @@ function assertError(result, status, error) {
   assert.deepEqual(result.body, { error });
 }
 
+function queuePlayer(seat, isSelf, username = null) {
+  return { seat, isSelf, username, soloAccuracy: null, soloWinRate: null, onlineWinRate: null, soloGames: 0, onlineGames: 0 };
+}
+
 function roomOf(response) {
   assert.equal(response.status, 200, JSON.stringify(response.body));
   assert.ok(response.body.room, JSON.stringify(response.body));
@@ -351,19 +355,19 @@ test('queue progress lets a four-player queue leader start with two players', as
   const guest = randomUUID();
   const options = { mode: 'character', bestOf: 3, pool: 'roselia+mygo', playerCount: 4 };
   const matchKey = 'character/3/roselia+mygo/4';
-  const progress = (waiting, isHost, canStart) => ({ waiting, playerCount: 4, isHost, canStart });
+  const progress = (waiting, isHost, canStart, players) => ({ waiting, playerCount: 4, isHost, canStart, players });
   const enqueue = () => host.action('queue', { ...options, includeProgress: true });
   assertError(await action('start-queue', null), 401, 'unauthorized');
   assertError(await action('start-queue', guest), 409, 'queue_not_found');
-  assert.deepEqual((await enqueue()).body, { queued: true, progress: progress(1, true, false) });
+  assert.deepEqual((await enqueue()).body, { queued: true, progress: progress(1, true, false, [queuePlayer(1, true, 'EarlyHost')]) });
   assertError(await host.action('start-queue'), 409, 'queue_not_ready');
   assert.equal(await count('online_queue'), 1);
 
   setTime(testStart + 1);
   assert.deepEqual((await action('queue-offer', guest, { matchKey, includeProgress: true })).body, {
-    queued: true, settings: options, progress: progress(2, false, false),
+    queued: true, settings: options, progress: progress(2, false, false, [queuePlayer(1, false, 'EarlyHost'), queuePlayer(2, true)]),
   });
-  assert.deepEqual((await enqueue()).body, { queued: true, progress: progress(2, true, true) });
+  assert.deepEqual((await enqueue()).body, { queued: true, progress: progress(2, true, true, [queuePlayer(1, true, 'EarlyHost'), queuePlayer(2, false)]) });
   assertError(await action('start-queue', guest), 403, 'queue_not_host');
   const crossSite = await online.fetch(new Request(`${origin}/api/online/start-queue`, {
     method: 'POST', headers: { Origin: 'https://other.test', 'Content-Type': 'application/json', Authorization: `Bearer ${guest}` },
@@ -412,7 +416,10 @@ test('early starting rechecks queue order atomically and retains song settings w
   assert.equal(await count('online_queue'), 3);
   assert.equal(await count('online_rooms'), 0);
   assert.deepEqual((await action('queue', second, { ...options, includeProgress: true })).body, {
-    queued: true, progress: { waiting: 3, playerCount: 4, isHost: true, canStart: true },
+    queued: true, progress: {
+      waiting: 3, playerCount: 4, isHost: true, canStart: true,
+      players: [queuePlayer(1, true), queuePlayer(2, false), queuePlayer(3, false)],
+    },
   });
   const early = roomOf(await action('start-queue', second));
   assert.equal(early.hostId, early.selfId);
@@ -423,6 +430,67 @@ test('early starting rechecks queue order atomically and retains song settings w
   assert.equal(roomOf(await action('queue', first, options)).code, early.code);
   assert.equal(roomOf(await action('queue', third, options)).code, early.code);
   assert.equal(await count('online_queue'), 0);
+});
+
+test('live queue members receive only the current roster and mode-specific account and guest metrics', async t => {
+  const setTime = controlClock(t);
+  const { action, offers, database, register } = await fixture(t);
+  const host = await register('RosterHost');
+  const guest = randomUUID();
+  const outsider = randomUUID();
+  const guestId = createHash('sha256').update(guest).digest('hex');
+  const options = { mode: 'character', bestOf: 3, playerCount: 4, includeProgress: true };
+  const accountResults = [
+    ['solo', 'character', 'win', 4, 2], ['solo', 'character', 'loss', 4, 0],
+    ['online', 'character', 'win', 2, 1], ['solo', 'song', 'win', 1, 1],
+  ];
+  const guestResults = [
+    ['solo', 'character', 'win', 4, 3], ['online', 'character', 'loss', 2, 0], ['online', 'song', 'win', 1, 1],
+  ];
+  for (const [table, subject, id, results] of [
+    ['game_results', 'account_id', host.account.id, accountResults],
+    ['guest_game_results', 'guest_id', guestId, guestResults],
+  ]) {
+    const insert = database.prepare(`INSERT INTO ${table}
+      (${subject}, match_id, play_type, quiz_mode, outcome, guesses, correct, completed_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const [index, result] of results.entries()) await insert.bind(id, `roster-${index}`, ...result, testStart).run();
+  }
+
+  const hostPlayer = {
+    ...queuePlayer(1, true, 'RosterHost'), soloAccuracy: 0.25, soloWinRate: 0.5, onlineWinRate: 1, soloGames: 2, onlineGames: 1,
+  };
+  const guestPlayer = {
+    ...queuePlayer(2, false), soloAccuracy: 0.75, soloWinRate: 1, onlineWinRate: 0, soloGames: 1, onlineGames: 1,
+  };
+  assert.deepEqual((await host.action('queue', options)).body.progress.players, [hostPlayer]);
+
+  setTime(testStart + 1);
+  const matchKey = 'character/3/random/4';
+  const publicOffers = await offers(outsider);
+  assert.deepEqual(publicOffers.body, {
+    offers: [{ matchKey, openedAt: testStart, waiting: 1, settings: { mode: 'character', bestOf: 3, pool: 'all', playerCount: 4 } }],
+  });
+  assert.deepEqual((await action('queue', outsider, { ...options, bestOf: 5 })).body.progress.players, [queuePlayer(1, true)]);
+  const joined = await action('queue-offer', guest, { matchKey, includeProgress: true });
+  assert.deepEqual(joined.body.progress.players, [{ ...hostPlayer, isSelf: false }, { ...guestPlayer, isSelf: true }]);
+  assert.deepEqual((await host.action('queue', options)).body.progress.players, [hostPlayer, guestPlayer]);
+
+  const queueGroup = OnlineStore.prototype.queueGroup;
+  const retireViewer = t.mock.method(OnlineStore.prototype, 'queueGroup', async function(...args) {
+    retireViewer.mock.restore();
+    await action('cancel', guest);
+    return queueGroup.apply(this, args);
+  });
+  assert.deepEqual((await action('queue', guest, options)).body, {
+    queued: true, progress: { waiting: 1, playerCount: 4, isHost: false, canStart: false },
+  });
+  assert.deepEqual((await host.action('queue', options)).body.progress.players, [hostPlayer]);
+
+  await action('queue', guest, options);
+  const paired = roomOf(await host.action('start-queue'));
+  const replayRoster = paired.intro.players.map(({ id, ...metrics }, index) => ({ seat: index + 1, isSelf: id === paired.selfId, ...metrics }));
+  assert.deepEqual(replayRoster, [hostPlayer, guestPlayer]);
 });
 
 test('a player leaving a matched group during introductions closes the waiting room', async t => {

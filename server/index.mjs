@@ -284,7 +284,7 @@ async function listQueueOffers(store, playerId, now) {
 async function openMatchedRoom(store, playerIds, options, matchKey, queueSnapshot) {
   const players = playerIds.map((id, index) => newPlayer(id, index + 1));
   const room = newRoom(options, players);
-  const comparison = await matchComparison(store.db, players, room.mode);
+  const comparison = await matchComparison(store.db, players, room.mode, { includeGuestStats: true });
   const pairedAt = Date.now();
   room.intro = { autoStartAt: pairedAt + MATCH_INTRO_MS, players: comparison };
   try {
@@ -330,7 +330,14 @@ async function match(store, playerId, body, catalog, now, { offer = false, inclu
   const group = await store.queueGroup(key, Date.now(), playerCount);
   const waiting = group.length;
   const isHost = group[0]?.playerId === playerId;
-  return { ...response, progress: { waiting, playerCount, isHost, canStart: isHost && waiting >= 2 && waiting < playerCount } };
+  const progress = { waiting, playerCount, isHost, canStart: isHost && waiting >= 2 && waiting < playerCount };
+  if (!group.some(({ playerId: member }) => member === playerId)) return { ...response, progress };
+
+  const comparison = await matchComparison(store.db, group.map(({ playerId: id }) => ({ id })), options.mode, { includeGuestStats: true });
+  const players = comparison.map(({ id, username, soloAccuracy, soloWinRate, onlineWinRate, soloGames, onlineGames }, index) => ({
+    seat: index + 1, isSelf: id === playerId, username, soloAccuracy, soloWinRate, onlineWinRate, soloGames, onlineGames,
+  }));
+  return { ...response, progress: { ...progress, players } };
 }
 
 async function startQueue(store, playerId, catalog) {
