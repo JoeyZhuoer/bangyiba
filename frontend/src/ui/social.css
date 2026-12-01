@@ -64,3 +64,4 @@
 .social-toast > svg { flex: none; margin-block-start: 0.125rem; color: var(--accent-text); }
 .social-toast-content { display: grid; gap: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
 .social-toast-content > p:first-child { font-weight: 650; }
+.social-toast-details { color: var(--text-2); font-size: var(--fs-sm); }

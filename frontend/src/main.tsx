@@ -161,6 +161,7 @@ function App() {
   const dataError = (needsCharacters && charactersFailed) || (needsSongs && songsFailed);
   const [account, setAccount] = useState<Account | null>();
   const presence = usePresence(account === undefined ? undefined : account?.id ?? null);
+  const [inRoom, setInRoom] = useState(false);
   const [accountError, setAccountError] = useState(false);
   const [sessionCheck, setSessionCheck] = useState<{ account?: Account | null }>({});
   const [resultsRevision, setResultsRevision] = useState(0);
@@ -287,7 +288,7 @@ function App() {
     </Page>;
 
     const identity = account?.id ?? 'guest';
-    if (route.view === 'online') return loadPage(<Online key={identity} {...catalog} accountId={account?.id} nav={nav} />);
+    if (route.view === 'online') return loadPage(<Online key={identity} {...catalog} accountId={account?.id} nav={nav} onRoomActivityChange={setInRoom} />);
     if (pickerView && !activePool) return loadPage(<PoolLobby key={pickerView} mode={pickerView} nav={nav}
       countEntries={id => poolCount(catalog, pickerView, id)} characters={catalog.characters}
       initialPool={pickerView === 'character' ? previousCharacterPool(catalog.characters) : 'all'}
@@ -301,7 +302,8 @@ function App() {
 
   return <>
     {renderPage()}
-    {account && <InviteToasts key={account.id} accountId={account.id} />}
+    {account !== undefined && <InviteToasts key={account?.id ?? 'guest'} accountId={account?.id ?? null}
+      inRoom={route.view === 'online' && inRoom} />}
   </>;
 }
 

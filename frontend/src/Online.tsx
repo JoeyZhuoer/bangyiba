@@ -66,7 +66,7 @@ type Room = Settings & {
   reason: string | null; round: Round | null; history: Settled[]; intro?: RoomIntro;
   stamps?: StampEvent[]; stampUntil?: number;
 };
-type Reply = { room?: Room; stamp?: StampEvent; queued?: boolean; left?: boolean; error?: string };
+type Reply = { room?: Room; stamp?: StampEvent; queued?: boolean; settings?: Settings; left?: boolean; error?: string };
 
 const ROOM_CODE = /^[2-9A-HJ-NP-Z]{6}$/;
 const BO_OPTIONS = [1, 3, 5, 7];
@@ -77,6 +77,7 @@ const ERROR_LABELS: Record<string, string> = {
   invalid_guess: '这项猜测不在题库里。',
   invalid_room_code: '请输入正确的 6 位房间码。',
   invalid_settings: '这个题池或赛制不可用。',
+  queue_offer_unavailable: '这场随机匹配已结束。',
   no_characters: '这个题池没有可用角色。',
   no_song_tracks: '音轨准备中。',
   not_host: '由房主开始对局。',
@@ -368,7 +369,9 @@ function Replay({ room, entries }: { room: Room; entries: Map<string, Entry> }) 
   );
 }
 
-export default function Online({ characters, songs, published, nav, accountId }: QuizCatalog & { nav?: ReactNode; accountId?: string }) {
+export default function Online({ characters, songs, published, nav, accountId, onRoomActivityChange }: QuizCatalog & {
+  nav?: ReactNode; accountId?: string; onRoomActivityChange?: (active: boolean) => void;
+}) {
   const { t, language } = useI18n(MESSAGES);
   const countSongs = useMemo(() => {
     const counts = new Map<string, number>();
@@ -561,6 +564,18 @@ export default function Online({ characters, songs, published, nav, accountId }:
         if (name === 'guess' && result.room.mode === 'character' && previousRound
           && result.room.round?.number === previousRound.number
           && result.room.round.myGuesses.length === previousRound.myGuesses.length) return false;
+      } else if (name === 'queue-offer' && result.queued && result.settings) {
+        const settings = result.settings;
+        setMode(settings.mode);
+        setBestOf(settings.bestOf);
+        setPlayerCount(validPlayerCount(settings.playerCount));
+        if (settings.mode === 'song') {
+          setDifficulty(settings.difficulty ?? 'veteran');
+          setSongPool(settings.pool);
+        } else {
+          setCharacterPool(settings.pool);
+        }
+        remember({ ...remembered.current, code: '', queue: settings, queueStarted: Date.now() });
       } else if (name === 'leave') {
         resetRoom();
         const url = new URL(location.href);
@@ -586,15 +601,30 @@ export default function Online({ characters, songs, published, nav, accountId }:
   useEffect(() => {
     if (inviteRead.current) return;
     inviteRead.current = true;
-    const code = new URLSearchParams(location.search).get('room')?.trim().toUpperCase() ?? '';
+    const url = new URL(location.href);
+    const code = url.searchParams.get('room')?.trim().toUpperCase() ?? '';
     const stored = remembered.current;
-    if (ROOM_CODE.test(code) && (code !== stored.code || stored.queue)) {
-      setCodeInput(code);
-      void operate('join', { code });
+    if (ROOM_CODE.test(code)) {
+      if (code !== stored.code || stored.queue) {
+        setCodeInput(code);
+        void operate('join', { code });
+      }
+      return;
+    }
+    const matchKey = url.searchParams.get('match');
+    if (matchKey) {
+      url.searchParams.delete('match');
+      history.replaceState(history.state, '', url);
+      void operate('queue-offer', { matchKey });
     }
   }, [operate]);
 
   const phase = room?.status;
+  const inRoom = phase === 'waiting' || phase === 'playing' || phase === 'between';
+  useEffect(() => {
+    onRoomActivityChange?.(inRoom);
+    return () => onRoomActivityChange?.(false);
+  }, [inRoom, onRoomActivityChange]);
   useEffect(() => {
     if (stampEndsAt === null) return;
     const timer = window.setTimeout(() => setStampEndsAt(null), Math.max(0, stampEndsAt - performance.now()));

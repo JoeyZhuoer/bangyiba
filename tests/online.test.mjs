@@ -55,6 +55,15 @@ async function fixture(t, { characters, songs, published = {} } = {}) {
     return { status: response.status, body: await response.json() };
   }
 
+  async function offers(token, cookie) {
+    const headers = new Headers();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (cookie) headers.set('Cookie', cookie);
+    const response = await online.fetch(new Request(`${origin}/api/online/queue-offers`, { headers }), env);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return { status: response.status, body: await response.json() };
+  }
+
   async function register(username) {
     const email = `${username.toLowerCase()}@example.test`;
     const mailResponse = await online.fetch(new Request(`${origin}/api/account/send-code`, {
@@ -91,7 +100,7 @@ async function fixture(t, { characters, songs, published = {} } = {}) {
     };
   }
 
-  return { action, audio, count, database, env, register };
+  return { action, audio, offers, count, database, env, register };
 }
 
 function assertError(result, status, error) {
@@ -217,6 +226,122 @@ test('concurrent queues claim full groups independently for each player count', 
     assert.equal(room.round.number, 1);
     assert.equal(room.players.length, room.playerCount);
   }
+});
+
+test('matching notices group public settings and let accounts and guests share one three-player queue', async t => {
+  const setTime = controlClock(t);
+  const { action, offers, count, register } = await fixture(t);
+  const owner = await register('OfferHost');
+  const visitor = randomUUID();
+  const observer = randomUUID();
+  const third = await register('OfferThird');
+  const options = { mode: 'character', bestOf: 3, pool: 'mygo+roselia', playerCount: 3 };
+  const queueSettings = { ...options, pool: 'roselia+mygo' };
+  const matchKey = 'character/3/roselia+mygo/3';
+  const candidate = { matchKey, openedAt: testStart, waiting: 1, settings: queueSettings };
+
+  assertError(await offers(), 401, 'unauthorized');
+  assert.deepEqual(await offers(visitor), { status: 200, body: { offers: [] } });
+  assert.deepEqual(await owner.action('queue', options), { status: 200, body: { queued: true } });
+  assert.deepEqual(await offers(visitor), { status: 200, body: { offers: [candidate] } });
+  assert.deepEqual(await offers(null, owner.cookie), { status: 200, body: { offers: [] } });
+
+  setTime(testStart + 300);
+  assert.deepEqual(await action('queue-offer', visitor, { matchKey }), {
+    status: 200, body: { queued: true, settings: queueSettings },
+  });
+  assert.deepEqual(await offers(visitor), { status: 200, body: { offers: [] } });
+  assert.deepEqual(await offers(null, third.cookie), {
+    status: 200, body: { offers: [{ ...candidate, waiting: 2 }] },
+  });
+
+  const room = roomOf(await third.action('queue-offer', { matchKey }));
+  assert.equal(room.playerCount, options.playerCount);
+  assert.equal(room.bestOf, options.bestOf);
+  assert.equal(room.pool, queueSettings.pool);
+  assert.equal(room.players.length, options.playerCount);
+  assert.equal(roomOf(await action('queue', visitor, queueSettings)).code, room.code);
+  assert.equal(roomOf(await owner.action('queue', queueSettings)).code, room.code);
+  assert.equal(await count('online_queue'), 0);
+
+  assert.deepEqual(await action('queue', observer, characterSettings), { status: 200, body: { queued: true } });
+  const newOffer = 'character/1/random';
+  assert.deepEqual(await offers(visitor), { status: 200, body: { offers: [] } });
+  assertError(await action('queue-offer', visitor, { matchKey: newOffer }), 409, 'active_room');
+  const privateRoom = roomOf(await action('create', randomUUID(), characterSettings));
+  const privateMember = randomUUID();
+  roomOf(await action('join', privateMember, { code: privateRoom.code }));
+  assert.deepEqual(await offers(privateMember), { status: 200, body: { offers: [] } });
+  assertError(await action('queue-offer', privateMember, { matchKey: newOffer }), 409, 'active_room');
+
+  // A player finishing a series can receive and accept another notice immediately.
+  setTime(room.intro.autoStartAt + 1);
+  const activeRoom = roomOf(await third.action('room', { code: room.code }));
+  assert.equal(activeRoom.status, 'playing');
+  await action('leave', visitor, { code: room.code });
+  await owner.action('leave', { code: room.code });
+  assert.equal(roomOf(await third.action('room', { code: room.code })).status, 'finished');
+  assert.deepEqual((await offers(null, third.cookie)).body.offers.map(({ matchKey }) => matchKey), [newOffer]);
+  const next = roomOf(await third.action('queue-offer', { matchKey: newOffer }));
+  assert.equal(next.playerCount, 2);
+  assert.notEqual(next.code, room.code);
+});
+
+test('matching notice preserves four-player song settings and drops canceled, expired or claimed groups', async t => {
+  const setTime = controlClock(t);
+  const { action, count, database, env, offers, register } = await fixture(t, { songs, published });
+  const waiting = randomUUID();
+  const visitor = randomUUID();
+  const options = { mode: 'song', bestOf: 5, pool: 'mygo', difficulty: 'normal', playerCount: 4 };
+  const matchKey = 'song/5/mygo/normal/4';
+  const display = { matchKey, openedAt: testStart, waiting: 1, settings: options };
+
+  assert.deepEqual(await action('queue', waiting, options), { status: 200, body: { queued: true } });
+  assert.deepEqual(await action('queue', visitor, characterSettings), { status: 200, body: { queued: true } });
+  const cachedAssets = env.ASSETS;
+  env.ASSETS = { fetch() { assert.fail('Queue notices must not load catalog assets'); } };
+  assert.deepEqual(await offers(visitor), { status: 200, body: { offers: [display] } });
+  env.ASSETS = cachedAssets;
+
+  const crossSite = await online.fetch(new Request(`${origin}/api/online/queue-offer`, {
+    method: 'POST', headers: { Origin: 'https://other.test', 'Content-Type': 'application/json', Authorization: `Bearer ${visitor}` },
+    body: JSON.stringify({ matchKey }),
+  }), env);
+  assertError({ status: crossSite.status, body: await crossSite.json() }, 403, 'invalid_origin');
+  assertError(await action('queue-offer', visitor, { matchKey: 'song/5/mygo/4/extra' }), 409, 'queue_offer_unavailable');
+
+  await action('cancel', waiting);
+  assert.deepEqual(await offers(visitor), { status: 200, body: { offers: [] } });
+  assertError(await action('queue-offer', visitor, { matchKey }), 409, 'queue_offer_unavailable');
+  assert.equal(await count('online_queue'), 1);
+  assert.equal((await offers(randomUUID())).body.offers[0].matchKey, 'character/1/random');
+
+  await action('queue', waiting, options);
+  setTime(testStart + 25_001);
+  assert.deepEqual(await offers(visitor), { status: 200, body: { offers: [] } });
+  assertError(await action('queue-offer', visitor, { matchKey }), 409, 'queue_offer_unavailable');
+
+  await action('queue', waiting, options);
+  const { account } = await register('GuestOwner');
+  const guestId = createHash('sha256').update(waiting).digest('hex');
+  await database.prepare('INSERT INTO guest_claims (guest_id, account_id, claimed_at) VALUES (?, ?, ?)')
+    .bind(guestId, account.id, testStart + 25_001).run();
+  assert.deepEqual(await offers(visitor), { status: 200, body: { offers: [] } });
+  assertError(await action('queue-offer', visitor, { matchKey }), 409, 'queue_offer_unavailable');
+
+  const liveHost = randomUUID();
+  assert.deepEqual(await action('queue', liveHost, options), { status: 200, body: { queued: true } });
+  const applicants = [visitor, randomUUID(), randomUUID()];
+  for (const applicant of applicants.slice(0, 2)) {
+    assert.deepEqual(await action('queue-offer', applicant, { matchKey }), {
+      status: 200, body: { queued: true, settings: options },
+    });
+  }
+  const room = roomOf(await action('queue-offer', applicants[2], { matchKey }));
+  for (const [key, value] of Object.entries(options)) assert.equal(room[key], value);
+  assert.equal(room.players.length, options.playerCount);
+  assert.equal(roomOf(await action('queue', liveHost, options)).code, room.code);
+
 });
 
 test('a player leaving a matched group during introductions closes the waiting room', async t => {

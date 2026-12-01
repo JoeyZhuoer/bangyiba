@@ -4,6 +4,7 @@ export const ONLINE_MESSAGES = {
   '6 位房间码': ['6文字のルームコード', '6-character room code'],
   '加入': ['参加', 'Join'],
   '随机匹配': ['ランダムマッチ', 'Find a match'],
+  '这场随机匹配已结束。': ['このマッチングは終了しました。', 'This matchmaking session has ended.'],
   '创建房间': ['ルームを作る', 'Create room'],
   '正在重连…': ['再接続中…', 'Reconnecting…'],
   '正在匹配对手…': ['対戦相手を検索中…', 'Finding an opponent…'],

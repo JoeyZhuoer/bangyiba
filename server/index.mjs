@@ -8,6 +8,7 @@ import {
   submitDuelGuess, unlockedSongTracks,
 } from './duel.mjs';
 import { guestHasClaim, guestIdFor } from './guest-results.mjs';
+import { DEFAULT_PLAYER_COUNT, matchKeyFor, queueSettings } from './match-settings.mjs';
 import { COMPLETED_TTL, OnlineStore } from './rooms.mjs';
 import { presenceResponse } from './presence.mjs';
 import { socialResponse } from './social.mjs';
@@ -17,7 +18,6 @@ const PREFIX = '/api/online/';
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_BODY_BYTES = 4096;
 const MAX_ATTEMPTS = 6;
-const DEFAULT_PLAYER_COUNT = 2;
 const catalogCache = new WeakMap();
 export const MATCH_INTRO_MS = 8_000;
 
@@ -258,21 +258,40 @@ async function join(store, playerId, code, now, invitation) {
   throw new ApiError('please_retry', 409);
 }
 
-async function match(store, playerId, body, catalog, now) {
+function offeredSettings(key) {
+  const settings = queueSettings(key);
+  return settings && matchKeyFor(settings) === key ? settings : null;
+}
+
+async function listQueueOffers(store, playerId, now) {
+  const cohorts = await store.queueOffers(playerId, now);
+  const offers = [];
+  for (const cohort of cohorts) {
+    const settings = offeredSettings(cohort.matchKey);
+    if (settings && cohort.waiting < settings.playerCount) offers.push({ ...cohort, settings });
+  }
+  return { offers };
+}
+
+async function match(store, playerId, body, catalog, now, offer = false) {
   const difficulty = requestedDifficulty(body);
   const playerCount = requestedPlayerCount(body);
   const active = await store.active(playerId, now);
-  if (active) return present(active.room, playerId);
+  if (active) {
+    if (offer) throw new ApiError('active_room', 409);
+    return present(active.room, playerId);
+  }
   const options = settings(body, catalog, { difficulty, playerCount });
-  // Existing queue keys are the two-player rooms, including older uniform song matches.
-  const matchPool = options.mode === 'character' && options.pool === 'all' ? 'random' : options.pool;
-  const matchKey = [options.mode, options.bestOf, matchPool];
-  if (options.difficulty === 'normal') matchKey.push('normal');
-  if (playerCount !== DEFAULT_PLAYER_COUNT) matchKey.push(String(playerCount));
-  const key = matchKey.join('/');
+  const key = matchKeyFor(options);
   await store.releaseExpiredMembership(playerId, now);
   await requireUnclaimedGuest(store.db, playerId);
-  await store.enqueue(playerId, key, now);
+  const queuedAt = offer ? Date.now() : now;
+  const enqueued = await store.enqueue(playerId, key, queuedAt, offer ? playerCount : undefined);
+  if (offer && !enqueued) {
+    if (await store.active(playerId, Date.now())) throw new ApiError('active_room', 409);
+    await requireUnclaimedGuest(store.db, playerId);
+    throw new ApiError('queue_offer_unavailable', 409);
+  }
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const opponents = await store.opponents(playerId, key, Date.now(), playerCount - 1);
     if (opponents.length !== playerCount - 1) break;
@@ -293,7 +312,7 @@ async function match(store, playerId, body, catalog, now) {
   const assigned = await store.active(playerId, now);
   if (assigned) return present(assigned.room, playerId);
   await requireUnclaimedGuest(store.db, playerId);
-  return { queued: true };
+  return offer ? { queued: true, settings: body } : { queued: true };
 }
 
 function setWaitingAction(action, room, playerId, opts) {
@@ -465,14 +484,16 @@ export default {
         await env.DB.prepare('SELECT code FROM online_rooms LIMIT 1').first();
         return json({ online: true });
       }
-      if (request.method !== (action === 'audio' ? 'GET' : 'POST')) throw new ApiError('invalid_method', 405);
+      const read = action === 'audio' || action === 'queue-offers';
+      if (request.method !== (read ? 'GET' : 'POST')) throw new ApiError('invalid_method', 405);
       const account = await accountFor(request, env.DB);
-      if (account && request.method === 'POST' && !isSameOriginMutation(request)) throw new ApiError('invalid_origin', 403);
+      if ((account || action === 'queue-offer') && !read && !isSameOriginMutation(request)) throw new ApiError('invalid_origin', 403);
       const playerId = account ? `account:${account.id}` : await guestIdFor(request);
       if (!playerId) throw new ApiError('unauthorized', 401);
       const store = new OnlineStore(env.DB);
       if (action === 'stamp') return json(await sendStamp(store, await readBody(request), playerId));
       const now = Date.now();
+      if (action === 'queue-offers') return json(await listQueueOffers(store, playerId, now));
       const catalog = await catalogFor(env, url);
       if (action === 'audio') return await streamAudio(env, store, playerId, url, catalog);
       const body = await readBody(request);
@@ -482,6 +503,11 @@ export default {
       if (action === 'create') return json(await create(store, playerId, body, catalog, now));
       if (action === 'join') return json(await join(store, playerId, parseCode(body.code), now));
       if (action === 'queue') return json(await match(store, playerId, body, catalog, now));
+      if (action === 'queue-offer') {
+        const settings = offeredSettings(body.matchKey);
+        if (!settings) throw new ApiError('queue_offer_unavailable', 409);
+        return json(await match(store, playerId, settings, catalog, Date.now(), true));
+      }
       if (action === 'cancel') {
         await store.cancel(playerId);
         const active = await store.active(playerId, now);

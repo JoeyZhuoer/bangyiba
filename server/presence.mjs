@@ -1,7 +1,6 @@
-import { normalizeCharacterPool, normalizeSongPool } from '../dist/song-pools.mjs';
 import { accountFor, isSameOriginMutation } from './accounts.mjs';
-import { BEST_OF_OPTIONS } from './duel.mjs';
 import { guestIdFor } from './guest-results.mjs';
+import { DEFAULT_PLAYER_COUNT, gameSettings, queueSettings } from './match-settings.mjs';
 
 const BROWSER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PRESENCE_MS = 120_000;
@@ -52,31 +51,9 @@ async function heartbeat(request, db, readBody) {
   return json({ online, canViewUsers: Boolean(can_view_users) });
 }
 
-function gameSettings(mode, bestOf, pool, playerCount, difficulty) {
-  if (!BEST_OF_OPTIONS.includes(bestOf) || ![2, 3, 4].includes(playerCount)) return null;
-  if (mode === 'character') {
-    const normalized = normalizeCharacterPool(pool == null || pool === 'random' ? 'all' : pool);
-    return normalized && { mode, bestOf, pool: normalized, playerCount };
-  }
-  if (mode === 'song') {
-    const normalized = normalizeSongPool(pool ?? 'all');
-    return normalized && { mode, bestOf, pool: normalized, playerCount, difficulty: difficulty === 'normal' ? 'normal' : 'veteran' };
-  }
-  return null;
-}
-
-function queueSettings(matchKey) {
-  if (!matchKey) return null;
-  // Older entries omit difficulty and capacity. Both normal and legacy keys remain valid.
-  const [mode, bestOf, pool, suffix, capacity] = matchKey.split('/');
-  const difficulty = suffix === 'normal' || suffix === 'veteran' ? suffix : undefined;
-  const playerCount = Number((difficulty ? capacity : suffix) ?? 2);
-  return gameSettings(mode, Number(bestOf), pool, playerCount, difficulty);
-}
-
 function userActivity(row) {
   const { id, username, room_status: roomStatus } = row;
-  const settings = gameSettings(row.room_mode, row.room_best_of, row.room_pool, row.room_capacity ?? 2, row.room_difficulty);
+  const settings = gameSettings(row.room_mode, row.room_best_of, row.room_pool, row.room_capacity ?? DEFAULT_PLAYER_COUNT, row.room_difficulty);
   if (settings && roomStatus === null) {
     return { id, username, status: 'waiting', settings: { ...settings, joined: row.room_joined } };
   }

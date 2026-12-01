@@ -1,13 +1,17 @@
-import { Search, Swords, UsersRound, X } from 'lucide-react';
+import { Search, Shuffle, Swords, UsersRound, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import ModalPortal from './components/ModalPortal';
-import { useI18n, type Messages } from './i18n';
+import { ensureGuestToken, guestHeaders, newGuestToken } from './guestSession';
+import { localPoolName, useI18n, type Messages } from './i18n';
 import { sitePath } from './sitePath';
 import { SocialRequestError, socialRequest, type FriendLists, type FriendPerson, type Relationship } from './socialClient';
+import { SONG_DIFFICULTY_LABELS } from './songDifficulty';
+import type { QuizMode, SongDifficulty } from './types';
 import './ui/social.css';
 
 const FRIENDS_REFRESH_MS = 25_000;
 const INVITES_REFRESH_MS = 6_000;
+const MATCH_OFFERS_REFRESH_MS = 5_000;
 const SEARCH_DELAY_MS = 275;
 const ROOM_CODE = /^[2-9A-HJ-NP-Z]{6}$/;
 const messages: Messages = {
@@ -36,7 +40,11 @@ const messages: Messages = {
   '找不到该用户。': ['このユーザーが見つかりません。', 'This user could not be found.'],
   '这条好友申请已失效。': ['このフレンド申請は受け付けられません。', 'This friend request is no longer available.'],
   '对战邀请': ['対戦への招待', 'Room Invitations'],
+  '联机通知': ['オンライン対戦の通知', 'Online Play Notifications'],
   '{username} 邀请你加入对战': ['{username}さんから対戦に招待されました', '{username} invited you to play'],
+  '随机匹配': ['ランダムマッチ', 'Random Match'],
+  '加入匹配': ['マッチングに参加', 'Join Matchmaking'],
+  '{waiting}/{capacity} 人': ['{waiting}/{capacity}人', '{waiting}/{capacity} players'],
   '加入': ['参加', 'Join'],
   '忽略': ['無視', 'Ignore'],
   '邀请已失效。': ['招待の有効期限が切れました。', 'This invitation is no longer available.'],
@@ -62,6 +70,12 @@ const errors: Record<string, string> = {
 type SearchUser = FriendPerson & { relationship: Relationship };
 type SearchState = { term: string; users: SearchUser[] } | { term: string; failed: true };
 type Invitation = { id: string; roomCode: string; from: FriendPerson; expiresAt: number };
+type MatchOffer = {
+  matchKey: string;
+  openedAt: number;
+  waiting: number;
+  settings: { mode: QuizMode; bestOf: number; pool: string; playerCount: number; difficulty?: SongDifficulty };
+};
 type FriendAction = 'request' | 'accept' | 'decline';
 
 function pollWhileVisible(interval: number, poll: (signal: AbortSignal) => Promise<void>) {
@@ -283,29 +297,60 @@ function FriendsControl() {
   </>;
 }
 
-function sendToRoom(code: string) {
+function sendToOnline(parameter: 'room' | 'match', value: string) {
   const target = new URL(sitePath(''), window.location.href);
-  target.searchParams.set('room', code);
+  target.searchParams.set(parameter, value);
   target.hash = 'online';
   window.location.assign(target.href);
 }
 
-function InvitationInbox() {
-  const { t } = useI18n(messages);
+function offerId(offer: MatchOffer) {
+  return `${offer.matchKey}:${offer.openedAt}`;
+}
+
+type OnlineNoticeProps = { accountId: string | null; inRoom: boolean };
+
+function OnlineNoticeInbox({ accountId, inRoom }: OnlineNoticeProps) {
+  const { t, language } = useI18n(messages);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [offers, setOffers] = useState<MatchOffer[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ id: string; label: string } | null>(null);
   const handled = useRef(new Set<string>());
+  const dismissedOffers = useRef(new Set<string>());
   const mutation = useRef<AbortController | null>(null);
 
-  useEffect(() => pollWhileVisible(INVITES_REFRESH_MS, async signal => {
-    try {
-      const result = await socialRequest<{ invitations: Invitation[] }>('invitations', { signal });
-      if (!signal.aborted) setInvitations(result.invitations.filter(invite => !handled.current.has(invite.id)));
-    } catch (error) {
-      if (!signal.aborted && error instanceof SocialRequestError && [401, 403].includes(error.status)) setInvitations([]);
+  useEffect(() => {
+    if (accountId === null) return;
+    return pollWhileVisible(INVITES_REFRESH_MS, async signal => {
+      try {
+        const result = await socialRequest<{ invitations: Invitation[] }>('invitations', { signal });
+        if (!signal.aborted) setInvitations(result.invitations.filter(invite => !handled.current.has(invite.id)));
+      } catch (error) {
+        if (!signal.aborted && error instanceof SocialRequestError && [401, 403].includes(error.status)) setInvitations([]);
+      }
+    });
+  }, [accountId]);
+
+  useEffect(() => {
+    if (inRoom) {
+      setOffers([]);
+      return;
     }
-  }), []);
+    const guestToken = accountId === null ? ensureGuestToken() ?? newGuestToken() : null;
+    return pollWhileVisible(MATCH_OFFERS_REFRESH_MS, async signal => {
+      try {
+        const response = await fetch(sitePath('api/online/queue-offers'), {
+          cache: 'no-store', signal, headers: guestHeaders(guestToken),
+        });
+        if (!response.ok) throw new Error('Match offers unavailable');
+        const result: { offers: MatchOffer[] } = await response.json();
+        if (!signal.aborted) setOffers(result.offers.filter(offer => !dismissedOffers.current.has(offerId(offer))));
+      } catch {
+        if (!signal.aborted) setOffers([]);
+      }
+    });
+  }, [accountId, inRoom]);
 
   useEffect(() => () => mutation.current?.abort(), []);
 
@@ -324,7 +369,7 @@ function InvitationInbox() {
       if (accept && (!roomCode || !ROOM_CODE.test(roomCode))) throw new SocialRequestError(409, 'invitation_unavailable');
       handled.current.add(inviteId);
       setInvitations(current => current.filter(invite => invite.id !== inviteId));
-      if (accept && roomCode) sendToRoom(roomCode);
+      if (accept && roomCode) sendToOnline('room', roomCode);
     } catch (error) {
       if (!signal.aborted) setError({ id: inviteId, label: errorLabel(error) });
     } finally {
@@ -333,10 +378,11 @@ function InvitationInbox() {
     }
   }
 
-  if (!invitations.length) return null;
+  const visibleOffers = inRoom ? [] : offers;
+  if (!invitations.length && !visibleOffers.length) return null;
   return <ModalPortal>
-    <section className="social-toasts" aria-label={t('对战邀请')}>
-      {invitations.map(invite => <article key={invite.id} className="social-toast">
+    <section className="social-toasts" aria-label={t(visibleOffers.length ? '联机通知' : '对战邀请')}>
+      {invitations.map(invite => <article key={`invite:${invite.id}`} className="social-toast">
         <Swords size={18} aria-hidden="true" />
         <div className="social-toast-content">
           <p role="status">{t('{username} 邀请你加入对战', { username: invite.from.username })}</p>
@@ -349,6 +395,32 @@ function InvitationInbox() {
           </div>
         </div>
       </article>)}
+      {visibleOffers.slice(0, 3).map(offer => {
+        const { mode, bestOf, pool, playerCount, difficulty } = offer.settings;
+        const id = offerId(offer);
+        const details = [
+          t(mode === 'song' ? '分轨猜曲' : '猜角色'),
+          localPoolName(pool, mode, language),
+          `BO${bestOf}`,
+          ...(difficulty ? [t(SONG_DIFFICULTY_LABELS[difficulty])] : []),
+          t('{waiting}/{capacity} 人', { waiting: offer.waiting, capacity: playerCount }),
+        ].join(' · ');
+        return <article key={`match:${id}`} className="social-toast match-offer-toast">
+          <Shuffle size={18} aria-hidden="true" />
+          <div className="social-toast-content">
+            <p role="status">{t('随机匹配')}</p>
+            <p className="social-toast-details">{details}</p>
+            <div className="social-actions">
+              <button type="button" className="btn btn-primary btn-sm" disabled={busy}
+                onClick={() => sendToOnline('match', offer.matchKey)}>{t('加入匹配')}</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+                dismissedOffers.current.add(id);
+                setOffers(current => current.filter(item => offerId(item) !== id));
+              }}>{t('忽略')}</button>
+            </div>
+          </div>
+        </article>;
+      })}
     </section>
   </ModalPortal>;
 }
@@ -357,6 +429,6 @@ export function FriendsBadge({ accountId }: { accountId: string }) {
   return <FriendsControl key={accountId} />;
 }
 
-export function InviteToasts({ accountId }: { accountId: string }) {
-  return <InvitationInbox key={accountId} />;
+export function InviteToasts({ accountId, inRoom = false }: { accountId: string | null; inRoom?: boolean }) {
+  return <OnlineNoticeInbox key={accountId ?? 'guest'} accountId={accountId} inRoom={inRoom} />;
 }

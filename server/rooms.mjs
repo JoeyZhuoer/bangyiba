@@ -5,6 +5,7 @@ const WAITING_TTL = 20 * 60_000;
 const PLAYING_TTL = 90 * 60_000;
 export const COMPLETED_TTL = 45 * 60_000;
 const QUEUE_TTL = 25_000;
+const QUEUE_OFFER_LIMIT = 6;
 
 function roomExpiry(room, now) {
   if (!room.duel) return now + WAITING_TTL;
@@ -165,17 +166,45 @@ export class OnlineStore {
     return result.meta.changes > 0;
   }
 
-  async enqueue(playerId, matchKey, now) {
-    await this.statement(
+  async queueOffers(playerId, now) {
+    const { results } = await this.statement(`
+      SELECT q.match_key AS matchKey, MIN(q.joined_at) AS openedAt, COUNT(*) AS waiting
+      FROM online_queue q
+      WHERE q.expires_at > ? AND q.player_id != ?
+        AND NOT EXISTS (SELECT 1 FROM guest_claims c WHERE c.guest_id = q.player_id)
+        AND NOT EXISTS (
+          SELECT 1 FROM online_queue mine WHERE mine.player_id = ? AND mine.match_key = q.match_key AND mine.expires_at > ?
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM online_members m JOIN online_rooms r ON r.code = m.room_code
+          WHERE m.player_id = ? AND r.expires_at > ?
+        )
+        AND ${UNCLAIMED_GUEST}
+      GROUP BY q.match_key ORDER BY openedAt, q.match_key LIMIT ?
+    `, now, playerId, playerId, now, playerId, now, playerId, QUEUE_OFFER_LIMIT).all();
+    return results;
+  }
+
+  async enqueue(playerId, matchKey, now, offeredCapacity) {
+    // An offer can disappear between the notification and the request to join.
+    const peerGuard = offeredCapacity ? `
+      AND (
+        SELECT COUNT(*) FROM online_queue q WHERE q.match_key = ? AND q.player_id != ? AND q.expires_at > ?
+          AND NOT EXISTS (SELECT 1 FROM guest_claims c WHERE c.guest_id = q.player_id)
+      ) BETWEEN 1 AND ?
+    ` : '';
+    const peers = offeredCapacity ? [matchKey, playerId, now, offeredCapacity - 1] : [];
+    const result = await this.statement(
       'INSERT INTO online_queue (player_id, match_key, joined_at, expires_at) '
       + 'SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM online_members WHERE player_id = ?) '
-      + 'AND ' + UNCLAIMED_GUEST + ' '
-      + 'ON CONFLICT(player_id) DO UPDATE SET '
+      + 'AND ' + UNCLAIMED_GUEST + peerGuard
+      + ' ON CONFLICT(player_id) DO UPDATE SET '
       + 'joined_at = CASE WHEN online_queue.match_key = excluded.match_key AND online_queue.expires_at > excluded.joined_at '
       + 'THEN online_queue.joined_at ELSE excluded.joined_at END, '
       + 'match_key = excluded.match_key, expires_at = excluded.expires_at',
-      playerId, matchKey, now, now + QUEUE_TTL, playerId, playerId,
+      playerId, matchKey, now, now + QUEUE_TTL, playerId, playerId, ...peers,
     ).run();
+    return result.meta.changes > 0;
   }
 
   async opponents(playerId, matchKey, now, limit) {
