@@ -6,7 +6,7 @@ import {
 import { ClipPlayer, ORIGINAL_SONG_TRACKS, songTrackOrder, songTrackPaths, SONG_CLIP_SECONDS, SONG_TRACK_ORDER, TRACKS, tracksAfterMisses } from '../../dist/audio.mjs';
 import { BAND_NAMES } from '../../dist/bands.mjs';
 import { dailyKey, newDailyRound } from '../../dist/daily.mjs';
-import { chooseSong } from '../../dist/song-difficulty.mjs';
+import { chooseSong, recentSongIds } from '../../dist/song-difficulty.mjs';
 import { characterPoolEntries, songPoolEntries } from '../../dist/song-pools.mjs';
 import type { Account } from './accountClient';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
@@ -35,6 +35,7 @@ type Round = {
   status: 'playing' | 'won' | 'lost' | 'revealed';
   difficulty?: SongDifficulty;
   songTracks?: readonly Track[];
+  recentSongIds?: string[];
   feedback?: (CharacterFeedback | SongFeedback | null)[];
 };
 type SoloState = { round: Round | null; date: string };
@@ -103,7 +104,11 @@ function songRoundKey(pool: string, difficulty: SongDifficulty) {
   return difficulty === 'veteran' ? pool : difficulty + '/' + pool;
 }
 
-function newRound(view: SoloView, entries: Entry[], published: QuizCatalog['published'], date: string, difficulty: SongDifficulty, previousId?: string) {
+function newRound(
+  view: SoloView, entries: Entry[], published: QuizCatalog['published'], date: string, difficulty: SongDifficulty,
+  previous?: Round | null,
+) {
+  const previousId = previous?.answerId ?? undefined;
   if (view === 'daily') return newDailyRound(entries, date) as Round | null;
   if (view !== 'song') return createRound(entries, previousId) as Round | null;
 
@@ -111,8 +116,11 @@ function newRound(view: SoloView, entries: Entry[], published: QuizCatalog['publ
     const paths = songTrackPaths(published, entry.id, entry.openingTrack);
     return paths ? [{ ...entry, tracks: Object.keys(paths) as Track[] }] : [];
   });
-  const answer = chooseSong(playable, { difficulty, previousId });
-  return answer ? { answerId: answer.id, guesses: [], status: 'playing', songTracks: answer.tracks, difficulty } as Round : null;
+  const recentIds = recentSongIds(previousId, previous?.recentSongIds);
+  const answer = chooseSong(playable, { difficulty, previousId, recentIds });
+  return answer ? {
+    answerId: answer.id, guesses: [], status: 'playing', songTracks: answer.tracks, recentSongIds: recentIds, difficulty,
+  } as Round : null;
 }
 
 function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog['published'], pool: string, characters: Entry[], difficulty: SongDifficulty): SoloState {
@@ -134,14 +142,14 @@ function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog[
     && round.guesses.every(id => (id === null && view === 'song') || entries.some(entry => entry.id === id))
     && (view !== 'daily' || (saved.dailyDate === state.date && newDailyRound(entries, state.date)?.answerId === round.answerId));
   if (!isValid) {
-    state.round = newRound(view, entries, published, state.date, difficulty, round?.answerId ?? undefined);
+    state.round = newRound(view, entries, published, state.date, difficulty, round);
   } else if (view === 'song') {
     const paths = songTrackPaths(published, round.answerId, answer.openingTrack);
     const priorTracks = round.songTracks;
     const previousOpening = Array.isArray(priorTracks) ? priorTracks[0] ?? 'drums' : 'drums';
     const openingTrack = answer.openingTrack ?? 'drums';
     if (round.status === 'playing' && previousOpening !== openingTrack) {
-      return { ...state, round: newRound(view, entries, published, state.date, difficulty, round.answerId ?? undefined) };
+      return { ...state, round: newRound(view, entries, published, state.date, difficulty, round) };
     }
     const savedTracks = Array.isArray(priorTracks)
       ? (songTrackOrder(previousOpening) as readonly Track[]).filter(track => priorTracks.includes(track)) : [];
@@ -151,8 +159,8 @@ function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog[
     const songTracks = savedTracks.length ? savedTracks : fallbackTracks as readonly Track[];
     const status = round.status === 'playing' && round.guesses.length >= songTracks.length ? 'lost' : round.status;
     state.round = status === 'playing' && !songTracks.every(track => paths?.[track])
-      ? newRound(view, entries, published, state.date, difficulty, round.answerId ?? undefined)
-      : { answerId: round.answerId, guesses: round.guesses, status, songTracks, difficulty };
+      ? newRound(view, entries, published, state.date, difficulty, round)
+      : { answerId: round.answerId, guesses: round.guesses, status, songTracks, recentSongIds: round.recentSongIds, difficulty };
   }
   return state;
 }
@@ -325,7 +333,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     if (tracked && round?.id) {
       if (!await updateTrackedRound('start', { ...startSettings, newRound: true, previousRoundId: round.id })) return;
     } else {
-      setState({ ...state, round: newRound(view, entries, published, state.date, difficulty, round?.answerId ?? undefined) });
+      setState({ ...state, round: newRound(view, entries, published, state.date, difficulty, round) });
     }
     setOverlay(false);
     setAnimate(false);

@@ -186,3 +186,49 @@ test('signed-in song difficulties draw playable songs and resume separately in t
   assert.equal(roundOf(await post('reveal', { roundId: next.id })).answerId, 'fixture-plain');
   assert.equal(roundOf(await post('start', settings)).id, legacy.id);
 });
+
+test('guest solo song recency is scoped to one pool and difficulty and permits later repeats', async t => {
+  let pick = 0;
+  t.mock.method(crypto, 'getRandomValues', values => values.fill(pick));
+  const { post } = await fixture(t, {
+    ...catalog,
+    song: [
+      { id: 'mygo-first', band: 'mygo' },
+      { id: 'mygo-second', band: 'mygo' },
+      { id: 'mygo-third', band: 'mygo' },
+      { id: 'mygo-fourth', band: 'mygo' },
+      { id: 'roselia-only', band: 'roselia' },
+    ],
+    published: Object.fromEntries(['mygo-first', 'mygo-second', 'mygo-third', 'mygo-fourth', 'roselia-only'].map(
+      id => [id, { drums: './audio/catalog/' + id + '-drums.webm' }],
+    )),
+  });
+  const guest = { id: randomUUID(), guest: true };
+  const settings = { mode: 'song', difficulty: 'veteran' };
+  const start = (pool, difficulty = 'veteran') => post('start', { ...settings, pool, difficulty }, guest).then(roundOf);
+  const reveal = round => post('reveal', { roundId: round.id }, guest).then(roundOf);
+  const advance = (round, pool = 'mygo') => post('start', {
+    ...settings, pool, newRound: true, previousRoundId: round.id,
+  }, guest).then(roundOf);
+
+  const first = await start('mygo');
+  assert.equal(first.answerId, null);
+  assert.equal((await reveal(first)).answerId, 'mygo-first');
+  const [second, duplicate] = await Promise.all([advance(first), advance(first)]);
+  assert.deepEqual(second, duplicate);
+  assert.equal((await reveal(second)).answerId, 'mygo-second');
+  assert.equal((await reveal(await start('all'))).answerId, 'mygo-first');
+  assert.equal((await reveal(await start('mygo', 'normal'))).answerId, 'mygo-first');
+
+  // The same pool resumes its existing round. The draw would favor the first track without the recent-song penalty.
+  assert.equal((await start('mygo')).id, second.id);
+  pick = Math.floor(0.2 * 2 ** 32);
+  const third = await advance(second);
+  assert.equal((await reveal(third)).answerId, 'mygo-third');
+  pick = 0;
+  assert.equal((await reveal(await advance(third))).answerId, 'mygo-first');
+
+  const only = await start('roselia');
+  assert.equal((await reveal(only)).answerId, 'roselia-only');
+  assert.equal((await reveal(await advance(only, 'roselia'))).answerId, 'roselia-only');
+});

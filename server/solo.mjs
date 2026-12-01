@@ -1,6 +1,6 @@
 import { publishedTrackPath, songTrackPaths, tracksAfterMisses } from '../dist/audio.mjs';
 import { characterComparison, createRound, revealRound, skipSongGuess, songComparison, submitGuess } from '../dist/game.mjs';
-import { chooseSong, isSongDifficulty } from '../dist/song-difficulty.mjs';
+import { chooseSong, isSongDifficulty, recentSongIds } from '../dist/song-difficulty.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, songPoolEntries } from '../dist/song-pools.mjs';
 import { guestHasClaim, guestResultStatements, UNCLAIMED_GUEST } from './guest-results.mjs';
 import { soloResultDetail } from './result-details.mjs';
@@ -51,7 +51,8 @@ function quizEntries(catalog, mode, pool) {
   return mode === 'song' ? songPoolEntries(catalog.song, pool) : characterPoolEntries(catalog.character, pool);
 }
 
-function chooseRound(entries, published, mode, difficulty, previousId) {
+function chooseRound(entries, published, mode, difficulty, previous) {
+  const previousId = previous?.answerId;
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
   if (mode === 'character') {
     const state = createRound(entries, previousId, random);
@@ -62,9 +63,10 @@ function chooseRound(entries, published, mode, difficulty, previousId) {
     const tracks = songTrackPaths(published, entry.id, entry.openingTrack);
     return tracks ? [{ id: entry.id, band: entry.band, songTracks: Object.keys(tracks) }] : [];
   });
-  const answer = chooseSong(candidates, { difficulty, previousId, random });
+  const recentIds = recentSongIds(previousId, previous?.recentSongIds);
+  const answer = chooseSong(candidates, { difficulty, previousId, recentIds, random });
   if (!answer) throw new SoloError('no_song_tracks', 409);
-  return { answerId: answer.id, status: 'playing', guesses: [], feedback: [], songTracks: answer.songTracks };
+  return { answerId: answer.id, status: 'playing', guesses: [], feedback: [], songTracks: answer.songTracks, recentSongIds: recentIds };
 }
 
 async function startRound(db, owner, catalog, {
@@ -94,7 +96,7 @@ async function startRound(db, owner, catalog, {
     }
     if (guest && await guestHasClaim(db, ownerId)) throw new SoloError('guest_claimed', 409);
     const id = crypto.randomUUID();
-    const state = chooseRound(entries, catalog.published, mode, difficulty ?? 'veteran', current?.state.answerId);
+    const state = chooseRound(entries, catalog.published, mode, difficulty ?? 'veteran', current?.state);
     const payload = JSON.stringify(state);
     const write = current
       ? db.prepare(`UPDATE ${table} SET round_id = ?, revision = 0, payload = ? WHERE ${ownerColumn} = ? AND round_id = ? AND revision = ? AND ${eligible}`)

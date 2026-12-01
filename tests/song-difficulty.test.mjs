@@ -87,3 +87,17 @@ test('normal retains future tracks and bands with positive default weights', () 
   assert.equal(chooseSong(pool, { random: draws(0.93, 0) }), funeuta);
   assert.equal(chooseSong(pool, { random: draws(0.95, 0) }), futureBandSong);
 });
+
+test('recency lowers track weights within a band and across bands without making older songs ineligible', () => {
+  const recentIds = [funeuta.id, killkiss.id];
+  const pool = [killkiss, funeuta, silent];
+  assert.equal(chooseSong(pool, { random: draws(0.43, 0.8) }), killkiss);
+  assert.equal(chooseSong(pool, { recentIds, random: draws(0.43, 0.8) }), silent);
+  assert.equal(chooseSong(pool, { recentIds, random: draws(0, 0) }), killkiss);
+  assert.equal(chooseSong(pool, { recentIds, random: draws(0.9, 0.1) }), funeuta);
+
+  const difficulty = 'veteran';
+  assert.equal(chooseSong(pool, { difficulty, random: draws(0.3) }), killkiss);
+  assert.equal(chooseSong(pool, { difficulty, recentIds, random: draws(0.3) }), funeuta);
+  assert.equal(chooseSong(pool, { difficulty, recentIds, random: draws(0.4) }), silent);
+});
