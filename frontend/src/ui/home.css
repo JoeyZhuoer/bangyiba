@@ -34,7 +34,7 @@
   left: 47%;
   width: 7rem;
   background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--accent) 22%, transparent), transparent);
-  transform: skewX(-18deg);
+  transform: skewX(var(--theme-skew));
 }
 .home-hero-copy { display: grid; justify-items: start; min-width: 0; }
 .home-title {
@@ -48,46 +48,53 @@
   text-shadow: 0.06em 0.06em 0 color-mix(in oklab, var(--accent) 55%, transparent);
   padding-inline-end: 0.1em;
 }
-.home-hero-art { display: grid; gap: var(--sp-4); justify-items: center; min-width: 0; }
-.home-roster {
+.home-hero-art {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  gap: var(--sp-2);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.home-roster {
+  --roster-gap: var(--sp-2);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - var(--roster-gap) * 4) / 5);
+  grid-template-rows: 4.375rem;
+  gap: var(--roster-gap);
   width: 100%;
+  height: 5rem;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  scroll-snap-type: x proximity;
 }
 .home-roster li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--sp-2);
-  align-items: center;
-  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--surface) 82%, transparent);
-}
-.home-roster-name { font-weight: 700; font-size: var(--fs-sm); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (prefers-reduced-motion: no-preference) {
-  .home-roster li { animation: roster-in var(--dur-slow) var(--ease-out) both; }
-  .home-roster li:nth-child(2) { animation-delay: 30ms; }
-  .home-roster li:nth-child(3) { animation-delay: 60ms; }
-  .home-roster li:nth-child(4) { animation-delay: 90ms; }
-  .home-roster li:nth-child(5) { animation-delay: 120ms; }
-  .home-roster li:nth-child(n + 6) { animation-delay: 150ms; }
-  @keyframes roster-in { from { opacity: 0; transform: translateY(6px); } }
-}
-
-.home-cast {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(1.75rem, 1fr));
+  justify-items: center;
+  align-content: center;
   gap: var(--sp-1);
-  width: 100%;
-  max-width: 26rem;
-  opacity: 0.92;
+  min-width: 0;
+  padding: var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--surface) 82%, transparent);
+  scroll-snap-align: start;
 }
-.home-cast .avatar { width: 100%; height: auto; aspect-ratio: 1; }
+.home-roster-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  line-height: 1.25;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* ---------- 入口卡 ---------- */
 .home-modes {
@@ -168,10 +175,6 @@
 :root[data-tone='light'] .mode-card-art { opacity: 0.51; }
 .mode-card:hover .mode-card-art { opacity: 0.83; }
 :root[data-tone='light'] .mode-card:hover .mode-card-art { opacity: 0.63; }
-@media (prefers-reduced-motion: no-preference) {
-  .mode-card-art { animation: art-in var(--dur-slow) var(--ease-out) both; }
-  @keyframes art-in { from { opacity: 0; } }
-}
 .mode-card:hover {
   transform: translateY(-3px);
   border-color: var(--card-accent);
@@ -228,30 +231,11 @@
 }
 @media (max-width: 720px) {
   .home-roster {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(2.75rem, 1fr);
-    gap: var(--sp-1);
-    overflow-x: auto;
-    scrollbar-width: thin;
+    --roster-gap: var(--sp-1);
+    grid-template-rows: 4rem;
+    height: 4.625rem;
   }
-  .home-roster li {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    justify-items: center;
-    row-gap: 2px;
-    padding: var(--sp-2) 2px;
-    border-radius: var(--r-md);
-    text-align: center;
-  }
-  .home-roster-name { max-width: 100%; font-size: 0.6875rem; }
-  .home-cast {
-    --home-cast-rows: 2;
-    align-content: start;
-    max-height: 3.75rem;
-    overflow: hidden;
-    mask-image: linear-gradient(#000 55%, transparent);
-  }
+  .home-roster-name { font-size: 0.6875rem; }
   .mode-card-title { font-size: var(--fs-xl); }
   .mode-card-icon { width: 2.75rem; height: 2.75rem; }
 }

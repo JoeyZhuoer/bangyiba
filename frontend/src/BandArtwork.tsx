@@ -64,6 +64,10 @@ const PORTRAIT_HEADS: Record<string, HeadFrame> = {
   rinko: [160, 92, 12, 124], rui: [160, 82, 12, 120], sakiko: [165, 82, 5, 105],
   shizuku: [165, 81, 2, 118], tomoe: [160, 87, 9, 112],
 };
+const AVATAR_PORTRAIT_HEADS: Partial<Record<string, HeadFrame>> = {
+  chu2: [160, 63, 35, 118], kaoru: [160, 97, 41, 110],
+  moca: [160, 52, 36, 119], saya: [160, 118, 37, 109],
+};
 export type CardArt = { id: string; url: string; frame: HeadFrame; feathered: boolean };
 
 export function cardArt(band: BandTheme, slot: CardSlot): CardArt | null {
@@ -74,7 +78,9 @@ export function cardArt(band: BandTheme, slot: CardSlot): CardArt | null {
   return url && frame ? { id, url, frame, feathered: !standingUrl } : null;
 }
 
-export function CharacterArt({ art, className }: { art: CardArt; className: string }) {
+export function CharacterArt({ art, className, loading }: {
+  art: CardArt; className: string; loading?: 'lazy';
+}) {
   const [width, centerX, top, height] = art.frame;
   const style = {
     '--art-width-factor': width / height,
@@ -84,7 +90,7 @@ export function CharacterArt({ art, className }: { art: CardArt; className: stri
   } as CSSProperties;
   return <span className={`character-art ${className}`} style={style} aria-hidden="true"
     data-character={art.id} data-feathered={art.feathered || undefined}>
-    <img src={art.url} alt="" decoding="async" />
+    <img src={art.url} alt="" loading={loading} decoding="async" />
   </span>;
 }
 
@@ -125,15 +131,20 @@ function givenName(entry: Entry) {
   return name.slice(surname > 0 && surname < name.length ? surname : 0);
 }
 
-export function CharacterAvatar({ entry, size = 'md' }: { entry: Entry; size?: 'sm' | 'md' | 'lg' }) {
-  const portrait = portraits.get(entry.id);
-  const url = portrait ? undefined : standing.get(entry.id);
-  const frame = STANDING_HEADS[entry.id];
+export function CharacterAvatar({ entry, size = 'md', centered = false }: {
+  entry: Entry; size?: 'sm' | 'md' | 'lg'; centered?: boolean;
+}) {
+  // The portrait crop already cuts off Kokoro's hair, so use her existing full artwork here.
+  const portrait = centered && entry.id === 'kokoro' ? undefined : portraits.get(entry.id);
+  const url = portrait ?? standing.get(entry.id);
+  const frame = portrait
+    ? centered && (AVATAR_PORTRAIT_HEADS[entry.id] ?? PORTRAIT_HEADS[entry.id])
+    : STANDING_HEADS[entry.id];
   const art = url && frame ? { id: entry.id, url, frame, feathered: false } : null;
   return (
     <span className="avatar" data-size={size} style={bandColors(entry.band)} aria-hidden="true">
-      {portrait ? <img src={portrait} alt="" loading="lazy" decoding="async" />
-        : art ? <CharacterArt art={art} className="avatar-art" /> : givenName(entry).slice(0, 1)}
+      {art ? <CharacterArt art={art} className="avatar-art" loading={centered ? 'lazy' : undefined} />
+        : portrait ? <img src={portrait} alt="" loading="lazy" decoding="async" /> : givenName(entry).slice(0, 1)}
     </span>
   );
 }

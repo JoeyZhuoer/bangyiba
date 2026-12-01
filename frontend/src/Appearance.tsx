@@ -1,4 +1,4 @@
-import { Moon, Palette, Sun, X } from 'lucide-react';
+import { Moon, Sun, X } from 'lucide-react';
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { BAND_THEMES } from '../../dist/bands.mjs';
 import { BandGlyph, type BandTheme } from './BandArtwork';
@@ -77,7 +77,7 @@ export default function Appearance({ band, onBandChange }: { band: BandTheme; on
     <button type="button" className="btn btn-ghost btn-sm theme-toggle"
       aria-label={t('主题设置，当前{band}{tone}', { band: localBandName(band, language), tone: t(tone === 'dark' ? '深色' : '浅色') })}
       onClick={() => picker.current?.showModal()}>
-      {band !== 'blast' ? <BandGlyph band={band} /> : <Palette size={16} aria-hidden="true" />}
+      <BandGlyph band={band} />
       <span className="btn-text">{t('主题')}</span>
     </button>
     <dialog ref={picker} className="dialog" aria-labelledby="band-theme-heading"
@@ -95,7 +95,10 @@ export default function Appearance({ band, onBandChange }: { band: BandTheme; on
             <Sun size={16} aria-hidden="true" />{t('浅色')}
           </button>
         </div>
-        <BandThemeOptions band={band} onBandChange={onBandChange} />
+        <BandThemeOptions band={band} onBandChange={value => {
+          picker.current?.close();
+          onBandChange(value);
+        }} />
       </div>
     </dialog>
   </>;

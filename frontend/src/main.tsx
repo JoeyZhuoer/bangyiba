@@ -1,5 +1,6 @@
 import { Disc3, Gamepad2, History, Swords, Trophy, User, UserRound } from 'lucide-react';
-import { lazy, Suspense, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
 import { PresenceBadge, usePresence, type SoloActivity } from './Presence';
@@ -77,35 +78,15 @@ function normalizedRoutePool(view: QuizMode | undefined, pool: string | undefine
   } catch { return null; }
 }
 
-function HomeCast({ characters }: { characters: QuizCatalog['characters'] }) {
-  const cast = useRef<HTMLDivElement>(null);
-  const [count, setCount] = useState(0);
-
-  useLayoutEffect(() => {
-    const grid = cast.current;
-    if (!grid) return;
-    const update = () => {
-      const style = getComputedStyle(grid);
-      const rows = Number(style.getPropertyValue('--home-cast-rows'));
-      const columns = style.gridTemplateColumns.trim().split(/\s+/).length;
-      setCount(rows ? Math.min(rows * columns, characters.length) : characters.length);
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, [characters.length]);
-
-  return <div ref={cast} className="home-cast" aria-hidden="true">
-    {characters.slice(0, count).map(entry => <CharacterAvatar key={entry.id} entry={entry} size="sm" />)}
-  </div>;
-}
+const FEATURED_CAST = new Set(['kasumi', 'ran', 'aya', 'yukina', 'kokoro']);
 
 function Home({ nav, band, characters }: {
   nav: ReactNode; band: BandTheme; characters: QuizCatalog['characters'];
 }) {
   const { t, language } = useI18n(messages);
-  const roster = band === 'blast' ? [] : characters.filter(entry => entry.band === band);
+  const roster = band === 'blast'
+    ? [...characters.filter(entry => FEATURED_CAST.has(entry.id)), ...characters.filter(entry => !FEATURED_CAST.has(entry.id))]
+    : characters.filter(entry => entry.band === band);
 
   return <Page title={t('邦一把')} isHome className="home-page" nav={nav}>
     <section className="home-hero" aria-labelledby="home-title">
@@ -114,12 +95,16 @@ function Home({ nav, band, characters }: {
       </div>
       <div className="home-hero-art">
         <BandArtwork band={band} />
-        {roster.length > 0 ? <ul className="home-roster" aria-label={t('{band} 成员', { band: localBandName(band, language) })}>
-          {roster.map(entry => <li key={entry.id}>
-            <CharacterAvatar entry={entry} />
-            <span className="home-roster-name">{localEntryName(entry, language)}</span>
-          </li>)}
-        </ul> : <HomeCast characters={characters} />}
+        <ul key={band} className="home-roster" tabIndex={roster.length > 5 ? 0 : undefined}
+          aria-label={t('{band} 成员', { band: localBandName(band, language) })}>
+          {roster.map(entry => {
+            const name = localEntryName(entry, language);
+            return <li key={entry.id}>
+              <CharacterAvatar entry={entry} centered />
+              <span className="home-roster-name" title={name}>{name}</span>
+            </li>;
+          })}
+        </ul>
       </div>
     </section>
     <nav className="home-modes" aria-label={t('主菜单')}>
@@ -152,7 +137,43 @@ function App() {
   const { t } = useI18n(messages);
   const [route, setRoute] = useState(routeFromLocation);
   const [band, setBandState] = useState(initialBandTheme);
-  const setBand = (next: BandTheme) => { setBandState(next); saveBandTheme(next); };
+  const activeThemeTransition = useRef<ViewTransition | null>(null);
+
+  function setBand(next: BandTheme) {
+    const root = document.documentElement;
+    activeThemeTransition.current?.skipTransition();
+    activeThemeTransition.current = null;
+    delete root.dataset.themeSweep;
+    if (next === band) return;
+
+    const apply = () => {
+      setBandState(next);
+      saveBandTheme(next);
+    };
+    if (typeof document.startViewTransition !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      apply();
+      return;
+    }
+
+    root.dataset.themeSweep = '';
+    const transition = document.startViewTransition(() => {
+      if (activeThemeTransition.current === transition) flushSync(apply);
+    });
+    activeThemeTransition.current = transition;
+    void transition.ready.catch(() => { /* A skipped transition still applies its theme. */ });
+    const clear = () => {
+      if (activeThemeTransition.current !== transition) return;
+      activeThemeTransition.current = null;
+      delete root.dataset.themeSweep;
+    };
+    void transition.finished.then(clear, clear);
+  }
+
+  useEffect(() => () => {
+    activeThemeTransition.current?.skipTransition();
+    activeThemeTransition.current = null;
+    delete document.documentElement.dataset.themeSweep;
+  }, []);
   const needsCharacters = ['home', 'character', 'daily', 'online'].includes(route.view);
   const needsSongs = route.view === 'song' || route.view === 'online';
   const { data: characters, failed: charactersFailed } = useCatalogData(needsCharacters, loadCharacters);
