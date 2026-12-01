@@ -35,6 +35,7 @@ const messages: Messages = {
   '{band} 成员': ['{band} メンバー', '{band} members'],
   '主菜单': ['メインメニュー', 'Main Menu'],
   '源代码 · AGPL-3.0': ['ソースコード · AGPL-3.0', 'Source Code · AGPL-3.0'],
+  '联系我': ['お問い合わせ', 'Contact me'],
   '无法加载登录状态。': ['ログイン状態を取得できません。', 'Could not check your sign-in status.'],
   '正在加载登录状态…': ['ログイン状態を確認中…', 'Checking sign-in…'],
   '题库加载失败，请刷新页面重试。': ['出題データを読み込めません。ページを更新してください。', 'Could not load the quiz data. Reload to try again.'],
@@ -127,7 +128,13 @@ function Home({ nav, band, characters }: {
       <MenuCard href="#leaderboard" title={t('排行榜')} color="#f6c56a" icon={<Trophy size={26} />} art={cardArt(band, 3)} />
       <MenuCard href="#history" title={t('历史')} color="#f48db4" icon={<History size={26} />} art={cardArt(band, 1)} />
     </nav>
-    <footer className="home-footer"><a href={SOURCE}>{t('源代码 · AGPL-3.0')}</a></footer>
+    <footer className="home-footer">
+      <a href={SOURCE}>{t('源代码 · AGPL-3.0')}</a>
+      <details className="home-contact">
+        <summary>{t('联系我')}</summary>
+        <span>QQ 3105296149</span>
+      </details>
+    </footer>
   </Page>;
 }
 

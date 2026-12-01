@@ -199,8 +199,18 @@
 .mode-card-arrow { flex-shrink: 0; color: var(--card-accent); transition: transform var(--dur) var(--ease); }
 .mode-card:hover .mode-card-arrow { transform: translateX(4px); }
 
-.home-footer { color: var(--muted); font-size: var(--fs-sm); }
-.home-footer a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+.home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 var(--sp-4);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.home-footer a, .home-contact summary { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+.home-contact summary { display: block; cursor: pointer; }
+.home-contact summary::-webkit-details-marker { display: none; }
+.home-contact span { display: block; margin-top: var(--sp-1); white-space: nowrap; }
 
 @media (max-width: 900px) {
   .home-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
