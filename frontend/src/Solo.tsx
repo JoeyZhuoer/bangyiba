@@ -13,6 +13,7 @@ import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type CharacterFeedback } from './characterClues';
 import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS, type SongFeedback } from './songClues';
 import AnswerOverlay from './components/AnswerOverlay';
+import AudioSpectrum, { type AudioSpectrumState } from './components/AudioSpectrum';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import { useGuessEffects } from './components/GuessEffects';
 import GuessInputBar from './components/GuessInputBar';
@@ -41,7 +42,6 @@ const LEGACY_SONG_ATTEMPTS = 4;
 const SONG_COLUMNS = [{ key: 'stage', label: '音轨' }, ...SONG_CLUE_COLUMNS, { key: 'outcome', label: '结果' }];
 const RESULTS = { won: '猜对了！', lost: '机会用完了', revealed: '答案揭晓' };
 const VIEW_ICONS = { character: Target, daily: CalendarDays, song: AudioLines };
-const PREVIEW = Array.from({ length: 52 }, (_, i) => 14 + 70 * Math.abs(Math.sin(i * .62) * Math.cos(i * .17)));
 const ROUND_ERRORS: Record<string, string> = {
   unauthorized: '登录已失效，请重新登录。',
   no_song_tracks: '这个曲池暂无可播放的音轨。',
@@ -160,62 +160,58 @@ function SongClip({ paths, tracks, settled, fetchClip }: {
   paths: string[] | null; tracks: readonly Track[]; settled: boolean; fetchClip?: (url: string) => Promise<Response>;
 }) {
   const { t } = useI18n(messages);
-  const player = useRef<ClipPlayer | null>(null);
+  const player = useMemo(() => new ClipPlayer(fetchClip), [fetchClip]);
   const revision = useRef(0);
-  const [playing, setPlaying] = useState(false);
-  const [wave, setWave] = useState(PREVIEW);
+  const [audioState, setAudioState] = useState<AudioSpectrumState>('idle');
+  const playing = audioState === 'loading' || audioState === 'playing';
   const [message, setMessage] = useState('');
   const mixKey = paths?.join('\n') ?? '';
 
   useLayoutEffect(() => {
     revision.current += 1;
-    player.current?.stop();
-    setPlaying(false);
-    setWave(PREVIEW);
+    player.stop();
+    setAudioState('idle');
     setMessage('');
-  }, [mixKey, settled]);
+  }, [player, mixKey, settled]);
 
   useEffect(() => {
     return () => {
       revision.current += 1;
-      player.current?.dispose();
+      player.dispose();
     };
-  }, []);
+  }, [player]);
 
   async function togglePlay() {
     if (!paths) return;
-    player.current ??= new ClipPlayer(fetchClip);
     const request = ++revision.current;
     if (playing) {
-      player.current.stop();
-      setPlaying(false);
+      player.stop();
+      setAudioState('idle');
       return;
     }
     setMessage('');
-    setPlaying(true);
+    setAudioState('loading');
     try {
-      await player.current.play(paths, SONG_CLIP_SECONDS, (_actual: number, heights: number[]) => {
-        if (revision.current === request && heights.length) setWave(heights);
+      await player.play(paths, SONG_CLIP_SECONDS, () => {
+        if (revision.current === request) setAudioState('playing');
       }, () => {
-        if (revision.current === request) setPlaying(false);
+        if (revision.current === request) setAudioState('complete');
       });
     } catch {
       if (revision.current !== request) return;
-      setPlaying(false);
+      setAudioState('idle');
       setMessage('片段加载失败，请重试。');
     }
   }
 
-  return <div className="song-player" data-playing={playing || undefined}>
+  return <div className="song-player">
     <button type="button" className="song-play" disabled={!paths}
       onPointerDown={event => { if (event.button === 0) event.preventDefault(); }} onClick={togglePlay}
       aria-label={t(playing ? '停止片段' : '播放片段')}>
       {playing ? <Square size={22} fill="currentColor" aria-hidden="true" /> : <Play size={24} fill="currentColor" aria-hidden="true" />}
     </button>
     <div className="song-signal">
-      <div className="waveform" aria-hidden="true">
-        {wave.map((height, index) => <i key={index} style={{ height: height + '%' }} />)}
-      </div>
+      <AudioSpectrum player={player} state={audioState} />
       <TrackLadder activeTracks={tracks} ready={Boolean(paths)} />
       {message && <p className="field-error" role="status">{t(message)}</p>}
     </div>

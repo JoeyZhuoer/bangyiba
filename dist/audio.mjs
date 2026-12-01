@@ -1,5 +1,6 @@
 export const TRACKS = { drums: '鼓', bass: '贝斯', keys: '键盘', guitar: '吉他', vocals: '人声' };
 export const SONG_CLIP_SECONDS = 15;
+export const SPECTRUM_BIN_COUNT = 1024;
 export const SONG_TRACK_ORDER = Object.freeze(Object.keys(TRACKS));
 export const ORIGINAL_SONG_TRACKS = Object.freeze(['drums', 'bass', 'guitar']);
 const PLAYBACK_CEILING = 10 ** (-1.5 / 20);
@@ -31,7 +32,8 @@ export function tracksAfterMisses(tracks, misses) {
 export class ClipPlayer {
   #fetchClip;
   #context;
-  #source;
+  #analyser;
+  #playback;
   #startTimer;
   #revision = 0;
   #cacheScope = null;
@@ -48,6 +50,31 @@ export class ClipPlayer {
 
   async unlock() {
     await this.#audioContext().resume();
+  }
+
+  #audioOutput(context) {
+    if (this.#analyser) return this.#analyser;
+    if (!context.createAnalyser) return context.destination;
+
+    const analyser = context.createAnalyser();
+    analyser.fftSize = SPECTRUM_BIN_COUNT * 2;
+    analyser.minDecibels = -88;
+    analyser.maxDecibels = -20;
+    analyser.smoothingTimeConstant = 0.25;
+    analyser.connect(context.destination);
+    this.#analyser = analyser;
+    return analyser;
+  }
+
+  sampleSpectrum(bins) {
+    const context = this.#context;
+    const playback = this.#playback;
+    if (!this.#analyser || !playback || context.state !== 'running') return null;
+    const elapsed = context.currentTime - playback.startAt;
+    const position = playback.offset + elapsed;
+    if (elapsed < 0 || position >= playback.duration) return null;
+    this.#analyser.getByteFrequencyData(bins);
+    return { sampleRate: context.sampleRate, progress: position / playback.duration };
   }
 
   async #load(url, context, signal) {
@@ -94,11 +121,12 @@ export class ClipPlayer {
   stop() {
     this.#revision += 1;
     clearTimeout(this.#startTimer);
-    if (this.#source) {
-      this.#source.onended = null;
-      this.#source.stop();
-      this.#source.disconnect();
-      this.#source = null;
+    if (this.#playback) {
+      const { source } = this.#playback;
+      this.#playback = undefined;
+      source.onended = null;
+      source.stop();
+      source.disconnect();
     }
   }
 
@@ -106,6 +134,8 @@ export class ClipPlayer {
     this.stop();
     this.#clearBuffers();
     this.#cacheScope = null;
+    this.#analyser?.disconnect();
+    this.#analyser = undefined;
     if (this.#context && this.#context.state !== 'closed') {
       void this.#context.close().catch(() => {});
     }
@@ -141,19 +171,20 @@ export class ClipPlayer {
     }
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(context.destination);
+    source.connect(this.#audioOutput(context));
     source.onended = () => {
       source.disconnect();
-      if (this.#source !== source) return;
+      if (this.#playback?.source !== source) return;
       clearTimeout(this.#startTimer);
-      this.#source = null;
+      this.#playback = undefined;
       onEnd();
     };
-    this.#source = source;
     const wait = Math.max(0, delay);
-    source.start(schedule ? context.currentTime + wait : 0, offset, duration - offset);
+    const startAt = context.currentTime + wait;
+    source.start(schedule ? startAt : 0, offset, duration - offset);
+    this.#playback = { source, startAt, offset, duration };
     const announceStart = () => {
-      if (this.#source === source) onStart(duration, heights, offset);
+      if (this.#playback?.source === source) onStart(duration, heights, offset);
     };
     if (wait > 0) this.#startTimer = setTimeout(announceStart, wait * 1000);
     else announceStart();

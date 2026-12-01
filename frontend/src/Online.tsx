@@ -2,7 +2,7 @@
 // Lobby cards, Countdown, and round-review markup adapted from csgofriberg
 // client/src/pages/SingleLobby.tsx, MultiLobby.tsx, and MultiRoom.tsx at 4ef158e81cad607bbea1d52764a55a688a0fdc39.
 // The data, actions, and presentation below have been modified for 邦一把.
-import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Disc3, DoorOpen, Hourglass, Link2, LogIn, Play, Plus, Shuffle, Square, Swords, Timer, UsersRound } from 'lucide-react';
 import Page from './components/Page';
@@ -12,6 +12,7 @@ import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import TrackLadder from './components/TrackLadder';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import AnswerOverlay from './components/AnswerOverlay';
+import AudioSpectrum, { type AudioSpectrumState } from './components/AudioSpectrum';
 import { type StampBubble, type StampEvent, STAMP_MESSAGES, StampFeed, StampPicker } from './components/Stamps';
 import { STAMP_COOLDOWN_MS } from '../../dist/stamps.mjs';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
@@ -47,8 +48,6 @@ type SongTiming = {
 };
 type SongClock = { playAt: number; answerAt: number; deadlineAt: number };
 type ClockSample = { code: string; offset: number; latency: number };
-type AudioState = 'idle' | 'loading' | 'playing' | 'complete';
-type WaveformPlayback = { heights: number[]; duration: number; startedAt: number };
 type Round = {
   number: number; deadlineAt: number | null; nextRoundAt: number | null; clipLength: number | null;
   track: Track | null; tracks?: Track[]; guessLimit: number; myGuesses: Guess[]; opponentGuessCount: number;
@@ -101,36 +100,6 @@ const SONG_COLUMNS = [...SONG_CLUE_COLUMNS, { key: 'result', label: '结果' }];
 const INTRO_STATS = [
   ['soloAccuracy', '单人正确率'], ['soloWinRate', '单人胜率'], ['onlineWinRate', '联机胜率'],
 ] as const;
-const WAVEFORM_PLACEHOLDER = Array.from({ length: 52 }, (_item, index) =>
-  14 + 67 * Math.abs(Math.sin(index * .61) * Math.cos(index * .23)));
-
-const OnlineWaveform = memo(function OnlineWaveform({ playback, state }: {
-  playback: WaveformPlayback | null; state: AudioState;
-}) {
-  const levels = playback?.heights ?? WAVEFORM_PLACEHOLDER;
-  const [progress, setProgress] = useState<{ playback: WaveformPlayback; count: number } | null>(null);
-  useEffect(() => {
-    if (!playback || state !== 'playing') return;
-    let frame = 0;
-    let heard = -1;
-    const step = (now: number) => {
-      const fraction = Math.min(1, Math.max(0, (now - playback.startedAt) / (playback.duration * 1000)));
-      const count = Math.ceil(levels.length * fraction);
-      if (count !== heard) {
-        heard = count;
-        setProgress({ playback, count });
-      }
-      if (fraction < 1) frame = requestAnimationFrame(step);
-    };
-    step(performance.now());
-    return () => cancelAnimationFrame(frame);
-  }, [levels.length, playback, state]);
-  const heard = state === 'complete' ? levels.length
-    : state === 'playing' && progress && progress.playback === playback ? progress.count : 0;
-  return <div className="waveform" aria-hidden="true">{levels.map((height, index) => (
-    <i key={index} className={index < heard ? 'heard' : undefined} style={{ height: `${height}%` }} />
-  ))}</div>;
-});
 
 class OnlineError extends Error {
   status: number;
@@ -419,12 +388,11 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const [songClock, setSongClock] = useState<SongClock | null>(null);
   const [expired, setExpired] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
-  const [audioState, setAudioState] = useState<AudioState>('idle');
+  const [audioState, setAudioState] = useState<AudioSpectrumState>('idle');
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [audioUnlocking, setAudioUnlocking] = useState(false);
   const [audioFailed, setAudioFailed] = useState(false);
   const [audioRetry, setAudioRetry] = useState(0);
-  const [waveform, setWaveform] = useState<WaveformPlayback | null>(null);
   const [keyboard, setKeyboard] = useState(false);
   const [bubbles, setBubbles] = useState<StampBubble[]>([]);
   const [stampCooling, setStampCooling] = useState(false);
@@ -701,7 +669,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const songPhase = useSongPhase(songClock);
   const activeTracks = activeRound?.tracks ?? (activeRound?.track ? [activeRound.track] : []);
   const trackStage = activeTracks.join(',');
-  useEffect(() => { stopAudio(); setWaveform(null); setAudioFailed(false); }, [
+  useEffect(() => { stopAudio(); setAudioFailed(false); }, [
     roomCode, phase, roundNumber, clipLength, trackStage, timedStage, expired, stopAudio,
   ]);
 
@@ -721,13 +689,10 @@ export default function Online({ characters, songs, published, nav, accountId, o
     setAudioFailed(false);
     setNotice(message => message === '片段加载失败，请重试。' ? '' : message);
     try {
-      await player.play(inputs, seconds, (duration: number, heights: number[]) => {
-        if (next !== audioRevision.current) return;
-        setWaveform({ heights, duration, startedAt: timing?.playAt ?? performance.now() });
-        setAudioState('playing');
+      await player.play(inputs, seconds, () => {
+        if (next === audioRevision.current) setAudioState('playing');
       }, () => {
         if (next !== audioRevision.current) return;
-        if (!timing) { stopAudio(); return; }
         setAudioState('complete');
       }, timing && { delay: () => (timing.playAt - performance.now()) / 1000 });
     } catch {
@@ -1144,14 +1109,14 @@ export default function Online({ characters, songs, published, nav, accountId, o
                   {t(canRetryAudio ? '重试播放' : selfAudioReady ? '恢复音频' : '开启音频')}
                 </button>}
               </div>}
-              {(!songTiming || activeTracks.length > 0) && <div className="song-player" data-playing={audioState === 'playing' || undefined}>
+              {(!songTiming || activeTracks.length > 0) && <div className="song-player">
                 {!songTiming && <button type="button" className="song-play" onClick={() => void playAudio()} disabled={busy || expired}
                   aria-label={t(audioState === 'loading' ? '取消加载' : audioState === 'playing' ? '停止片段' : '播放片段')}>
                   {audioState === 'loading' ? <span className="spinner" aria-hidden="true" />
                     : audioState === 'playing' ? <Square size={22} fill="currentColor" aria-hidden="true" /> : <Play size={24} fill="currentColor" aria-hidden="true" />}
                 </button>}
                 <div className="song-signal">
-                  <OnlineWaveform playback={waveform} state={audioState} />
+                  <AudioSpectrum player={player} state={audioState} />
                   <TrackLadder activeTracks={activeTracks} seconds={activeRound.clipLength ?? undefined} />
                 </div>
               </div>}

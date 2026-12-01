@@ -225,17 +225,6 @@
 .song-play:disabled { opacity: 0.45; cursor: not-allowed; }
 .song-play svg { margin-inline-start: 2px; }
 .song-signal { display: grid; flex: 1; gap: var(--sp-3); min-width: 0; }
-.waveform { display: flex; align-items: center; gap: clamp(1px, 0.3vw, 3px); height: 3.5rem; }
-.waveform i {
-  display: block;
-  flex: 1;
-  min-width: 1px;
-  border-radius: 2px;
-  background: var(--line-strong);
-  transition: background-color var(--dur) var(--ease);
-}
-[data-playing] .waveform i,
-.waveform i.heard { background: var(--accent); }
 
 .track-ladder { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
 .track-ladder li {
@@ -368,7 +357,6 @@
   .guess-submit { width: var(--control-h-lg); padding: 0; }
   .guess-submit-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .song-play { width: 3.75rem; height: 3.75rem; }
-  .waveform { height: 2.75rem; }
 }
 @media (max-width: 370px) {
   .band-filter + .guess-field .guess-field-icon { display: none; }
@@ -377,7 +365,6 @@
 @media (max-width: 760px), (max-height: 560px) {
   .keyboard-active .autocomplete-list { max-height: calc(var(--visual-viewport-height, 100dvh) * 0.5); }
   .keyboard-active .song-stage { padding: var(--sp-2) var(--sp-3); }
-  .keyboard-active .waveform { height: 2rem; }
   .keyboard-active .song-play { width: 2.75rem; height: 2.75rem; }
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ClipPlayer, SONG_CLIP_SECONDS, SONG_TRACK_ORDER, songTrackPaths, tracksAfterMisses } from '../dist/audio.mjs';
+import { ClipPlayer, SONG_CLIP_SECONDS, SONG_TRACK_ORDER, SPECTRUM_BIN_COUNT, songTrackPaths, tracksAfterMisses } from '../dist/audio.mjs';
 import { BAND_NAMES } from '../dist/bands.mjs';
 import { SONG_POOLS, isSongPool, normalizeSongPool, playableSongCount, songPoolBands, songPoolEntries, songPoolId, songPoolName } from '../dist/song-pools.mjs';
 
@@ -209,6 +209,108 @@ test('synchronized playback starts on the audio clock, catches up when late, and
     await play(-15);
     assert.equal(starts.length, 2);
     assert.equal(finishes, 1);
+  } finally {
+    player.dispose();
+    delete globalThis.AudioContext;
+  }
+});
+
+test('live spectrum samples the mixed audio path and follows the scheduled clip clock', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const decoded = Promise.withResolvers();
+  const decoding = Promise.withResolvers();
+  const sources = [];
+  const analysers = [];
+  let context;
+  let ended = 0;
+
+  globalThis.AudioContext = class {
+    state = 'suspended';
+    currentTime = 10;
+    sampleRate = 48_000;
+    destination = {};
+
+    constructor() { context = this; }
+    createBuffer(channels, length, sampleRate) { return new TestBuffer(channels, length, sampleRate); }
+    async decodeAudioData() {
+      decoding.resolve();
+      await decoded.promise;
+      return this.createBuffer(1, this.sampleRate * 15, this.sampleRate);
+    }
+
+    createAnalyser() {
+      const analyser = {
+        connections: [],
+        connect(node) { this.connections.push(node); },
+        disconnect() { this.connections.length = 0; },
+        getByteFrequencyData(bins) { bins.fill(96); },
+      };
+      analysers.push(analyser);
+      return analyser;
+    }
+
+    createBufferSource() {
+      const source = {
+        connections: [],
+        connect(node) { this.connections.push(node); },
+        disconnect() { this.connections.length = 0; },
+        stop() {},
+        start() {},
+      };
+      sources.push(source);
+      return source;
+    }
+
+    async resume() { this.state = 'running'; }
+    async close() { this.state = 'closed'; }
+  };
+
+  const player = new ClipPlayer(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
+  const bins = new Uint8Array(SPECTRUM_BIN_COUNT);
+  const play = delay => player.play('drums', 15, () => {}, () => { ended += 1; }, { delay: () => delay });
+
+  try {
+    assert.equal(player.sampleSpectrum(bins), null);
+    const pending = play(2);
+    await decoding.promise;
+    assert.equal(player.sampleSpectrum(bins), null);
+    decoded.resolve();
+    await pending;
+
+    assert.equal(analysers.length, 1);
+    const [analyser] = analysers;
+    assert.equal(analyser.fftSize, SPECTRUM_BIN_COUNT * 2);
+    assert.deepEqual(sources[0].connections, [analyser]);
+    assert.deepEqual(analyser.connections, [context.destination]);
+    context.currentTime = 11;
+    assert.equal(player.sampleSpectrum(bins), null);
+    context.currentTime = 13.5;
+    assert.deepEqual(player.sampleSpectrum(bins), { sampleRate: 48_000, progress: 0.1 });
+    assert.ok(bins.every(bin => bin === 96));
+    context.state = 'suspended';
+    assert.equal(player.sampleSpectrum(bins), null);
+    await player.unlock();
+    assert.equal(player.sampleSpectrum(bins).progress, 0.1);
+
+    player.stop();
+    assert.equal(player.sampleSpectrum(bins), null);
+    assert.deepEqual(sources[0].connections, []);
+    await play(-3.5);
+    assert.equal(analysers.length, 1);
+    assert.deepEqual(sources[1].connections, [analyser]);
+    assert.equal(player.sampleSpectrum(bins).progress, 3.5 / 15);
+    context.currentTime += 11.5;
+    assert.equal(player.sampleSpectrum(bins), null);
+    sources[1].onended();
+    assert.equal(ended, 1);
+    assert.equal(player.sampleSpectrum(bins), null);
+
+    await play(0);
+    assert.equal(player.sampleSpectrum(bins).progress, 0);
+    player.dispose();
+    assert.equal(player.sampleSpectrum(bins), null);
+    assert.deepEqual(analyser.connections, []);
+    assert.equal(context.state, 'closed');
   } finally {
     player.dispose();
     delete globalThis.AudioContext;
