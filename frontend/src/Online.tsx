@@ -13,6 +13,7 @@ import TrackLadder from './components/TrackLadder';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import AnswerOverlay from './components/AnswerOverlay';
 import AudioSpectrum, { type AudioSpectrumState } from './components/AudioSpectrum';
+import MatchVoice from './components/MatchVoice';
 import { type StampBubble, type StampEvent, STAMP_MESSAGES, StampFeed, StampPicker } from './components/Stamps';
 import { STAMP_COOLDOWN_MS } from '../../dist/stamps.mjs';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
@@ -280,8 +281,8 @@ function PlayerStatsTable({ players, waiting = false }: { players: StatsPlayer[]
     </table>;
 }
 
-function MatchIntro({ intro, players, selfId, settings, autoStartAt }: {
-  intro: RoomIntro; players: Person[]; selfId: string; settings: string[]; autoStartAt: number | null;
+function MatchIntro({ roomCode, intro, players, selfId, settings, autoStartAt }: {
+  roomCode: string; intro: RoomIntro; players: Person[]; selfId: string; settings: string[]; autoStartAt: number | null;
 }) {
   const { t } = useI18n(ONLINE_MESSAGES);
   const records = new Map(intro.players.map(player => [player.id, player]));
@@ -293,7 +294,10 @@ function MatchIntro({ intro, players, selfId, settings, autoStartAt }: {
   return <section className="matchup" data-multiplayer={players.length > 2 || undefined} aria-label={t('赛前对比')}>
     <ul className="room-settings" aria-label={t('房间设置')}>{settings.map(item => <li key={item}>{item}</li>)}</ul>
     <PlayerStatsTable players={comparison} />
-    {autoStartAt !== null && <div className="matchup-countdown"><span>{t('自动开局')}</span><Countdown deadline={autoStartAt} urgent={false} /></div>}
+    {autoStartAt !== null && intro.autoStartAt !== null && <div className="matchup-countdown">
+      <span>{t('自动开局')}</span><Countdown deadline={autoStartAt} urgent={false} />
+      <MatchVoice key={`${roomCode}:${intro.autoStartAt}`} matchKey={`${roomCode}:${intro.autoStartAt}`} deadline={autoStartAt} />
+    </div>}
   </section>;
 }
 
@@ -1052,7 +1056,8 @@ export default function Online({ characters, songs, published, nav, accountId, o
           </div>
         </section>
       )}
-      {intro && self && full && <MatchIntro intro={intro} players={participants} selfId={self.id} settings={settingsLine} autoStartAt={autoStartAt} />}
+      {room && intro && self && full && <MatchIntro roomCode={room.code} intro={intro} players={participants}
+        selfId={self.id} settings={settingsLine} autoStartAt={autoStartAt} />}
       {room && waiting && !intro && (
         <section className="room-card" aria-labelledby="room-title">
           <div className="room-code-block">

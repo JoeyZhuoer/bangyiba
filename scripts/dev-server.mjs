@@ -22,6 +22,8 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
   '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
   '.wav': 'audio/wav',
   '.webm': 'audio/webm',
   '.avif': 'image/avif',

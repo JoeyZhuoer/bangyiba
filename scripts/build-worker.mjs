@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildSourceOffer, sourceOfferRevision } from './build-source-offer.mjs';
@@ -9,7 +10,11 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'dist');
 const frontend = join(root, 'frontend');
 const hostingPath = join(root, '.openai', 'hosting.json');
-const { values } = parseArgs({ options: { 'source-offer': { type: 'boolean' } } });
+const { values } = parseArgs({ options: {
+  'source-offer': { type: 'boolean' },
+  'match-voice-dir': { type: 'string' },
+} });
+const matchVoiceExtensions = new Set(['.mp3', '.m4a', '.ogg', '.wav', '.webm']);
 const hosting = JSON.parse(await readFile(hostingPath, 'utf8'));
 if (!hosting.project_id || hosting.static != null || hosting.d1 !== 'DB') {
   throw new Error('Expected a Sites Worker manifest with the DB binding');
@@ -29,6 +34,32 @@ function buildFrontend(destination) {
       else reject(new Error('React build failed. Install dependencies with npm --prefix frontend ci.'));
     });
   });
+}
+
+async function packageMatchVoices(client) {
+  const configuredPath = values['match-voice-dir'];
+  if (configuredPath !== undefined && !configuredPath.trim()) throw new Error('--match-voice-dir requires a directory.');
+  const directory = resolve(configuredPath ?? join(root, 'local-media', 'match-voices'));
+  const entries = await readdir(directory, { withFileTypes: true }).catch(error => {
+    if (error.code === 'ENOENT' && configuredPath === undefined) return [];
+    throw new Error(`Cannot read match voice directory ${directory}: ${error.message}`, { cause: error });
+  });
+  const names = entries
+    .filter(entry => entry.isFile() && !entry.name.startsWith('.') && matchVoiceExtensions.has(extname(entry.name).toLowerCase()))
+    .map(entry => entry.name)
+    .sort();
+  const voicePaths = new Set();
+  const voiceFolder = 'audio/match-voices';
+  if (names.length) await mkdir(join(client, voiceFolder), { recursive: true });
+  for (const name of names) {
+    const audio = await readFile(join(directory, name));
+    const filename = createHash('sha256').update(audio).digest('hex') + extname(name).toLowerCase();
+    const voicePath = `${voiceFolder}/${filename}`;
+    if (voicePaths.has(voicePath)) continue;
+    await writeFile(join(client, voicePath), audio);
+    voicePaths.add(voicePath);
+  }
+  await writeFile(join(client, 'data', 'match-voices.json'), JSON.stringify([...voicePaths]) + '\n');
 }
 
 const output = await mkdtemp(join(root, '.worker-build-'));
@@ -61,6 +92,7 @@ try {
     cp(hostingPath, join(metadata, 'hosting.json')),
     cp(join(root, 'drizzle'), join(metadata, 'drizzle'), { recursive: true }),
   ]);
+  await packageMatchVoices(client);
   await readFile(join(worker, 'server', 'index.mjs'));
   await readFile(join(client, 'index.html'));
   if (revision) {

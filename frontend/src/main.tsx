@@ -6,7 +6,6 @@ import { PresenceBadge, usePresence } from './Presence';
 import { FriendsBadge, InviteToasts } from './Social';
 import Appearance, { initialBandTheme, saveBandTheme } from './Appearance';
 import BandArtwork, { type BandTheme, cardArt, CharacterAvatar } from './BandArtwork';
-import { INSTRUMENT_NAMES } from '../../dist/bands.mjs';
 import LanguageMenu from './components/LanguageMenu';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
@@ -118,7 +117,6 @@ function Home({ nav, band, characters }: {
           {roster.map(entry => <li key={entry.id}>
             <CharacterAvatar entry={entry} />
             <span className="home-roster-name">{localEntryName(entry, language)}</span>
-            <span className="home-roster-role">{(entry.instruments ?? []).map(role => t(INSTRUMENT_NAMES[role] ?? role)).join(' · ')}</span>
           </li>)}
         </ul> : <HomeCast characters={characters} />}
       </div>

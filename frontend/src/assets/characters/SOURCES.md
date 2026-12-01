@@ -1,10 +1,10 @@
 # 角色头像来源
 
-图片来自各乐队官网，文件名为 `<角色 id>.webp`，由 [BandArtwork.tsx](../../BandArtwork.tsx) 读取，用于首页成员、选池卡、候选列表、线索表和结算弹窗的头像。缺少某个文件时，该角色回退为名字首字头像。
+图片来自各乐队官网，文件名为 `<角色 id>.webp`，由 [BandArtwork.tsx](../../BandArtwork.tsx) 读取，用于首页成员、选池卡、候选列表、线索表和结算弹窗的头像。缺少头像文件时先使用已有的透明立绘取景，再回退为名字首字头像。
 
 ## 处理方式
 
-- **Our Notes 官网半身像（25 位：MyGO!!!!!、Ave Mujica、梦限大MewType、millsage、一家 Dumb Rock!）**：官网角色导航用的 165×210 半身像，原样保存，未做加工。MyGO!!!!! 的资料页在 GBP 官网，头像取 Our Notes 官网的同角色导航图，与其他 Our Notes 乐队风格一致。
+- **Our Notes 官网半身像（24 位：MyGO!!!!!、Ave Mujica、梦限大MewType、millsage、一家 Dumb Rock!）**：官网角色导航用的 165×210 半身像，原样保存，未做加工。MyGO!!!!! 的资料页在 GBP 官网，头像取 Our Notes 官网的同角色导航图，与其他 Our Notes 乐队风格一致。
 - **Girls Band Party 官网立绘（35 位：其余 7 支乐队）**：官网只有 1100×1400 的透明底全身立绘（第三季服装）。用 [scripts/crop-portraits.py](../../../../scripts/crop-portraits.py) 裁出头肩部分，缩为 160×200 WebP（质量 76）。脚本按透明通道自动定位头部，6 位姿势特殊的角色（弦卷心、宇田川巴、宇田川亚子、青叶摩卡、山吹沙绫、珠手知由）在脚本里有手动偏移。原图不入库，重新生成时按下表下载到临时目录。
 - 奥泽美咲使用 `img_okusawa-misaki_1.webp`。官网另有 `img_michelle_1.webp`（米歇尔布偶装），可按需替换。
 
@@ -51,7 +51,7 @@
 | 千早爱音 | MyGO!!!!! | `anon.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/nav_chihaya-anon.webp) | 7 KB |
 | 要乐奈 | MyGO!!!!! | `rana.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/nav_kaname-rana.webp) | 5 KB |
 | 长崎爽世 | MyGO!!!!! | `soyo.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/nav_nagasaki-soyo.webp) | 7 KB |
-| 椎名立希 | MyGO!!!!! | `taki.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/nav_shiina-taki.webp) | 5 KB |
+| 椎名立希 | MyGO!!!!! | `../standing/taki.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_shiina-taki.webp) | 108 KB |
 | 三角初华 | Ave Mujica | `uika.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/nav_misumi-uika.webp) | 6 KB |
 | 若叶睦 | Ave Mujica | `mutsumi.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/nav_wakaba-mutsumi.webp) | 7 KB |
 | 八幡海铃 | Ave Mujica | `umiri.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/nav_yahata-umiri.webp) | 5 KB |

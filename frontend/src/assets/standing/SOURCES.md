@@ -1,8 +1,8 @@
 # 首页入口卡立绘来源
 
-首页三张入口卡背后的半透明立绘。每个乐队主题取该乐队前三位角色，默认主题取户山香澄、凑友希那、美竹兰，对应关系见 [BandArtwork.tsx](../../BandArtwork.tsx) 的 `CARD_CAST`。缺图时卡片不显示立绘。
+首页入口卡背后的半透明立绘。主题与角色的对应关系见 [BandArtwork.tsx](../../BandArtwork.tsx) 的 `CARD_CAST`。
 
-原图为官网透明底全身立绘：Girls Band Party 官网 1100×1400（第三季服装），Our Notes 官网 1800×2160。用 [scripts/standing-art.py](../../../../scripts/standing-art.py) 裁到上半身 70%、缩到 520 px 高的 WebP。原图不入库。
+原图为官网透明底全身立绘：Girls Band Party 官网 1100×1400（第三季服装），Our Notes 官网 1800×2160。用 [scripts/standing-art.py](../../../../scripts/standing-art.py) 裁到上半身 70%、缩到 520 px 高的 WebP。通常保留转换后的文件。椎名立希使用原样保存的官网透明立绘，通过 CSS 分别在入口卡和头像取景。
 
 | 角色 | 乐队 | 本地文件 | 官方原图 |
 | --- | --- | --- | --- |
@@ -30,6 +30,7 @@
 | 高松灯 | MyGO!!!!! | `tomori.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_takamatsu-tomori.webp) |
 | 千早爱音 | MyGO!!!!! | `anon.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_chihaya-anon.webp) |
 | 要乐奈 | MyGO!!!!! | `rana.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_kaname-rana.webp) |
+| 椎名立希 | MyGO!!!!! | `taki.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_shiina-taki.webp) |
 | 三角初华 | Ave Mujica | `uika.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_misumi-uika.webp) |
 | 若叶睦 | Ave Mujica | `mutsumi.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_wakaba-mutsumi.webp) |
 | 八幡海铃 | Ave Mujica | `umiri.webp` | [原图](https://bang-dream-on.bushimo.jp/wordpress/wp-content/themes/bang-dream-on_prod/assets/images/common/character/img_yahata-umiri.webp) |

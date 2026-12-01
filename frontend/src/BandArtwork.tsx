@@ -55,14 +55,14 @@ const STANDING_HEADS: Record<string, HeadFrame> = {
   natsume: [381, 137, 2, 122], nonoka: [368, 173, 14, 122], raika: [416, 132, 4, 126],
   ran: [403, 177, 5, 125], rana: [398, 99, 2, 127], rimi: [404, 149, 17, 111],
   ritsu: [290, 137, 12, 132], sayo: [454, 171, 5, 123], tae: [497, 195, 17, 118],
-  toko: [420, 178, 2, 127], tomori: [242, 122, 2, 124], uika: [417, 135, 2, 123],
+  taki: [1800, 884, 188, 270], toko: [420, 178, 2, 127], tomori: [242, 122, 2, 124], uika: [417, 135, 2, 123],
   umiri: [305, 151, 10, 128], yomogi: [172, 65, 40, 115], yukina: [567, 253, 5, 129],
 };
 const PORTRAIT_HEADS: Record<string, HeadFrame> = {
   arisa: [160, 60, 19, 124], eve: [160, 85, 8, 129], kanon: [160, 83, 39, 116],
   mahoro: [165, 82, 3, 110], miyako: [165, 79, 7, 112], pareo: [160, 66, 16, 120],
   rinko: [160, 92, 12, 124], rui: [160, 82, 12, 120], sakiko: [165, 82, 5, 105],
-  shizuku: [165, 81, 2, 118], taki: [165, 80, 3, 101], tomoe: [160, 87, 9, 112],
+  shizuku: [165, 81, 2, 118], tomoe: [160, 87, 9, 112],
 };
 export type CardArt = { id: string; url: string; frame: HeadFrame; feathered: boolean };
 
@@ -127,9 +127,13 @@ function givenName(entry: Entry) {
 
 export function CharacterAvatar({ entry, size = 'md' }: { entry: Entry; size?: 'sm' | 'md' | 'lg' }) {
   const portrait = portraits.get(entry.id);
+  const url = portrait ? undefined : standing.get(entry.id);
+  const frame = STANDING_HEADS[entry.id];
+  const art = url && frame ? { id: entry.id, url, frame, feathered: false } : null;
   return (
     <span className="avatar" data-size={size} style={bandColors(entry.band)} aria-hidden="true">
-      {portrait ? <img src={portrait} alt="" loading="lazy" decoding="async" /> : givenName(entry).slice(0, 1)}
+      {portrait ? <img src={portrait} alt="" loading="lazy" decoding="async" />
+        : art ? <CharacterArt art={art} className="avatar-art" /> : givenName(entry).slice(0, 1)}
     </span>
   );
 }
