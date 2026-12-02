@@ -222,7 +222,7 @@ function songPrompt(phase: ReturnType<typeof useSongPhase>, selfReady: boolean, 
       ? selfReady ? '等待其他玩家开启音频' : '所有玩家开启音频后开始'
       : selfReady ? '等待对手开启音频' : '双方开启音频后开始';
     case 'preparing': return '即将播放';
-    case 'listening': return answered ? '已作答' : '播放中，可作答';
+    case 'listening': return '播放中';
     case 'answering': return answered ? '已作答' : '请作答';
     case 'elapsed': return '等待同步';
   }
