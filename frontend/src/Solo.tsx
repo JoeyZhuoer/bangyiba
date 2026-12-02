@@ -168,8 +168,8 @@ function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog[
   return state;
 }
 
-function SongClip({ paths, tracks, settled, player }: {
-  paths: string[] | null; tracks: readonly Track[]; settled: boolean; player: ClipPlayer;
+function SongClip({ paths, tracks, settled, player, onStart }: {
+  paths: string[] | null; tracks: readonly Track[]; settled: boolean; player: ClipPlayer; onStart: () => void;
 }) {
   const { t } = useI18n(messages);
   const revision = useRef(0);
@@ -204,7 +204,9 @@ function SongClip({ paths, tracks, settled, player }: {
     setAudioState('loading');
     try {
       await player.play(paths, SONG_CLIP_SECONDS, () => {
-        if (revision.current === request) setAudioState('playing');
+        if (revision.current !== request) return;
+        onStart();
+        setAudioState('playing');
       }, () => {
         if (revision.current === request) setAudioState('complete');
       });
@@ -337,6 +339,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
 
   async function restart() {
     resultVoice.stop();
+    const wonSongBand = view === 'song' && round?.status === 'won' && round.fever ? answer?.band : undefined;
     if (view === 'daily') {
       location.hash = 'home';
       return;
@@ -346,6 +349,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     } else {
       setState({ ...state, round: newRound(view, entries, published, state.date, difficulty, round) });
     }
+    if (wonSongBand) resultVoice.play('success', { band: wonSongBand, delayMs: 150 });
     setOverlay(false);
     setAnimate(false);
     setKeyboard(false);
@@ -369,7 +373,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       && next.guesses.at(-1) === entry.id) {
       if (next.status === 'won' && next.answerId === entry.id) {
         fx.celebrate();
-        if (!next.fever) resultVoice.play('success');
+        if (!next.fever) resultVoice.play('success', { band: view === 'song' ? entry.band ?? null : undefined });
       } else fx.miss();
     }
     setAnimate(true);
@@ -481,7 +485,8 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       ? <button type="button" className="btn btn-secondary" onClick={() => retryLoad(attempt => attempt + 1)}>{t('重试')}</button>
       : <p className="page-loading" role="status">{t('正在载入对局…')}</p>)}
     {view === 'song' && !feverClock && (!tracked || round) && <section className="song-stage" aria-label={t('听歌题目')}>
-      <SongClip key={round?.id ?? round?.answerId} paths={paths} tracks={tracks} settled={gameOver} player={player} />
+      <SongClip key={round?.id ?? round?.answerId} paths={paths} tracks={tracks} settled={gameOver}
+        player={player} onStart={resultVoice.stop} />
     </section>}
     {gameOver && answer && <div className="result-banner" data-tone={round!.status === 'won' ? 'win' : 'lose'} aria-live="polite">
       {view === 'song' ? <BandGlyph band={answer.band as BandTheme} /> : <CharacterAvatar entry={answer} />}

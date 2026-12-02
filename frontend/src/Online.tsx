@@ -512,13 +512,19 @@ export default function Online({ characters, songs, published, nav, accountId, o
     setAudioScope(next.mode === 'song' && next.round && (next.status === 'playing' || fever)
       ? `${next.selfId}:${next.code}:${next.round.number}${fever ? ':fever' : ''}` : null);
     latestRoom.current = next;
-    const sameRound = previous?.code === next.code && previous.selfId === next.selfId
-      && previous.round?.number === next.round?.number;
+    const samePlayer = previous?.code === next.code && previous.selfId === next.selfId;
+    const sameRound = samePlayer && previous.round?.number === next.round?.number;
+    const previousFever = previous?.round?.fever;
     if (!sameRound) stopResultVoice();
-    if (!fever && sameRound && previous.status === 'playing' && next.status !== 'playing'
-      && next.round?.reason === 'correct' && next.round.winnerId
+    const feverClosed = samePlayer && previousFever && (!sameRound || !fever);
+    const settled = feverClosed ? previous.round
+      : !fever && sameRound && previous.status === 'playing' && next.status !== 'playing' ? next.round : null;
+    if (settled?.reason === 'correct' && settled.winnerId
       && next.players.some(player => player.id === next.selfId && !player.forfeited)) {
-      playResultVoice(next.round.winnerId === next.selfId ? 'success' : 'failure');
+      const won = settled.winnerId === next.selfId;
+      const band = won && next.mode === 'song'
+        ? songs.catalog.find(entry => entry.id === settled.answerId)?.band ?? null : undefined;
+      playResultVoice(won ? 'success' : 'failure', { band, delayMs: feverClosed ? 150 : 0 });
     }
     setRoom(next);
     setQueueProgress(null);
@@ -536,7 +542,6 @@ export default function Online({ characters, songs, published, nav, accountId, o
     if (clockSample.current?.code !== next.code || latency < clockSample.current.latency) {
       clockSample.current = { code: next.code, offset: receivedAt - latency / 2 - clockAnchor, latency };
     }
-    const previousFever = previous?.round?.fever;
     if (!sameRound || fever?.startAt !== previousFever?.startAt || fever?.endAt !== previousFever?.endAt) {
       const { offset } = clockSample.current;
       setFeverClock(fever ? { ...fever, startAt: fever.startAt + offset, endAt: fever.endAt + offset } : null);
@@ -562,7 +567,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     if (saved.code !== next.code || saved.queue) {
       remember({ ...saved, code: next.code, queue: null, queueStarted: null });
     }
-  }, [abortStamp, acceptStamps, playResultVoice, remember, setAudioScope, stopResultVoice]);
+  }, [abortStamp, acceptStamps, playResultVoice, remember, setAudioScope, songs.catalog, stopResultVoice]);
 
   const operate = useCallback(async (name: string, payload: object) => {
     if (action.current) return false;
@@ -732,6 +737,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     try {
       await player.play(inputs, seconds, () => {
         if (next !== audioRevision.current) return;
+        stopResultVoice();
         setAudioUnlocked(true);
         setAudioState('playing');
       }, () => {
@@ -744,7 +750,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
       if (timing) setAudioFailed(true);
       else setNotice('片段加载失败，请重试。');
     }
-  }, [player, stopAudio]);
+  }, [player, stopAudio, stopResultVoice]);
 
   useEffect(() => {
     if (phase !== 'playing' || !songClock || !audioUnlocked || !roomCode || !roundNumber || !timedStage || !clipLength ||

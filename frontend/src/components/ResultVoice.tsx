@@ -4,7 +4,7 @@ import { useI18n, type Messages } from '../i18n';
 import { sitePath } from '../sitePath';
 
 type Outcome = 'success' | 'failure';
-type VoiceLists = Partial<Record<Outcome, unknown>>;
+type VoiceLists = Partial<Record<Outcome, unknown>> & { successByBand?: Record<string, unknown> };
 
 const voicePath = /^audio\/match-voices\/[a-f0-9]{64}\.(?:mp3|m4a|ogg|wav|webm)$/;
 const messages: Messages = {
@@ -28,10 +28,12 @@ export function useResultVoice() {
   const [blocked, setBlocked] = useState(false);
   const clip = useRef<HTMLAudioElement | null>(null);
   const revision = useRef(0);
+  const delay = useRef(0);
   const active = useRef(false);
 
   const clear = useCallback(() => {
     revision.current += 1;
+    window.clearTimeout(delay.current);
     if (clip.current) {
       clip.current.pause();
       clip.current.removeAttribute('src');
@@ -63,20 +65,25 @@ export function useResultVoice() {
     });
   }, []);
 
-  const play = useCallback((outcome: Outcome) => {
+  const play = useCallback((outcome: Outcome, options?: { band?: string | null; delayMs?: number }) => {
     if (!active.current) return;
     stop();
     const request = revision.current;
-    void loadVoices().then(voices => {
-      const entries = voices?.[outcome];
-      if (revision.current !== request || !Array.isArray(entries)) return;
-      const paths = entries.filter(path => typeof path === 'string' && voicePath.test(path));
-      if (!paths.length) return;
-      const audio = new Audio(sitePath(paths[Math.floor(Math.random() * paths.length)]));
-      audio.volume = 0.65;
-      clip.current = audio;
-      retry();
-    });
+    const playClip = () => {
+      void loadVoices().then(voices => {
+        const entries = options?.band === undefined ? voices?.[outcome]
+          : options.band && outcome === 'success' ? voices?.successByBand?.[options.band] : undefined;
+        if (revision.current !== request || !Array.isArray(entries)) return;
+        const paths = entries.filter(path => typeof path === 'string' && voicePath.test(path));
+        if (!paths.length) return;
+        const audio = new Audio(sitePath(paths[Math.floor(Math.random() * paths.length)]));
+        audio.volume = 0.65;
+        clip.current = audio;
+        retry();
+      });
+    };
+    if (options?.delayMs) delay.current = window.setTimeout(playClip, options.delayMs);
+    else playClip();
   }, [retry, stop]);
 
   return { blocked, play, retry, stop };

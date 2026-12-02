@@ -15,6 +15,12 @@ const { values } = parseArgs({ options: {
   'match-voice-dir': { type: 'string' },
 } });
 const matchVoiceExtensions = new Set(['.mp3', '.m4a', '.ogg', '.wav', '.webm']);
+// Full-combo clip names use the Japanese game's character IDs. See Bestdori's character catalog.
+const fullComboClip = /^full_combo_(\d{3})_\d{2}\.[^.]+$/i;
+const fullComboBands = [
+  'poppin-party', 'afterglow', 'hello-happy-world', 'pastel-palettes',
+  'roselia', 'morfonica', 'raise-a-suilen', 'mygo',
+];
 const hosting = JSON.parse(await readFile(hostingPath, 'utf8'));
 if (!hosting.project_id || hosting.static != null || hosting.d1 !== 'DB') {
   throw new Error('Expected a Sites Worker manifest with the DB binding');
@@ -36,7 +42,7 @@ function buildFrontend(destination) {
   });
 }
 
-async function copyVoiceClips(client, directory, optional) {
+async function copyVoiceClips(client, directory, optional, onClip) {
   const entries = await readdir(directory, { withFileTypes: true }).catch(error => {
     if (error.code === 'ENOENT' && optional) return [];
     throw new Error(`Cannot read match voice directory ${directory}: ${error.message}`, { cause: error });
@@ -52,6 +58,7 @@ async function copyVoiceClips(client, directory, optional) {
     const audio = await readFile(join(directory, name));
     const filename = createHash('sha256').update(audio).digest('hex') + extname(name).toLowerCase();
     const voicePath = `${voiceFolder}/${filename}`;
+    onClip?.(name, voicePath);
     if (voicePaths.has(voicePath)) continue;
     await writeFile(join(client, voicePath), audio);
     voicePaths.add(voicePath);
@@ -64,10 +71,18 @@ async function packageMatchVoices(client) {
   if (configuredPath !== undefined && !configuredPath.trim()) throw new Error('--match-voice-dir requires a directory.');
   const directory = resolve(configuredPath ?? join(root, 'local-media', 'match-voices'));
   const opening = await copyVoiceClips(client, directory, configuredPath === undefined);
-  const success = await copyVoiceClips(client, join(directory, 'success'), true);
+  const byBand = new Map();
+  const success = await copyVoiceClips(client, join(directory, 'success'), true, (name, path) => {
+    const characterId = Number(fullComboClip.exec(name)?.[1]);
+    const band = fullComboBands[Math.floor((characterId - 1) / 5)];
+    if (!band) return;
+    if (!byBand.has(band)) byBand.set(band, new Set());
+    byBand.get(band).add(path);
+  });
+  const successByBand = Object.fromEntries(Array.from(byBand, ([band, paths]) => [band, [...paths]]));
   const failure = await copyVoiceClips(client, join(directory, 'failure'), true);
   await writeFile(join(client, 'data', 'match-voices.json'), JSON.stringify(opening) + '\n');
-  await writeFile(join(client, 'data', 'result-voices.json'), JSON.stringify({ success, failure }) + '\n');
+  await writeFile(join(client, 'data', 'result-voices.json'), JSON.stringify({ success, failure, successByBand }) + '\n');
 }
 
 const output = await mkdtemp(join(root, '.worker-build-'));
