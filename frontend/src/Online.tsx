@@ -885,6 +885,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     if (songTiming) {
       const now = performance.now();
       if (!songClock || now < songClock.answerAt || now >= songClock.deadlineAt) return false;
+      void player.unlock().then(() => setAudioUnlocked(true), () => {});
     }
     const choice = { code: room.code, roundNumber: activeRound.number, songStage: timedStage };
     return entry ? operate('guess', { ...choice, guessId: entry.id }) : operate('skip', choice);
@@ -1203,9 +1204,9 @@ export default function Online({ characters, songs, published, nav, accountId, o
             </section>
           )}
           {feverClock && activeRound.fever && <FeverPlayback
-            key={`${room.code}:${activeRound.number}`} clock={feverClock} player={player} autoPlay={audioUnlocked}
+            key={`${room.code}:${activeRound.number}`} clock={feverClock} player={player} autoPlay
             url={sitePath(`api/online/audio?${new URLSearchParams({ code: room.code, round: String(activeRound.number), track: 'fever' })}`)}
-            onStart={stopResultVoice} onEnd={expire}
+            onStart={() => { stopResultVoice(); setAudioUnlocked(true); }} onEnd={expire}
             votes={{
               count: feverPlayers.filter(person => activeRound.readyPlayerIds.includes(person.id)).length,
               total: feverPlayers.length,

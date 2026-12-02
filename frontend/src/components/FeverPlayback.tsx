@@ -8,6 +8,7 @@ import '../ui/fever.css';
 export type FeverWindow = { startAt: number; endAt: number; duration: number };
 
 const FEVER_FADES = { inSeconds: 0.15, outSeconds: 0.25, stopSeconds: 0.12 };
+const PLAYBACK_RETRY_DELAY_MS = 1200;
 
 const messages: Messages = {
   '原曲回放': ['原曲の再生', 'Song playback'],
@@ -28,6 +29,7 @@ export default function FeverPlayback({
   const [done, setDone] = useState(() => performance.now() >= clock.endAt);
   const [state, setState] = useState<AudioSpectrumState>('idle');
   const [failed, setFailed] = useState(false);
+  const [needsPlay, setNeedsPlay] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const started = useRef(onStart);
   const ended = useRef(onEnd);
@@ -53,19 +55,29 @@ export default function FeverPlayback({
     let active = true;
     setState('loading');
     setFailed(false);
+    setNeedsPlay(false);
+    // Browsers can leave AudioContext.resume() pending until a direct gesture.
+    const retryTimer = window.setTimeout(() => setNeedsPlay(true), PLAYBACK_RETRY_DELAY_MS);
     void player.play(url, clock.duration, () => {
       if (!active) return;
+      window.clearTimeout(retryTimer);
+      setNeedsPlay(false);
       started.current?.();
       setState('playing');
     }, () => {
-      if (active) setState('complete');
+      if (!active) return;
+      window.clearTimeout(retryTimer);
+      setNeedsPlay(false);
+      setState('complete');
     }, { delay: () => (clock.startAt - performance.now()) / 1000, fades: FEVER_FADES }).catch(() => {
       if (!active) return;
+      window.clearTimeout(retryTimer);
       setState('idle');
       setFailed(true);
     });
     return () => {
       active = false;
+      window.clearTimeout(retryTimer);
       player.stop();
     };
   }, [attempt, autoPlay, clock.duration, clock.startAt, done, player, url]);
@@ -76,7 +88,7 @@ export default function FeverPlayback({
     setAttempt(value => value + 1);
   }
 
-  const showPlay = !done && ((!autoPlay && !attempt) || failed);
+  const showPlay = !done && ((!autoPlay && !attempt) || failed || needsPlay);
   return <section className="fever-playback" aria-label={t('原曲回放')}>
     {(votes || showPlay) && <div className="fever-actions">
       {votes && <span className="fever-votes" role="status">{t('{count}/{total} 人确认', { count: votes.count, total: votes.total })}</span>}
