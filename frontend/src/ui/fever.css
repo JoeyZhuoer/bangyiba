@@ -1,0 +1,19 @@
+.fever-playback {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  min-width: 0;
+}
+.fever-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.fever-votes, .fever-error { color: var(--text-2); font-size: var(--fs-sm); }
+.page-dock:has(.fever-dock) { padding-inline-end: max(var(--sp-4), env(safe-area-inset-right)); }
+.page-dock-inner:has(> .fever-dock) { width: 100%; }
+.dock-actions.fever-dock .btn-lg { flex: none; }

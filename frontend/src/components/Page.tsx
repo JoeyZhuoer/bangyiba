@@ -1,5 +1,5 @@
 // Adapted from csgofriberg client/src/components/Page.tsx at 4ef158e (AGPL-3.0).
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { BrandMark } from '../BandArtwork';
 import { useI18n } from '../i18n';
 
@@ -16,9 +16,10 @@ interface Props {
   isHome?: boolean;
   keyboard?: boolean;
   animate?: boolean;
+  scrollTopKey?: string;
 }
 
-export default function Page({ title, className, icon, actions, statusBar, children, dock, nav, isHome = false, keyboard = false, animate = true }: Props) {
+export default function Page({ title, className, icon, actions, statusBar, children, dock, nav, isHome = false, keyboard = false, animate = true, scrollTopKey }: Props) {
   const { t } = useI18n();
   const main = useRef<HTMLElement>(null);
   const brandName = t('邦一把');
@@ -28,8 +29,12 @@ export default function Page({ title, className, icon, actions, statusBar, child
     document.title = isHome ? brandName : `${pageTitle} · ${brandName}`;
   }, [brandName, pageTitle, isHome]);
 
+  useLayoutEffect(() => {
+    if (scrollTopKey && main.current) main.current.scrollTop = 0;
+  }, [scrollTopKey]);
+
   useEffect(() => {
-    if (!keyboard || !matchMedia('(max-width: 760px), (max-height: 560px)').matches) return;
+    if (!keyboard || scrollTopKey || !matchMedia('(max-width: 760px), (max-height: 560px)').matches) return;
     const timer = window.setTimeout(() => {
       const scroller = main.current;
       if (!scroller) return;
@@ -37,7 +42,7 @@ export default function Page({ title, className, icon, actions, statusBar, child
       scroller.scrollTo({ top: scroller.scrollHeight, behavior });
     }, 280);
     return () => window.clearTimeout(timer);
-  }, [keyboard]);
+  }, [keyboard, scrollTopKey]);
 
   const brand = <><BrandMark /><span className="app-brand-text">{brandName}</span></>;
 

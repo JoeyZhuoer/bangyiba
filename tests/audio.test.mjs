@@ -317,6 +317,86 @@ test('live spectrum samples the mixed audio path and follows the scheduled clip 
   }
 });
 
+test('fever fades start at the synchronized offset and finish cleanly when skipped', async t => {
+  let context;
+  let finished = 0;
+  const sources = [];
+  const gains = [];
+  globalThis.AudioContext = class {
+    currentTime = 10;
+    state = 'running';
+    sampleRate = 1000;
+    destination = {};
+
+    constructor() { context = this; }
+    async resume() {}
+    async close() { this.state = 'closed'; }
+    createBuffer(channels, length, sampleRate) { return new TestBuffer(channels, length, sampleRate); }
+    decodeAudioData() { return this.createBuffer(1, 30 * this.sampleRate, this.sampleRate); }
+    createBufferSource() {
+      const source = {
+        stopped: [],
+        connect(node) { this.connected = node; },
+        disconnect() { this.connected = null; },
+        start(...args) { this.started = args; },
+        stop(time) { this.stopped.push(time); },
+      };
+      sources.push(source);
+      return source;
+    }
+    createGain() {
+      const changes = [];
+      const node = {
+        changes,
+        gain: {
+          setValueAtTime: (...args) => changes.push(['set', ...args]),
+          linearRampToValueAtTime: (...args) => changes.push(['ramp', ...args]),
+          cancelScheduledValues: (...args) => changes.push(['cancel', ...args]),
+        },
+        connect(output) { this.connected = output; },
+        disconnect() { this.connected = null; },
+      };
+      gains.push(node);
+      return node;
+    }
+  };
+  const player = new ClipPlayer(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
+  t.after(() => {
+    player.dispose();
+    delete globalThis.AudioContext;
+  });
+  const roundOver = () => { finished += 1; };
+  await player.play('fever', 30, () => {}, roundOver, {
+    delay: () => -0.4, fades: { inSeconds: 0.15, outSeconds: 0.25, stopSeconds: 0.12 },
+  });
+  const [source] = sources;
+  const [gain] = gains;
+  assert.deepEqual(source.started, [10, 0.4, 29.6]);
+  assert.equal(source.connected, gain);
+  assert.deepEqual(gain.changes, [
+    ['set', 0, 10], ['ramp', 1, 10.15], ['set', 1, 39.35], ['ramp', 0, 39.6],
+  ]);
+
+  context.currentTime = 10.075;
+  player.setCacheScope('next-round');
+  player.stop();
+  assert.equal(source.stopped.length, 1);
+  assert.ok(Math.abs(source.stopped[0] - 10.195) < 1e-8);
+  assert.deepEqual(gain.changes[4], ['cancel', 10.075]);
+  assert.ok(Math.abs(gain.changes[5][1] - 0.5) < 1e-8);
+  assert.deepEqual(gain.changes[6], ['ramp', 0, source.stopped[0]]);
+
+  await player.play('drums', 15, () => {}, roundOver);
+  source.onended();
+  assert.equal(finished, 0);
+  assert.equal(source.connected, null);
+  assert.equal(gain.connected, null);
+  assert.equal(sources[1].connected, context.destination);
+  assert.equal(gains.length, 1);
+  sources[1].onended();
+  assert.equal(finished, 1);
+});
+
 const stageUrl = (stage, track) => `/audio?stage=${stage}&track=${track}`;
 const clipResponse = url => ({ ok: true, arrayBuffer: async () => url });
 

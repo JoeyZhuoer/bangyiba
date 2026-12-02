@@ -1,31 +1,11 @@
+import { searchCharacterEntries } from './catalog-search.mjs';
+
+export { normalizeSearch } from './catalog-search.mjs';
+
 export const CLIP_LENGTHS = Object.freeze([2, 4, 8, 12]);
 
-export function normalizeSearch(text) {
-  return String(text ?? '')
-    .normalize('NFKC')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/(\p{Script=Latin})\p{Mark}+/gu, '$1')
-    .normalize('NFC')
-    .replace(/[^\p{Letter}\p{Number}]/gu, '');
-}
-
 export function searchEntries(entries, query) {
-  const needle = normalizeSearch(query);
-  if (!needle) return [];
-
-  return entries
-    .map((entry) => {
-      const names = [entry.zh, entry.jp, entry.title, ...(entry.aliases ?? [])]
-        .map(normalizeSearch);
-      const exact = names.includes(needle);
-      const prefix = names.some((name) => name.startsWith(needle));
-      const partial = names.some((name) => name.includes(needle));
-      return { entry, rank: exact ? 0 : prefix ? 1 : partial ? 2 : Infinity };
-    })
-    .filter(({ rank }) => Number.isFinite(rank))
-    .sort((first, second) => first.rank - second.rank)
-    .map(({ entry }) => entry);
+  return searchCharacterEntries(entries, query).entries;
 }
 
 function numericClue(guessed, actual) {

@@ -131,6 +131,49 @@ test('stable song asset bindings coalesce concurrent work and still pick up late
   assert.deepEqual(await (await updated.fetch(ORIGIN + '/data/songs.json')).json(), { catalog: [ave] });
 });
 
+test('serves a verified fever mix through the private binding without labeling public catalog entries', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'bangyiba-fever-pack-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const preview = join(root, 'preview');
+  const folder = join(preview, 'audio', 'fever');
+  const src = '/audio/fever/killkiss-0000000000000001.webm';
+  const base = {
+    async fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (path === '/data/songs.json') return Response.json({ catalog: [ave, millsage, piano] });
+      if (path === '/data/published-tracks.json') return Response.json({});
+      return new Response(null, { status: 404 });
+    },
+  };
+  await mkdir(folder, { recursive: true });
+  const getAssets = localSongPack(base, [{ root, assets: localAssetBinding(preview) }]);
+  await writeFile(join(root, 'fever.json'), JSON.stringify({
+    killkiss: { src, duration: 12, sourceFile: 'private.flac', startSeconds: 35 },
+    [millsage.id]: { src, duration: 12 },
+    piano: { src: '/audio/fever/piano-0000000000000002.webm', duration: 12 },
+  }));
+  const before = await getAssets();
+  assert.deepEqual(await (await before.fetch(ORIGIN + '/data/fever-clips.json')).json(), {});
+  await writeFile(join(folder, src.split('/').at(-1)), 'original mix');
+  const after = await getAssets();
+  const catalog = await (await after.fetch(ORIGIN + '/data/songs.json')).json();
+  assert.deepEqual(catalog, { catalog: [ave, millsage, piano] });
+  const data = await after.fetch(ORIGIN + '/data/fever-clips.json');
+  assert.equal(data.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await data.json(), { killkiss: { src, duration: 12 } });
+  const clip = await after.fetch(ORIGIN + src);
+  assert.equal(clip.headers.get('content-type'), 'audio/webm');
+  assert.equal(await clip.text(), 'original mix');
+
+  const extended = '/audio/fever/killkiss-0000000000000003.webm';
+  await writeFile(join(folder, extended.split('/').at(-1)), 'extended mix');
+  await writeFile(join(root, 'fever.json'), JSON.stringify({ killkiss: { src: extended, duration: 30 } }));
+  const updated = await getAssets();
+  assert.deepEqual(await (await updated.fetch(ORIGIN + '/data/fever-clips.json')).json(),
+    { killkiss: { src: extended, duration: 30 } });
+  assert.equal(await (await updated.fetch(ORIGIN + src)).text(), 'original mix');
+});
+
 test('only catalog, audio and quiz routes require the song-pack binding', () => {
   for (const pathname of [
     '/', '/index.html', '/assets/index-a12bcDEF.js', '/data/characters.json', '/api/online/health', '/api/online/stamp',

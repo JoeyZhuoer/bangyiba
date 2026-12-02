@@ -2,7 +2,7 @@
 // Lobby cards, Countdown, and round-review markup adapted from csgofriberg
 // client/src/pages/SingleLobby.tsx, MultiLobby.tsx, and MultiRoom.tsx at 4ef158e81cad607bbea1d52764a55a688a0fdc39.
 // The data, actions, and presentation below have been modified for 邦一把.
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Disc3, DoorOpen, Hourglass, Link2, LogIn, Play, Plus, Shuffle, Square, Swords, Timer, UsersRound } from 'lucide-react';
 import Page from './components/Page';
@@ -13,6 +13,7 @@ import TrackLadder from './components/TrackLadder';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import AnswerOverlay from './components/AnswerOverlay';
 import AudioSpectrum, { type AudioSpectrumState } from './components/AudioSpectrum';
+import FeverPlayback, { FeverSkipDock, type FeverWindow } from './components/FeverPlayback';
 import MatchVoice from './components/MatchVoice';
 import { ResultVoiceButton, useResultVoice } from './components/ResultVoice';
 import { type StampBubble, type StampEvent, STAMP_MESSAGES, StampFeed, StampPicker } from './components/Stamps';
@@ -56,6 +57,7 @@ type Round = {
   track: Track | null; tracks?: Track[]; guessLimit: number; myGuesses: Guess[]; opponentGuessCount: number;
   opponents?: { id: string; guessCount: number; guesses?: Guess[] }[];
   readyPlayerIds: string[]; winnerId: string | null; reason: string | null; answerId?: string; songTiming?: SongTiming;
+  fever?: FeverWindow;
 };
 type PlayerStats = {
   username: string | null; soloAccuracy: number | null; soloWinRate: number | null;
@@ -405,6 +407,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [autoStartAt, setAutoStartAt] = useState<number | null>(null);
   const [songClock, setSongClock] = useState<SongClock | null>(null);
+  const [feverClock, setFeverClock] = useState<FeverWindow | null>(null);
   const [expired, setExpired] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
   const [audioState, setAudioState] = useState<AudioSpectrumState>('idle');
@@ -465,6 +468,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     clockSample.current = null;
     setRoom(null);
     setSongClock(null);
+    setFeverClock(null);
     setAutoStartAt(null);
     setResultOpen(false);
     remember({ ...remembered.current, code: '', queue: null, queueStarted: null });
@@ -504,13 +508,14 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const acceptRoom = useCallback((next: Room, receivedAt: number, latency: number) => {
     const clockAnchor = Number.isFinite(next.serverNow) ? next.serverNow : Date.now();
     const previous = latestRoom.current;
-    setAudioScope(next.status === 'playing' && next.mode === 'song' && next.round
-      ? `${next.selfId}:${next.code}:${next.round.number}` : null);
+    const fever = next.round?.fever;
+    setAudioScope(next.mode === 'song' && next.round && (next.status === 'playing' || fever)
+      ? `${next.selfId}:${next.code}:${next.round.number}${fever ? ':fever' : ''}` : null);
     latestRoom.current = next;
     const sameRound = previous?.code === next.code && previous.selfId === next.selfId
       && previous.round?.number === next.round?.number;
     if (!sameRound) stopResultVoice();
-    if (sameRound && previous.status === 'playing' && next.status !== 'playing'
+    if (!fever && sameRound && previous.status === 'playing' && next.status !== 'playing'
       && next.round?.reason === 'correct' && next.round.winnerId
       && next.players.some(player => player.id === next.selfId && !player.forfeited)) {
       playResultVoice(next.round.winnerId === next.selfId ? 'success' : 'failure');
@@ -530,6 +535,11 @@ export default function Online({ characters, songs, published, nav, accountId, o
     }
     if (clockSample.current?.code !== next.code || latency < clockSample.current.latency) {
       clockSample.current = { code: next.code, offset: receivedAt - latency / 2 - clockAnchor, latency };
+    }
+    const previousFever = previous?.round?.fever;
+    if (!sameRound || fever?.startAt !== previousFever?.startAt || fever?.endAt !== previousFever?.endAt) {
+      const { offset } = clockSample.current;
+      setFeverClock(fever ? { ...fever, startAt: fever.startAt + offset, endAt: fever.endAt + offset } : null);
     }
     if (previous?.code !== next.code || previous?.stampUntil !== next.stampUntil) {
       setStampEndsAt(next.stampUntil == null ? null : next.stampUntil + clockSample.current.offset);
@@ -627,7 +637,8 @@ export default function Online({ characters, songs, published, nav, accountId, o
   }, [operate]);
 
   const phase = room?.status;
-  const inRoom = phase === 'waiting' || phase === 'playing' || phase === 'between';
+  const hasFever = Boolean(room?.round?.fever);
+  const inRoom = phase === 'waiting' || phase === 'playing' || phase === 'between' || hasFever;
   useEffect(() => {
     onRoomActivityChange?.(inRoom);
     return () => onRoomActivityChange?.(false);
@@ -639,11 +650,12 @@ export default function Online({ characters, songs, published, nav, accountId, o
   }, [stampEndsAt]);
 
   useEffect(() => {
-    if (busy || action.current || (phase === 'finished' && stampEndsAt === null) || (!session.code && !session.queue)) return;
+    if (busy || action.current || (phase === 'finished' && !hasFever && stampEndsAt === null) || (!session.code && !session.queue)) return;
     let timer = 0;
     let closed = false;
-    const pollDelay = () => autoStartAt === null ? (phase === 'playing' ? 680 : 1150)
-      : Math.min(680, Math.max(180, autoStartAt - performance.now()));
+    const fastDeadline = feverClock?.endAt ?? autoStartAt;
+    const pollDelay = () => fastDeadline === null ? (phase === 'playing' ? 680 : 1150)
+      : Math.min(680, Math.max(180, fastDeadline - performance.now()));
     const step = async () => {
       const currentRevision = revision.current;
       const controller = new AbortController();
@@ -678,7 +690,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
       window.clearTimeout(timer);
       polling.current?.abort();
     };
-  }, [acceptRoom, autoStartAt, busy, phase, request, resetRoom, session.code, session.queue, stampEndsAt]);
+  }, [acceptRoom, autoStartAt, busy, hasFever, feverClock?.endAt, phase, request, resetRoom, session.code, session.queue, stampEndsAt]);
 
   const stopAudio = useCallback(() => {
     audioRevision.current += 1;
@@ -698,7 +710,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const songPhase = useSongPhase(songClock);
   const activeTracks = activeRound?.tracks ?? (activeRound?.track ? [activeRound.track] : []);
   const trackStage = activeTracks.join(',');
-  useEffect(() => { stopAudio(); setAudioFailed(false); }, [
+  useLayoutEffect(() => { stopAudio(); setAudioFailed(false); }, [
     roomCode, phase, roundNumber, clipLength, trackStage, timedStage, expired, stopAudio,
   ]);
 
@@ -719,7 +731,9 @@ export default function Online({ characters, songs, published, nav, accountId, o
     setNotice(message => message === '片段加载失败，请重试。' ? '' : message);
     try {
       await player.play(inputs, seconds, () => {
-        if (next === audioRevision.current) setAudioState('playing');
+        if (next !== audioRevision.current) return;
+        setAudioUnlocked(true);
+        setAudioState('playing');
       }, () => {
         if (next !== audioRevision.current) return;
         setAudioState('complete');
@@ -740,12 +754,12 @@ export default function Online({ characters, songs, published, nav, accountId, o
   }, [audioRetry, audioUnlocked, beginAudio, clipLength, phase, roomCode, roundNumber, songClock, stopAudio, timedStage, trackStage]);
 
   useEffect(() => {
-    const current = room ? `${room.code}:${phase}:${activeRound?.number ?? 0}` : '';
+    const current = room ? `${room.code}:${phase}:${activeRound?.number ?? 0}:${hasFever ? 'fever' : ''}` : '';
     const old = previousPhase.current;
     previousPhase.current = current;
-    if (phase === 'finished' && current !== old && old.startsWith(`${room?.code}:`)) setResultOpen(true);
-    else if (phase !== 'finished') setResultOpen(false);
-  }, [room?.code, phase, activeRound?.number]);
+    if (phase === 'finished' && !hasFever && current !== old && old.startsWith(`${room?.code}:`)) setResultOpen(true);
+    else if (phase !== 'finished' || hasFever) setResultOpen(false);
+  }, [room?.code, phase, activeRound?.number, hasFever]);
 
   const expire = useCallback(() => setExpired(true), []);
   const opponents = room?.players.filter(person => person.id !== room.selfId) ?? [];
@@ -776,6 +790,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     : (songCount > 0 ? songPool : null);
   const settings: Settings | null = pool ? { mode, bestOf, playerCount, pool, difficulty: mode === 'song' ? difficulty : undefined } : null;
   const alreadyReady = Boolean(room && activeRound?.readyPlayerIds.includes(room.selfId));
+  const feverPlayers = hasFever ? participants.filter(person => !person.forfeited) : [];
   const outcome = room && activeRound ? (
     (phase === 'finished' ? room.winnerId : activeRound.winnerId) === room.selfId ? '你赢了' :
       (phase === 'finished' ? room.winnerId : activeRound.winnerId) === null ? '平局' : '对手获胜'
@@ -957,7 +972,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
       ) : <span className="btn btn-lg btn-secondary is-static" role="status"><Hourglass size={18} aria-hidden="true" />{t('等待房主开始')}</span>}
     </div>
   );
-  const betweenDock = room && activeRound && phase === 'between' && (
+  const betweenDock = room && activeRound && phase === 'between' && !hasFever && (
     <div className="dock-actions">
       <span className="dock-hint">{nextRoundAt ? <>{t('下一局')} <Countdown deadline={nextRoundAt} /></> : t('准备下一局')}</span>
       <button className="btn btn-lg btn-primary" type="button" disabled={busy || alreadyReady}
@@ -966,13 +981,20 @@ export default function Online({ characters, songs, published, nav, accountId, o
       </button>
     </div>
   );
+  const feverDock = room && activeRound?.fever && feverClock && (
+    <FeverSkipDock onSkip={() => void operate('ready', { code: room.code, roundNumber: activeRound.number })}
+      confirmed={alreadyReady} disabled={busy || self?.forfeited || expired} />
+  );
+  const resultScrollKey = room && activeRound && (phase === 'between' || phase === 'finished')
+    ? `${room.code}:${activeRound.number}:${phase}` : undefined;
   const answerMedia = (entry?: Entry, size: 'md' | 'lg' = 'md') => entry && (room?.mode === 'character'
     ? <CharacterAvatar entry={entry} size={size} /> : <BandGlyph band={entry.band as BandTheme} />);
 
   return (
     <Page title={t('联机对战')} className={'online-page' + (playing ? ' game-page' : '') + fx.className} keyboard={keyboard && playing} animate={false}
+      scrollTopKey={resultScrollKey}
       icon={<Swords size={18} aria-hidden="true" />}
-      nav={nav} statusBar={scoreStatus} dock={guessDock || setupDock || waitingDock || betweenDock || undefined}
+      nav={nav} statusBar={scoreStatus} dock={feverDock || guessDock || setupDock || waitingDock || betweenDock || undefined}
       actions={room && <>
         {canStamp && <StampPicker characters={characterMap} onSend={stampId => void sendStamp(stampId)} cooling={stampCooling} />}
         <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={t(leaveLabel)} data-tip={t(leaveLabel)} onClick={leave} disabled={busy}>
@@ -1118,7 +1140,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
                 <div key={person.id} className="score-side" data-side={mine ? 'self' : 'other'}>
                   <span className="score-name"><span>{mine ? t('你') : playerName(person, t)}</span>
                     {person.forfeited ? <span className="score-ready" data-forfeited="true">{t('已退出')}</span>
-                      : phase === 'between' && <span className="score-ready" data-ready={ready}>{t(ready ? '已准备' : '未准备')}</span>}
+                      : phase === 'between' && !hasFever && <span className="score-ready" data-ready={ready}>{t(ready ? '已准备' : '未准备')}</span>}
                   </span>
                   <strong className="score-value">{person.score}</strong>
                   <span className="score-pips" aria-hidden="true">
@@ -1152,7 +1174,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
                 </button>}
                 <div className="song-signal">
                   <AudioSpectrum player={player} state={audioState} />
-                  <TrackLadder activeTracks={activeTracks} seconds={activeRound.clipLength ?? undefined} />
+                  <TrackLadder activeTracks={activeTracks} />
                 </div>
               </div>}
             </section>
@@ -1167,13 +1189,21 @@ export default function Online({ characters, songs, published, nav, accountId, o
                 <h2>{titleFor(answer, language)}</h2>
                 {answer && room.mode === 'song' && <p className="muted">{songAnswerDetails(answer, language).map(detail => detail.value).join(' · ')}</p>}
                 {phase === 'finished' && room.reason === 'forfeit' && <p className="muted">{t('有玩家离开了对局。')}</p>}
-                {!resultOpen && resultVoiceBlocked && <ResultVoiceButton onPlay={retryResultVoice} />}
+                {!hasFever && !resultOpen && resultVoiceBlocked && <ResultVoiceButton onPlay={retryResultVoice} />}
               </div>
               {phase === 'finished' && <button type="button" className="btn btn-secondary" onClick={leave} disabled={busy}>
                 <DoorOpen size={16} aria-hidden="true" />{t('返回大厅')}
               </button>}
             </section>
           )}
+          {feverClock && activeRound.fever && <FeverPlayback
+            key={`${room.code}:${activeRound.number}`} clock={feverClock} player={player} autoPlay={audioUnlocked}
+            url={sitePath(`api/online/audio?${new URLSearchParams({ code: room.code, round: String(activeRound.number), track: 'fever' })}`)}
+            onStart={stopResultVoice} onEnd={expire}
+            votes={{
+              count: feverPlayers.filter(person => activeRound.readyPlayerIds.includes(person.id)).length,
+              total: feverPlayers.length,
+            }} />}
           {phase === 'finished' && accountId && <PostMatchFriends key={`friends:${room.code}`} players={participants
             .filter(person => person.id !== room.selfId)
             .map(person => ({ id: person.id, name: playerName(person, t) }))} />}
@@ -1186,7 +1216,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
             {room.mode === 'song' ? <Disc3 size={36} strokeWidth={1.5} aria-hidden="true" /> : <UsersRound size={36} strokeWidth={1.5} aria-hidden="true" />}
             {room.mode === 'character' && <ClueLegend />}
           </div>}
-          <AnswerOverlay open={phase === 'finished' && resultOpen} title={outcomeLabel} name={titleFor(answer, language)} eyebrow={t('最后一局答案')}
+          <AnswerOverlay open={phase === 'finished' && !hasFever && resultOpen} title={outcomeLabel} name={titleFor(answer, language)} eyebrow={t('最后一局答案')}
             media={answerMedia(answer, 'lg')}
             tone={room.winnerId === room.selfId ? 'success' : room.winnerId ? 'danger' : 'neutral'}
             details={[

@@ -6,8 +6,11 @@ import { BAND_NAMES } from '../dist/bands.mjs';
 
 const SONG_DATA = '/data/songs.json';
 const TRACK_DATA = '/data/published-tracks.json';
+const FEVER_DATA = '/data/fever-clips.json';
 const TRACK_PREFIX = '/audio/catalog/';
+const FEVER_PREFIX = '/audio/fever/';
 const SONG_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const FEVER_FILENAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)-[a-f0-9]{16}\.webm$/;
 
 function missingFile(error) {
   if (error.code !== 'ENOENT') throw error;
@@ -18,6 +21,28 @@ async function readBaseJson(assets, pathname) {
   const response = await assets.fetch(new Request(new URL(pathname, 'http://127.0.0.1')));
   if (!response.ok) throw new Error('Missing base song asset: ' + pathname);
   return response.json();
+}
+
+async function readBaseFever(assets) {
+  const response = await assets.fetch(new Request(new URL(FEVER_DATA, 'http://127.0.0.1')));
+  return response.ok ? response.json() : {};
+}
+
+async function readPackFiles(directory) {
+  const entries = await readdir(directory, { withFileTypes: true }).catch(error => missingFile(error) ?? []);
+  return new Set(entries.filter(entry => entry.isFile()).map(entry => entry.name));
+}
+
+async function readPackJson(file, fallback) {
+  return readFile(file, 'utf8').then(JSON.parse).catch(error => missingFile(error) ?? fallback);
+}
+
+function feverClip(id, clip) {
+  const filename = typeof clip?.src === 'string' && clip.src.startsWith(FEVER_PREFIX)
+    ? clip.src.slice(FEVER_PREFIX.length) : '';
+  if (filename.match(FEVER_FILENAME)?.[1] !== id
+    || !Number.isFinite(clip.duration) || clip.duration <= 0 || clip.duration > 30) return null;
+  return filename;
 }
 
 function addPackEntries(songs, entries) {
@@ -79,6 +104,7 @@ async function fileRevision(file) {
 export function localSongPack(baseAssets, packs, { baseRoot, recheckMs = 0 } = {}) {
   const sources = packs.map(({ root, assets }) => ({
     assets, catalogFile: resolve(root, 'catalog.json'), clipsDir: resolve(root, 'preview', 'audio', 'catalog'),
+    feverFile: resolve(root, 'fever.json'), feverDir: resolve(root, 'preview', 'audio', 'fever'),
   }));
   let current;
   let revision;
@@ -87,28 +113,33 @@ export function localSongPack(baseAssets, packs, { baseRoot, recheckMs = 0 } = {
 
   async function refresh() {
     const baseFiles = baseRoot ? [resolve(baseRoot, '.' + SONG_DATA), resolve(baseRoot, '.' + TRACK_DATA)] : [];
-    const [baseRevisions, ...packRevisions] = await Promise.all([
+    const [baseRevisions, baseFeverRevision, ...packRevisions] = await Promise.all([
       Promise.all(baseFiles.map(fileRevision)),
-      ...sources.map(({ catalogFile, clipsDir }) => Promise.all([fileRevision(catalogFile), fileRevision(clipsDir)])),
+      baseRoot && fileRevision(resolve(baseRoot, '.' + FEVER_DATA)),
+      ...sources.map(({ catalogFile, clipsDir, feverFile, feverDir }) =>
+        Promise.all([catalogFile, clipsDir, feverFile, feverDir].map(fileRevision))),
     ]);
     if (!packs.length && baseRevisions.some(info => !info)) {
       current = baseAssets;
       revision = undefined;
       return current;
     }
-    const sourceRevisions = [baseRevisions, ...packRevisions];
+    const sourceRevisions = [baseRevisions, baseFeverRevision, ...packRevisions];
     const nextRevision = JSON.stringify(sourceRevisions);
     if (current && nextRevision === revision) return current;
 
     const [base, published, ...localSources] = await Promise.all([
       readBaseJson(baseAssets, SONG_DATA),
       readBaseJson(baseAssets, TRACK_DATA),
-      ...sources.map(async ({ assets, catalogFile, clipsDir }) => {
-        const [catalog, files] = await Promise.all([
-          readFile(catalogFile, 'utf8').then(JSON.parse).catch(error => missingFile(error) ?? []),
-          readdir(clipsDir, { withFileTypes: true }).catch(error => missingFile(error) ?? []),
+      ...sources.map(async ({ assets, catalogFile, clipsDir, feverFile, feverDir }, index) => {
+        const hasFever = packRevisions[index][2] && packRevisions[index][3];
+        const [catalog, available, fever, feverFiles] = await Promise.all([
+          readPackJson(catalogFile, []),
+          readPackFiles(clipsDir),
+          hasFever ? readPackJson(feverFile, {}) : {},
+          hasFever ? readPackFiles(feverDir) : new Set(),
         ]);
-        return { assets, catalog, available: new Set(files.filter(file => file.isFile()).map(file => file.name)) };
+        return { assets, catalog, available, fever, feverFiles };
       }),
     ]);
     const songs = new Map(base.catalog.map(entry => [entry.id, entry]));
@@ -134,8 +165,26 @@ export function localSongPack(baseAssets, packs, { baseRoot, recheckMs = 0 } = {
       }));
     }
 
+    const baseFever = baseFeverRevision ? await readBaseFever(baseAssets) : {};
+    const feverClips = Object.create(null);
+    for (const [id, clip] of Object.entries(baseFever)) {
+      if (songs.has(id) && feverClip(id, clip)) feverClips[id] = clip;
+    }
+    for (const { assets, fever, feverFiles } of localSources) {
+      for (const filename of feverFiles) {
+        // Active rooms can still refer to the former hash after a pack update.
+        if (songs.has(filename.match(FEVER_FILENAME)?.[1])) localPaths.set(FEVER_PREFIX + filename, assets);
+      }
+      for (const [id, clip] of Object.entries(fever)) {
+        if (!songs.has(id) || !feverFiles.has(feverClip(id, clip))) continue;
+        const { src, duration } = clip;
+        feverClips[id] = { src, duration };
+      }
+    }
+
     const songData = Buffer.from(JSON.stringify({ ...base, catalog: [...songs.values()] }));
     const trackData = Buffer.from(JSON.stringify(published));
+    const feverData = Buffer.from(JSON.stringify(feverClips));
     const catalogRevision = createHash('sha256').update(songData).update('\0').update(trackData).digest('hex');
     const binding = {
       async fetch(resource, init) {
@@ -144,6 +193,9 @@ export function localSongPack(baseAssets, packs, { baseRoot, recheckMs = 0 } = {
         const { pathname } = new URL(request.url);
         if (pathname === SONG_DATA) return jsonResponse(request, songData, catalogRevision, 'songs');
         if (pathname === TRACK_DATA) return jsonResponse(request, trackData, catalogRevision, 'tracks');
+        if (pathname === FEVER_DATA) return new Response(request.method === 'HEAD' ? null : feverData, {
+          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+        });
         return (localPaths.get(pathname) ?? baseAssets).fetch(request);
       },
     };

@@ -118,20 +118,36 @@ export class ClipPlayer {
     return true;
   }
 
-  stop() {
+  stop(immediate = false) {
     this.#revision += 1;
     clearTimeout(this.#startTimer);
-    if (this.#playback) {
-      const { source } = this.#playback;
-      this.#playback = undefined;
-      source.onended = null;
-      source.stop();
-      source.disconnect();
+    const playback = this.#playback;
+    this.#playback = undefined;
+    if (!playback) return;
+
+    const { source, envelope, startAt, endAt } = playback;
+    const context = this.#context;
+    if (!immediate && envelope && context.state === 'running') {
+      const now = context.currentTime;
+      if (now >= startAt && now < endAt) {
+        // Hold the current envelope level, including when skip lands during a fade.
+        const level = Math.min(1, (now - startAt) / envelope.inSeconds, (endAt - now) / envelope.outSeconds);
+        const stopAt = Math.min(endAt, now + envelope.stopSeconds);
+        envelope.node.gain.cancelScheduledValues(now);
+        envelope.node.gain.setValueAtTime(level, now);
+        envelope.node.gain.linearRampToValueAtTime(0, stopAt);
+        source.stop(stopAt);
+        return;
+      }
     }
+    source.onended = null;
+    source.stop();
+    source.disconnect();
+    envelope?.node.disconnect();
   }
 
   dispose() {
-    this.stop();
+    this.stop(true);
     this.#clearBuffers();
     this.#cacheScope = null;
     this.#analyser?.disconnect();
@@ -169,20 +185,37 @@ export class ClipPlayer {
       onEnd();
       return;
     }
+    const wait = Math.max(0, delay);
+    const startAt = context.currentTime + wait;
+    const remaining = duration - offset;
+    const endAt = startAt + remaining;
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.#audioOutput(context));
+    const output = this.#audioOutput(context);
+    const fades = schedule?.fades;
+    let envelope;
+    if (fades && remaining > 0) {
+      const inSeconds = Math.min(fades.inSeconds, remaining / 2);
+      const outSeconds = Math.min(fades.outSeconds, remaining / 2);
+      const node = context.createGain();
+      node.gain.setValueAtTime(0, startAt);
+      node.gain.linearRampToValueAtTime(1, startAt + inSeconds);
+      node.gain.setValueAtTime(1, endAt - outSeconds);
+      node.gain.linearRampToValueAtTime(0, endAt);
+      node.connect(output);
+      envelope = { node, inSeconds, outSeconds, stopSeconds: fades.stopSeconds };
+    }
+    source.connect(envelope?.node ?? output);
     source.onended = () => {
       source.disconnect();
+      envelope?.node.disconnect();
       if (this.#playback?.source !== source) return;
       clearTimeout(this.#startTimer);
       this.#playback = undefined;
       onEnd();
     };
-    const wait = Math.max(0, delay);
-    const startAt = context.currentTime + wait;
-    source.start(schedule ? startAt : 0, offset, duration - offset);
-    this.#playback = { source, startAt, offset, duration };
+    source.start(schedule ? startAt : 0, offset, remaining);
+    this.#playback = { source, startAt, endAt, offset, duration, envelope };
     const announceStart = () => {
       if (this.#playback?.source === source) onStart(duration, heights, offset);
     };

@@ -241,7 +241,6 @@
   background: var(--accent-soft);
   color: var(--text);
 }
-.track-ladder-time { margin-inline-start: auto; border: 0 !important; font-variant-numeric: tabular-nums; }
 .track-ladder-note,
 .field-error { color: var(--text-3); font-size: var(--fs-sm); }
 .field-error { color: var(--warn); }

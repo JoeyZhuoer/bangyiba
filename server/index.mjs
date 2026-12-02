@@ -20,6 +20,8 @@ const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_BODY_BYTES = 4096;
 const MAX_ATTEMPTS = 6;
 const catalogCache = new WeakMap();
+const FEVER_MANIFEST = '/data/fever-clips.json';
+const FEVER_SOURCE = /^\/audio\/fever\/[a-z0-9][a-z0-9_.-]*\.(webm|mp3|m4a|ogg|wav|flac)$/i;
 export const MATCH_INTRO_MS = 8_000;
 
 class ApiError extends Error {
@@ -73,13 +75,32 @@ function random() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 }
 
+async function readFeverClips(assets, origin) {
+  const clips = Object.create(null);
+  try {
+    const response = await assets.fetch(new Request(new URL(FEVER_MANIFEST, origin)));
+    if (!response.ok) return clips;
+    const manifest = await response.json();
+    for (const [id, clip] of Object.entries(manifest ?? {})) {
+      const { src, duration } = clip ?? {};
+      if (typeof src === 'string' && FEVER_SOURCE.test(src) && Number.isFinite(duration) && duration >= 1 && duration <= 30) {
+        clips[id] = { src, duration };
+      }
+    }
+  } catch (error) {
+    console.warn('Fever clips unavailable:', error);
+  }
+  return clips;
+}
+
 async function readCatalog(assets, origin) {
-  const data = await Promise.all(['characters', 'songs', 'published-tracks'].map(async key => {
+  const data = ['characters', 'songs', 'published-tracks'].map(async key => {
     const response = await assets.fetch(new Request(new URL('/data/' + key + '.json', origin)));
     if (!response.ok) throw new Error('Cannot load quiz catalog');
     return response.json();
-  }));
-  return { character: data[0], song: data[1].catalog, published: data[2] };
+  });
+  const [character, songs, published, fever] = await Promise.all([...data, readFeverClips(assets, origin)]);
+  return { character, song: songs.catalog, published, fever };
 }
 
 function catalogFor(env, url) {
@@ -97,7 +118,9 @@ function playEntries(catalog, mode, track, pool = 'all') {
   if (mode === 'character') return characterPoolEntries(catalog.character, pool);
   const songs = songPoolEntries(catalog.song, pool);
   if (track == null) {
-    return songs.map(song => ({ ...song, tracks: songTrackPaths(catalog.published, song.id, song.openingTrack) }));
+    return songs.map(song => ({
+      ...song, tracks: songTrackPaths(catalog.published, song.id, song.openingTrack), fever: catalog.fever[song.id],
+    }));
   }
   const candidates = track === 'random' ? ORIGINAL_SONG_TRACKS : [track];
   return songs.map(song => {
@@ -106,7 +129,7 @@ function playEntries(catalog, mode, track, pool = 'all') {
       const path = publishedTrackPath(catalog.published, song.id, choice);
       if (path) tracks[choice] = path;
     }
-    return { ...song, tracks };
+    return { ...song, tracks, fever: catalog.fever[song.id] };
   });
 }
 
@@ -479,6 +502,24 @@ async function roomAction(store, action, body, playerId, catalog) {
   throw new ApiError('please_retry', 409);
 }
 
+function isPrivateFeverAsset(pathname) {
+  const parts = [];
+  for (const segment of decodeURIComponent(pathname).split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') parts.pop();
+    else parts.push(segment);
+  }
+  const normalized = '/' + parts.join('/');
+  return normalized === FEVER_MANIFEST || normalized.startsWith('/audio/fever/');
+}
+
+async function streamCatalogAudio(assets, path, origin) {
+  const response = await assets.fetch(new Request(new URL(path, origin)));
+  const contentType = response.headers.get('content-type');
+  if (!response.ok || !contentType?.startsWith('audio/')) throw new ApiError('audio_unavailable', 404);
+  return new Response(response.body, { headers: { 'Content-Type': contentType, 'Cache-Control': 'no-store' } });
+}
+
 async function streamAudio(env, store, playerId, url, catalog) {
   const code = parseCode(url.searchParams.get('code'));
   const now = Date.now();
@@ -490,6 +531,14 @@ async function streamAudio(env, store, playerId, url, catalog) {
   if (room.mode !== 'song' || !round || String(round.number) !== url.searchParams.get('round')) {
     throw new ApiError('audio_unavailable', 404);
   }
+  const requestedTrack = url.searchParams.get('track');
+  if (requestedTrack === 'fever') {
+    const { src, endAt } = round.fever ?? {};
+    if (round.status !== 'ended' || typeof src !== 'string' || !FEVER_SOURCE.test(src) || !Number.isFinite(endAt) || now >= endAt) {
+      throw new ApiError('audio_unavailable', 404);
+    }
+    return streamCatalogAudio(env.ASSETS, src, url.origin);
+  }
   if (!round.track && (round.status !== 'playing' || round.deadlineAt === null || now >= round.deadlineAt)) {
     throw new ApiError('audio_unavailable', 404);
   }
@@ -497,15 +546,11 @@ async function streamAudio(env, store, playerId, url, catalog) {
     throw new ApiError('audio_unavailable', 404);
   }
   const unlocked = unlockedSongTracks(room.duel, playerId);
-  const track = url.searchParams.get('track') ?? unlocked[0];
+  const track = requestedTrack ?? unlocked[0];
   if (!unlocked.includes(track)) throw new ApiError('audio_unavailable', 404);
   const path = publishedTrackPath(catalog.published, round.answerId, track);
   if (!path) throw new ApiError('audio_unavailable', 404);
-  const response = await env.ASSETS.fetch(new Request(new URL(path, url.origin)));
-  if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) throw new ApiError('audio_unavailable', 404);
-  return new Response(response.body, {
-    headers: { 'Content-Type': response.headers.get('content-type'), 'Cache-Control': 'no-store' },
-  });
+  return streamCatalogAudio(env.ASSETS, path, url.origin);
 }
 
 const ROOM_ACTIONS = new Set(['room', 'start', 'guess', 'skip', 'ready', 'audio-ready', 'leave']);
@@ -517,7 +562,14 @@ export default {
     const presenceRoute = url.pathname.startsWith('/api/presence/');
     const socialRoute = url.pathname.startsWith('/api/social/');
     const soloRoute = url.pathname.startsWith('/api/solo/');
-    if (!accountRoute && !presenceRoute && !socialRoute && !soloRoute && !url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
+    if (!accountRoute && !presenceRoute && !socialRoute && !soloRoute && !url.pathname.startsWith(PREFIX)) {
+      try {
+        if (isPrivateFeverAsset(url.pathname)) return json({ error: 'not_found' }, 404);
+      } catch {
+        return json({ error: 'invalid_request' }, 400);
+      }
+      return env.ASSETS.fetch(request);
+    }
     const action = url.pathname.slice(PREFIX.length);
     try {
       if (accountRoute) return await accountResponse(request, env.DB, readBody, env, ctx);

@@ -14,6 +14,7 @@ import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type Cha
 import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS, type SongFeedback } from './songClues';
 import AnswerOverlay from './components/AnswerOverlay';
 import AudioSpectrum, { type AudioSpectrumState } from './components/AudioSpectrum';
+import FeverPlayback, { FeverSkipDock, type FeverWindow } from './components/FeverPlayback';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import { useGuessEffects } from './components/GuessEffects';
 import { ResultVoiceButton, useResultVoice } from './components/ResultVoice';
@@ -37,6 +38,8 @@ type Round = {
   songTracks?: readonly Track[];
   recentSongIds?: string[];
   feedback?: (CharacterFeedback | SongFeedback | null)[];
+  fever?: FeverWindow;
+  serverNow?: number;
 };
 type SoloState = { round: Round | null; date: string };
 
@@ -165,11 +168,10 @@ function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog[
   return state;
 }
 
-function SongClip({ paths, tracks, settled, fetchClip }: {
-  paths: string[] | null; tracks: readonly Track[]; settled: boolean; fetchClip?: (url: string) => Promise<Response>;
+function SongClip({ paths, tracks, settled, player }: {
+  paths: string[] | null; tracks: readonly Track[]; settled: boolean; player: ClipPlayer;
 }) {
   const { t } = useI18n(messages);
-  const player = useMemo(() => new ClipPlayer(fetchClip), [fetchClip]);
   const revision = useRef(0);
   const [audioState, setAudioState] = useState<AudioSpectrumState>('idle');
   const playing = audioState === 'loading' || audioState === 'playing';
@@ -186,7 +188,7 @@ function SongClip({ paths, tracks, settled, fetchClip }: {
   useEffect(() => {
     return () => {
       revision.current += 1;
-      player.dispose();
+      player.stop();
     };
   }, [player]);
 
@@ -234,7 +236,11 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const [guestToken] = useState(() => !account && view !== 'daily' ? ensureGuestToken() : null);
   const tracked = view !== 'daily' && Boolean(account || guestToken);
   const fetchGuestClip = useMemo(() => guestToken
-    ? (url: string) => fetch(url, { headers: guestHeaders(guestToken), cache: 'no-store' }) : undefined, [guestToken]);
+    ? (url: string, { signal }: { signal: AbortSignal }) =>
+      fetch(url, { headers: guestHeaders(guestToken), cache: 'no-store', signal }) : undefined, [guestToken]);
+  const player = useMemo(() => new ClipPlayer(fetchGuestClip), [fetchGuestClip]);
+  useEffect(() => () => player.dispose(), [player]);
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
   const songDifficulty = view === 'song' ? difficulty : undefined;
   const startSettings = useMemo(() => ({ mode: view, pool, difficulty: songDifficulty }), [view, pool, songDifficulty]);
   const entries: Entry[] = view === 'song' ? songPoolEntries(songs.catalog, pool)
@@ -252,6 +258,11 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const [keyboard, setKeyboard] = useState(false);
   const boardEnd = useRef<HTMLDivElement>(null);
   const { round } = state;
+  const feverClock = useMemo(() => {
+    if (view !== 'song' || !round?.id || !round.fever || typeof round.serverNow !== 'number') return null;
+    const offset = performance.now() - round.serverNow;
+    return { ...round.fever, startAt: round.fever.startAt + offset, endAt: round.fever.endAt + offset };
+  }, [round, view]);
   const answer = entries.find(entry => entry.id === round?.answerId);
   const songTracks = round?.songTracks ?? [];
   const limit = view === 'song' ? songTracks.length : 6;
@@ -293,8 +304,8 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   }, [state, view, pool, characters, tracked, difficulty]);
 
   useEffect(() => {
-    if (animate) boardEnd.current?.scrollIntoView({ block: 'nearest' });
-  }, [animate, round?.guesses.length]);
+    if (animate && !gameOver) boardEnd.current?.scrollIntoView({ block: 'nearest' });
+  }, [animate, gameOver, round?.guesses.length]);
 
   async function updateTrackedRound(action: string, data: object) {
     if (locked.current) return null;
@@ -340,8 +351,15 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     setKeyboard(false);
   }
 
+  function unlockSongAudio() {
+    if (view === 'song' && !audioUnlocked) {
+      void player.unlock().then(() => setAudioUnlocked(true)).catch(() => {});
+    }
+  }
+
   async function guess(entry: Entry | null) {
     if (round?.status !== 'playing') return false;
+    unlockSongAudio();
     const next = tracked && round.id
       ? await updateTrackedRound('guess', { roundId: round.id, guessId: entry?.id ?? null, expectedGuesses: round.guesses.length })
       : (entry ? submitGuess(round, entry.id, limit) : skipSongGuess(round, limit)) as Round;
@@ -351,27 +369,32 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       && next.guesses.at(-1) === entry.id) {
       if (next.status === 'won' && next.answerId === entry.id) {
         fx.celebrate();
-        resultVoice.play('success');
+        if (!next.fever) resultVoice.play('success');
       } else fx.miss();
     }
     setAnimate(true);
     if (next.status !== 'playing') {
       setKeyboard(false);
-      setOverlay(true);
+      setOverlay(!next.fever);
     }
     return true;
   }
 
   async function reveal() {
     if (!round) return;
+    unlockSongAudio();
+    let next: Round;
     if (tracked && round.id) {
-      if (!await updateTrackedRound('reveal', { roundId: round.id })) return;
+      const settled = await updateTrackedRound('reveal', { roundId: round.id });
+      if (!settled) return;
+      next = settled;
     } else {
-      setState({ ...state, round: revealRound(round) });
+      next = revealRound(round);
+      setState({ ...state, round: next });
     }
     setAnimate(false);
     setKeyboard(false);
-    setOverlay(true);
+    setOverlay(!next.fever);
   }
 
   const board = (round?.guesses ?? []).map((id, index) => {
@@ -427,7 +450,9 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   </>;
 
   const next = view === 'daily' ? '返回首页' : '下一题';
-  const dock = round && (gameOver
+  const dock = round && (feverClock
+    ? <FeverSkipDock onSkip={() => void restart()} disabled={busy} />
+    : gameOver
     ? <div className="dock-actions dock-actions-center">
       {view !== 'daily' && <a className="btn btn-lg btn-secondary" href={poolHref}><Layers3 size={18} aria-hidden="true" />{t(view === 'song' ? '换曲池' : '换题库')}</a>}
       <button className="btn btn-lg btn-primary" type="button" onClick={() => restart()} disabled={busy}>
@@ -447,6 +472,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const result = gameOver && round ? t(RESULTS[round.status as Exclude<Round['status'], 'playing'>]) : '';
 
   return <Page title={title} className={'game-page' + fx.className} keyboard={keyboard && !gameOver}
+    scrollTopKey={round && gameOver ? `${round.id ?? round.answerId}:${round.status}` : undefined}
     icon={<Icon size={18} aria-hidden="true" />}
     nav={nav} actions={actions} statusBar={statusBar} dock={dock}>
     {fx.layer}
@@ -454,15 +480,20 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     {tracked && !round && (notice
       ? <button type="button" className="btn btn-secondary" onClick={() => retryLoad(attempt => attempt + 1)}>{t('重试')}</button>
       : <p className="page-loading" role="status">{t('正在载入对局…')}</p>)}
-    {view === 'song' && (!tracked || round) && <section className="song-stage" aria-label={t('听歌题目')}>
-      <SongClip key={round?.id ?? round?.answerId} paths={paths} tracks={tracks} settled={gameOver} fetchClip={fetchGuestClip} />
+    {view === 'song' && !feverClock && (!tracked || round) && <section className="song-stage" aria-label={t('听歌题目')}>
+      <SongClip key={round?.id ?? round?.answerId} paths={paths} tracks={tracks} settled={gameOver} player={player} />
     </section>}
     {gameOver && answer && <div className="result-banner" data-tone={round!.status === 'won' ? 'win' : 'lose'} aria-live="polite">
       {view === 'song' ? <BandGlyph band={answer.band as BandTheme} /> : <CharacterAvatar entry={answer} />}
-      <div><strong>{result}</strong><span>{t('答案：{name}', { name: localEntryName(answer, language) })}</span></div>
-      {!overlay && resultVoice.blocked && <ResultVoiceButton onPlay={resultVoice.retry} />}
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOverlay(true)}>{t('详情')}</button>
+      <div><strong>{result}</strong><span>{t('答案：{name}', { name: localEntryName(answer, language) })}</span>
+        {feverClock && <span>{songAnswerDetails(answer, language).map(detail => detail.value).join(' · ')}</span>}
+      </div>
+      {!feverClock && !overlay && resultVoice.blocked && <ResultVoiceButton onPlay={resultVoice.retry} />}
+      {!feverClock && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOverlay(true)}>{t('详情')}</button>}
     </div>}
+    {feverClock && round?.id && <FeverPlayback key={round.id} clock={feverClock} player={player} autoPlay={audioUnlocked}
+      url={sitePath(`api/solo/audio?${new URLSearchParams({ round: round.id, track: 'fever' })}`)}
+      onStart={resultVoice.stop} onEnd={() => void restart()} />}
     {board.length ? <div className="game-board">
       <GuessBoard columns={view === 'song' ? SONG_COLUMNS : CHARACTER_COLUMNS} guesses={board} animateLatest={animate} />
       {view !== 'song' && <ClueLegend />}

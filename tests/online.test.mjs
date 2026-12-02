@@ -22,13 +22,14 @@ function controlClock(t) {
   return time => { current = time; };
 }
 
-async function fixture(t, { characters, songs, published = {} } = {}) {
+async function fixture(t, { characters, songs, published = {}, fever = {} } = {}) {
   const database = await openLocalD1(':memory:');
   t.after(() => database.close());
   const assets = localAssetBinding(assetDirectory);
   const audioPaths = new Set(
     Object.values(published).flatMap(tracks => Object.values(tracks).map(path => new URL(path, origin).pathname)),
   );
+  const feverPaths = new Set(Object.values(fever).map(clip => clip.src));
   const mail = testAccountMail();
   const env = {
     ...mail.env,
@@ -38,7 +39,9 @@ async function fixture(t, { characters, songs, published = {} } = {}) {
         const pathname = new URL(request.url).pathname;
         if (pathname === '/data/characters.json' && characters) return Response.json(characters);
         if (pathname === '/data/published-tracks.json') return Response.json(published);
+        if (pathname === '/data/fever-clips.json') return Response.json(fever);
         if (pathname === '/data/songs.json' && songs) return Response.json({ catalog: songs });
+        if (feverPaths.has(pathname)) return new Response('fixture original mix', { headers: { 'Content-Type': 'audio/webm' } });
         if (audioPaths.has(pathname)) return new Response('fixture audio', { headers: { 'Content-Type': 'audio/mpeg' } });
         return assets.fetch(request);
       },
@@ -1220,6 +1223,112 @@ test('both players get the same timed song stages and can only answer during the
     assert.equal(finished.history.length, 1);
   }
   assertError(await audio(guest, code, 'drums', 1, 5), 404, 'audio_unavailable');
+});
+
+const feverSong = 'fever-song';
+const feverFixture = {
+  songs: [{ id: feverSong, band: 'mygo' }],
+  published: { [feverSong]: stems(feverSong, ['drums']) },
+  fever: { [feverSong]: { src: '/audio/fever/fever-song-a1b2c3.webm', duration: 12 } },
+};
+
+async function startFeverSong(t, bestOf) {
+  const setTime = controlClock(t);
+  const fixtureData = await fixture(t, feverFixture);
+  const { action } = fixtureData;
+  const host = randomUUID();
+  const guest = randomUUID();
+  const code = roomOf(await action('create', host, { mode: 'song', bestOf, pool: 'mygo' })).code;
+  await action('join', guest, { code });
+  await action('start', host, { code });
+  const hostState = roomOf(await action('audio-ready', host, { code, roundNumber: 1 }));
+  const guestState = roomOf(await action('audio-ready', guest, { code, roundNumber: 1 }));
+  return { ...fixtureData, setTime, host, guest, code, hostState, guestState };
+}
+
+test('song fever starts on the shared result clock and waits for every skip vote', async t => {
+  const { action, audio, code, env, guest, guestState, host, hostState, setTime } = await startFeverSong(t, 3);
+  const outsider = randomUUID();
+  assert.equal(guestState.round.fever, undefined);
+  assertError(await audio(host, code, 'fever'), 404, 'audio_unavailable');
+  const src = feverFixture.fever[feverSong].src;
+  for (const path of ['/data/fever-clips.json', '/data//fever-clips.json', src, src.replace('/fever/', '/%66ever/')]) {
+    const response = await online.fetch(new Request(origin + path), env);
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  }
+
+  const endedAt = guestState.round.songTiming.answerAt;
+  setTime(endedAt);
+  const result = roomOf(await action('guess', host, { code, roundNumber: 1, songStage: 1, guessId: feverSong }));
+  assert.equal(result.status, 'between');
+  assert.equal(result.round.answerId, feverSong);
+  assert.deepEqual(result.round.fever, { startAt: endedAt, endAt: endedAt + 12_000, duration: 12 });
+  assert.equal(result.round.nextRoundAt, result.round.fever.endAt);
+  assert.deepEqual(roomOf(await action('room', guest, { code })).round.fever, result.round.fever);
+  assertError(await audio(outsider, code, 'fever'), 403, 'not_in_room');
+  assert.deepEqual(await audio(guest, code, 'fever'), { status: 200, body: 'fixture original mix' });
+
+  const ready = token => action('ready', token, { code, roundNumber: 1 }).then(roomOf);
+  const oneVote = await ready(host);
+  assert.deepEqual(oneVote.round.readyPlayerIds, [hostState.selfId]);
+  assert.deepEqual((await ready(host)).round, oneVote.round);
+  assert.deepEqual((await action('room', guest, { code }).then(roomOf)).round.readyPlayerIds, [hostState.selfId]);
+  const next = await ready(guest);
+  assert.equal(next.status, 'playing');
+  assert.equal(next.round.number, 2);
+  assert.equal(next.round.fever, undefined);
+  assert.deepEqual((await ready(host)).round, (await action('room', host, { code }).then(roomOf)).round);
+  assertError(await audio(host, code, 'fever'), 404, 'audio_unavailable');
+});
+
+test('song fever expires automatically and keeps the final answer and match record', async t => {
+  const { action, audio, code, count, guest, guestState, host, setTime } = await startFeverSong(t, 1);
+  setTime(guestState.round.songTiming.deadlineAt);
+  const reveal = roomOf(await action('room', guest, { code }));
+  assert.equal(reveal.status, 'finished');
+  assert.equal(reveal.reason, 'draw');
+  assert.equal(reveal.round.answerId, feverSong);
+  assert.equal(reveal.round.fever.startAt, guestState.round.songTiming.deadlineAt);
+  assert.equal(await count('guest_game_results'), 2);
+  assert.deepEqual(await audio(host, code, 'fever'), { status: 200, body: 'fixture original mix' });
+
+  const once = roomOf(await action('ready', guest, { code, roundNumber: 1 }));
+  assert.deepEqual(once.round.readyPlayerIds, [guestState.selfId]);
+  setTime(reveal.round.fever.endAt);
+  assertError(await audio(host, code, 'fever'), 404, 'audio_unavailable');
+  const after = roomOf(await action('room', guest, { code }));
+  assert.equal(after.status, reveal.status);
+  assert.equal(after.round.answerId, reveal.round.answerId);
+  assert.equal(after.round.fever, undefined);
+  assert.deepEqual(after.history, reveal.history);
+  assert.equal(await count('guest_game_results'), 2);
+});
+
+test('four-player fever waits for the fourth confirmation without changing the final score', async t => {
+  const setTime = controlClock(t);
+  const { action } = await fixture(t, feverFixture);
+  const players = Array.from({ length: 4 }, () => randomUUID());
+  const [host, ...guests] = players;
+  const { code } = roomOf(await action('create', host, { mode: 'song', bestOf: 1, pool: 'mygo', playerCount: 4 }));
+  for (const guest of guests) roomOf(await action('join', guest, { code }));
+  roomOf(await action('start', host, { code }));
+  let room;
+  for (const player of players) room = roomOf(await action('audio-ready', player, { code, roundNumber: 1 }));
+  setTime(room.round.songTiming.answerAt);
+  const result = roomOf(await action('guess', host, { code, roundNumber: 1, songStage: 1, guessId: feverSong }));
+  assert.equal(result.status, 'finished');
+  assert.ok(result.round.fever);
+
+  for (const [index, player] of players.entries()) {
+    room = roomOf(await action('ready', player, { code, roundNumber: 1 }));
+    assert.equal(room.round.readyPlayerIds.length, index + 1);
+    assert.equal(Boolean(room.round.fever), index !== players.length - 1);
+  }
+  assert.equal(room.winnerId, result.winnerId);
+  const fromHost = roomOf(await action('room', host, { code }));
+  assert.deepEqual(fromHost.history, result.history);
+  assert.deepEqual(fromHost.players, result.players);
 });
 
 test('simultaneous skips on the last song stage settle the round as a draw', async t => {

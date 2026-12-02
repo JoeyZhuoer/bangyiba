@@ -1,8 +1,9 @@
 .audio-spectrum {
   display: grid;
   grid-template-rows: minmax(0, 1fr) 2px;
-  gap: var(--sp-1);
-  height: 3.5rem;
+  gap: var(--sp-2);
+  height: 5rem;
+  padding-block-start: var(--sp-1);
   min-width: 0;
 }
 .audio-spectrum-bars {
@@ -40,10 +41,14 @@
   transform-origin: left center;
 }
 @media (max-width: 480px) {
-  .audio-spectrum { height: 2.75rem; }
+  .audio-spectrum { height: 4rem; }
 }
 @media (max-width: 760px), (max-height: 560px) {
-  .keyboard-active .audio-spectrum { height: 2rem; }
+  .keyboard-active .audio-spectrum {
+    gap: var(--sp-1);
+    height: 2.5rem;
+    padding-block-start: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .audio-spectrum-bars > i { transition: none; }

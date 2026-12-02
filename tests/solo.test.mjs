@@ -46,7 +46,7 @@ async function fixture(t, testCatalog = catalog) {
   }
   async function audio(id, track, user = account) {
     const query = new URLSearchParams({ round: id, track });
-    return soloResponse(new Request(`${origin}/api/solo/audio?${query}`), db, user, catalog, assets, readBody);
+    return soloResponse(new Request(`${origin}/api/solo/audio?${query}`), db, user, testCatalog, assets, readBody);
   }
   async function result(id) {
     return db.prepare('SELECT quiz_mode, outcome, guesses, correct FROM game_results WHERE account_id = ? AND match_id = ?')
@@ -59,6 +59,42 @@ function roundOf(response) {
   assert.equal(response.status, 200, JSON.stringify(response.body));
   return response.body.round;
 }
+
+test('only the owner of a settled song round can fetch its original highlight during playback', async t => {
+  const src = '/audio/fever/piece-a12b3456.webm';
+  const { db, post, audio, other, result } = await fixture(t, {
+    ...catalog, fever: { drumless: { src, duration: 30 } },
+  });
+  const settings = { mode: 'song', pool: 'ave-mujica' };
+  const initial = roundOf(await post('start', settings));
+  assert.equal(initial.fever, undefined);
+  assert.equal((await audio(initial.id, 'fever')).status, 404);
+
+  const settled = roundOf(await post('guess', { roundId: initial.id, guessId: 'drumless' }));
+  assert.equal(settled.status, 'won');
+  assert.equal(settled.fever.duration, 30);
+  assert.equal(settled.fever.endAt - settled.fever.startAt, 30_000);
+  assert.ok(settled.fever.startAt <= settled.serverNow);
+  assert.ok(settled.fever.endAt > settled.serverNow);
+  assert.ok(!JSON.stringify(settled).includes(src));
+  assert.deepEqual(roundOf(await post('start', settings)).fever, settled.fever);
+  assert.equal((await audio(initial.id, 'fever', other)).status, 404);
+  const highlight = await audio(initial.id, 'fever');
+  assert.equal(highlight.status, 200);
+  assert.equal(await highlight.text(), src);
+
+  const payload = await db.prepare('SELECT payload FROM solo_rounds WHERE round_id = ?').bind(initial.id).first('payload');
+  const state = JSON.parse(payload);
+  state.fever.endAt = Date.now() - 1;
+  await db.prepare('UPDATE solo_rounds SET payload = ? WHERE round_id = ?')
+    .bind(JSON.stringify(state), initial.id).run();
+  assert.equal((await audio(initial.id, 'fever')).status, 404);
+  assert.equal(roundOf(await post('start', settings)).fever, undefined);
+  const next = roundOf(await post('start', { ...settings, newRound: true, previousRoundId: initial.id }));
+  assert.notEqual(next.id, initial.id);
+  assert.equal(next.fever, undefined);
+  assert.equal((await result(initial.id)).length, 1);
+});
 
 test('signed-in character rounds hide the target, settle once, and advance idempotently', async t => {
   const { db, post, other, result } = await fixture(t);

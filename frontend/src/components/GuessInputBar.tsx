@@ -1,8 +1,7 @@
 // Adapted from csgofriberg client/src/components/GuessInputBar.tsx at 4ef158e (AGPL-3.0).
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Search, SendHorizontal } from 'lucide-react';
-import { searchEntries } from '../../../dist/game.mjs';
-import { searchSongEntries } from '../../../dist/song-search.mjs';
+import { searchCharacterEntries, searchSongEntries } from '../../../dist/catalog-search.mjs';
 import { localBandName, useI18n, type Messages } from '../i18n';
 import BandFilter from './BandFilter';
 import type { QuizMode } from '../types';
@@ -39,6 +38,7 @@ const messages: Messages = {
   '全部乐队': ['全バンド', 'All bands'],
   '猜测未提交，请重试。': ['回答を送信できません。再試行してください。', 'Could not submit your guess. Try again.'],
   '没有可选的匹配项。': ['一致する候補がありません。', 'No matching choices.'],
+  '请选择一项后提交。': ['候補を選んで送信してください。', 'Choose a result before submitting.'],
   '提交中…': ['送信中…', 'Submitting…'],
   '跳过未提交，请重试。': ['スキップを送信できません。再試行してください。', 'Could not skip. Try again.'],
 };
@@ -60,7 +60,7 @@ export default function GuessInputBar<T extends GuessEntry>({
   usedIds,
   renderOption,
   searchMode,
-  filterBands = searchMode === 'song',
+  filterBands = searchMode === 'song' || searchMode === 'character',
 }: Props<T>) {
   const { language, t } = useI18n(messages);
   const inputLabel = t(searchMode === 'song' && placeholder === '输入曲名' ? '输入曲名或乐队名' : placeholder);
@@ -77,6 +77,8 @@ export default function GuessInputBar<T extends GuessEntry>({
   const textRef = useRef('');
   const selected = useRef<T | undefined>(undefined);
   const tabCycling = useRef(false);
+  const explicitNavigation = useRef(false);
+  const requiresSelection = useRef(false);
   const focused = useRef(false);
   const composing = useRef(false);
   const pending = useRef(false);
@@ -92,17 +94,20 @@ export default function GuessInputBar<T extends GuessEntry>({
   const canSubmit = !disabled && !submitDisabled && !submitting;
 
   const applyQuery = useCallback((query: string, resetActive = true, searchBand = activeBand) => {
-    if (resetActive) tabCycling.current = false;
+    if (resetActive) {
+      tabCycling.current = false;
+      explicitNavigation.current = false;
+    }
     const hasQuery = Boolean(query.trim());
     if (!hasQuery && !searchBand) {
+      requiresSelection.current = false;
       setItems([]);
       setOpen(false);
       return;
     }
-    const scopedEntries = searchBand ? entries.filter(entry => entry.band === searchBand) : entries;
-    const result = !hasQuery ? { entries: scopedEntries, bandOnly: true }
-      : searchMode === 'song' ? searchSongEntries(scopedEntries, query)
-      : { entries: searchEntries(scopedEntries, query), bandOnly: false };
+    const search = searchMode === 'song' ? searchSongEntries : searchCharacterEntries;
+    const result = search(entries, hasQuery ? query : searchBand, { band: searchBand });
+    requiresSelection.current = Boolean(result.requiresSelection);
     const matches = (result.entries as T[]).filter(entry => !excluded.has(entry.id));
     const next = result.bandOnly ? matches : matches.slice(0, 8);
     setItems(next);
@@ -130,6 +135,7 @@ export default function GuessInputBar<T extends GuessEntry>({
     refocusAfterSubmit.current = false;
     focused.current = false;
     tabCycling.current = false;
+    explicitNavigation.current = false;
     setOpen(false);
     const currentInput = input.current;
     if (document.activeElement === currentInput) currentInput?.blur();
@@ -202,8 +208,14 @@ export default function GuessInputBar<T extends GuessEntry>({
     if (!canSubmit || composing.current || pending.current || !textRef.current.trim()) return;
     const selectedId = selected.current?.id;
     const selectedEntry = selectedId && entries.find(entry => entry.id === selectedId);
-    const item = selectedEntry && !excluded.has(selectedEntry.id) && (!activeBand || selectedEntry.band === activeBand)
-      ? selectedEntry : items[active];
+    const validSelection = selectedEntry && !excluded.has(selectedEntry.id) && (!activeBand || selectedEntry.band === activeBand);
+    if (!validSelection && requiresSelection.current && !explicitNavigation.current && items.length) {
+      input.current?.focus();
+      setOpen(true);
+      setFeedback('请选择一项后提交。');
+      return;
+    }
+    const item = validSelection ? selectedEntry : items[active];
     if (item) {
       pick(item);
     } else {
@@ -277,13 +289,14 @@ export default function GuessInputBar<T extends GuessEntry>({
           }}
           onFocus={() => {
             focused.current = true;
-            if (searchMode === 'song') applyQuery(textRef.current);
+            if (searchMode === 'song' || activeBand) applyQuery(textRef.current);
             else if (items.length) setOpen(true);
             onFocusChange?.(true);
           }}
           onBlur={() => {
             focused.current = false;
             tabCycling.current = false;
+            explicitNavigation.current = false;
             onFocusChange?.(false);
             setOpen(false);
           }}
@@ -292,6 +305,7 @@ export default function GuessInputBar<T extends GuessEntry>({
             if (event.key === 'Escape' && listVisible) {
               event.preventDefault();
               tabCycling.current = false;
+              explicitNavigation.current = false;
               setOpen(false);
               return;
             }
@@ -301,14 +315,17 @@ export default function GuessInputBar<T extends GuessEntry>({
               if (listOpen) {
                 const direction = event.key === 'ArrowDown' ? 1 : -1;
                 tabCycling.current = false;
+                explicitNavigation.current = true;
                 selected.current = undefined;
+                setFeedback('');
                 setActive(index => (index + direction + items.length) % items.length);
               }
               setOpen(true);
             } else if (event.key === 'Enter' && listOpen && (submitDisabled || !textRef.current.trim())) {
               event.preventDefault();
               choose(items[active]);
-            } else if (event.key === 'Tab' && listOpen && textRef.current.trim() && !tabCycling.current && !event.shiftKey) {
+            } else if (event.key === 'Tab' && listOpen && textRef.current.trim() && !tabCycling.current && !event.shiftKey &&
+                (!requiresSelection.current || explicitNavigation.current)) {
               event.preventDefault();
               tabCycling.current = true;
               putSelection(items[active]);

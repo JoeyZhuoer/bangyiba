@@ -41,9 +41,11 @@ function roundRecord(row) {
 function roundView(record) {
   const { id, mode, pool, difficulty, state } = record;
   const { answerId, status, guesses, feedback, songTracks } = state;
+  const serverNow = Date.now();
   return { round: {
     id, mode, pool, ...(mode === 'song' && { difficulty }), status, guesses, feedback, songTracks,
     answerId: status === 'playing' ? null : answerId,
+    ...(mode === 'song' && status !== 'playing' && state.fever?.endAt > serverNow && { fever: state.fever, serverNow }),
   } };
 }
 
@@ -179,21 +181,25 @@ async function mutateRound(db, owner, catalog, action, { roundId, guessId, expec
   if (state.status !== 'playing' || (expectedGuesses !== undefined && state.guesses.length !== expectedGuesses)) {
     return roundView(round);
   }
-  const next = action === 'reveal' ? revealRound(state) : guessedRound(round, catalog, guessId);
+  let next = action === 'reveal' ? revealRound(state) : guessedRound(round, catalog, guessId);
   if (next === state) return roundView(round);
+  const clip = round.mode === 'song' && next.status !== 'playing' && catalog.fever?.[next.answerId];
+  if (clip) {
+    const startAt = Date.now();
+    next = { ...next, fever: { startAt, endAt: startAt + clip.duration * 1000, duration: clip.duration } };
+  }
   if (await saveRound(db, owner, round, next)) return roundView({ ...round, state: next });
   // The caller may show or retry from the winning state, without spending a second attempt.
   return roundView(await loadRound(db, owner, roundId));
 }
 
-async function streamAudio(db, owner, published, assets, url) {
+async function streamAudio(db, owner, catalog, assets, url) {
   const { mode, state } = await loadRound(db, owner, url.searchParams.get('round'));
   const track = url.searchParams.get('track');
   const misses = state.guesses.filter(id => id !== state.answerId).length;
-  if (mode !== 'song' || !tracksAfterMisses(state.songTracks, misses).includes(track)) {
-    throw new SoloError('audio_unavailable', 404);
-  }
-  const path = publishedTrackPath(published, state.answerId, track);
+  const path = mode !== 'song' ? null : track === 'fever'
+    ? state.status !== 'playing' && state.fever?.endAt > Date.now() && catalog.fever?.[state.answerId]?.src
+    : tracksAfterMisses(state.songTracks, misses).includes(track) && publishedTrackPath(catalog.published, state.answerId, track);
   if (!path) throw new SoloError('audio_unavailable', 404);
   const response = await assets.fetch(new Request(new URL(path, url.origin)));
   const contentType = response.headers.get('content-type');
@@ -210,7 +216,7 @@ export async function soloResponse(request, db, participant, catalog, assets, re
     if (request.method !== (action === 'audio' ? 'GET' : 'POST')) throw new SoloError('invalid_method', 405);
     const { id, guest } = participant;
     const owner = { id, guest, table: guest ? 'guest_solo_rounds' : 'solo_rounds', ownerColumn: guest ? 'guest_id' : 'account_id' };
-    if (action === 'audio') return await streamAudio(db, owner, catalog.published, assets, url);
+    if (action === 'audio') return await streamAudio(db, owner, catalog, assets, url);
     const body = await readBody(request);
     const result = action === 'start'
       ? await startRound(db, owner, catalog, body)

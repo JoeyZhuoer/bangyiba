@@ -102,7 +102,7 @@ export default function AudioSpectrum({ player, state }: { player: ClipPlayer | 
         const band = bands[index];
         const normalized = sample && !reduced && visualReference > 0
           ? Math.min(1, levels[index] / visualReference) : 0;
-        const target = REST_HEIGHT + (MAX_HEIGHT - REST_HEIGHT) * normalized ** 0.85;
+        const target = REST_HEIGHT + (MAX_HEIGHT - REST_HEIGHT) * normalized ** 0.74;
         if (reduced) {
           band.height = REST_HEIGHT;
           band.velocity = 0;

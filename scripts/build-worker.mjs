@@ -91,6 +91,8 @@ try {
     audioInfo ? cp(audio, join(client, 'audio'), { recursive: true }) : null,
     cp(join(root, 'server'), join(worker, 'server'), { recursive: true }),
     cp(join(dist, 'game.mjs'), join(worker, 'dist', 'game.mjs')),
+    cp(join(dist, 'catalog-search.mjs'), join(worker, 'dist', 'catalog-search.mjs')),
+    cp(join(dist, 'search-terms.mjs'), join(worker, 'dist', 'search-terms.mjs')),
     cp(join(dist, 'audio.mjs'), join(worker, 'dist', 'audio.mjs')),
     cp(join(dist, 'bands.mjs'), join(worker, 'dist', 'bands.mjs')),
     cp(join(dist, 'song-difficulty.mjs'), join(worker, 'dist', 'song-difficulty.mjs')),
@@ -115,7 +117,7 @@ try {
       assets: {
         directory: '../client',
         binding: 'ASSETS',
-        run_worker_first: ['/api/*'],
+        run_worker_first: ['/api/*', '/data/fever-clips.json', '/audio/fever/*'],
       },
     }, null, 2) + '\n'),
   ]);

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { searchSongEntries } from '../dist/song-search.mjs';
+import { searchCharacterEntries } from '../dist/catalog-search.mjs';
 
 const otoichie = { id: 'otoichie', band: 'mygo', title: '音一会', aliases: ['Otoichie'] };
 const mygo = [otoichie, ...Array.from({ length: 12 }, (_, index) => ({
@@ -68,4 +70,64 @@ test('title-only searches use the existing search ranking and ignore blank input
   assert.deepEqual(searchSongEntries(pool, 'Ｏｔｏｉｃｈｉｅ'), { entries: [other, otoichie], bandOnly: false });
   assert.deepEqual(searchSongEntries(pool, 'Kizuna'), { entries: [poppin], bandOnly: false });
   assert.deepEqual(searchSongEntries(pool, '  !!!  '), { entries: [], bandOnly: false });
+});
+
+test('approved translations and romanizations find the original song and preserve title priority', () => {
+  const rarity = { id: 'yumemita-dongara-gasshan', band: 'yumemita', title: 'どんがらがっしゃん' };
+  const translated = { id: 'different', band: 'afterglow', title: '稀里哗啦' };
+  const initials = { id: 'poppin-party-1801908143', band: 'poppin-party', title: 'イニシャル' };
+  const entries = [rarity, translated, initials, poppin];
+  assert.deepEqual(searchSongEntries(entries, '稀里哗啦').entries, [translated, rarity]);
+  assert.deepEqual(searchSongEntries(entries, '梦限大MewType 稀里嘩啦').entries, [rarity]);
+  assert.deepEqual(searchSongEntries(entries, 'Dongara Gasshan').entries, [rarity]);
+  assert.deepEqual(searchSongEntries(entries, '羈絆音樂').entries, [poppin]);
+  assert.deepEqual(searchSongEntries(entries, 'Kizuna Myūjikku').entries, [poppin]);
+  assert.deepEqual(searchSongEntries(entries, '印尼蝦').entries, [initials]);
+  assert.deepEqual(searchSongEntries(entries, '印尼').entries, []);
+});
+
+test('scoped and overlapping community song terms use the active band and require explicit selection', () => {
+  const experience = { id: 'tokimeki-experience', band: 'poppin-party', title: 'ときめきエクスペリエンス！' };
+  const sakura = { id: 'poppin-party-1800157645', band: 'poppin-party', title: 'SAKURA MEMORIES' };
+  const tanebi = { id: 'funeuta', band: 'mygo', title: '焚音打' };
+  const melody = { id: 'melody', band: 'mygo', title: '迷路日々' };
+  const entries = [experience, sakura, tanebi, melody];
+  assert.deepEqual(searchSongEntries(entries, '掉线神曲'), { entries: [experience, sakura], bandOnly: false, requiresSelection: true });
+  assert.deepEqual(searchSongEntries(entries, '教程曲').entries, []);
+  assert.deepEqual(searchSongEntries(entries, 'Poppin’Party 教程曲').entries, [experience]);
+  assert.deepEqual(searchSongEntries(entries, '教程曲', { band: 'poppin-party' }).entries, [experience]);
+  assert.deepEqual(searchSongEntries(entries, '教程曲', { band: 'mygo' }).entries, []);
+  assert.deepEqual(searchSongEntries(entries, 'Tanebi').entries, [tanebi]);
+  assert.deepEqual(searchSongEntries(entries, 'Funeuta').entries, []);
+  assert.deepEqual(searchSongEntries(entries, 'MyGO 团歌'), { entries: [tanebi], bandOnly: false, requiresSelection: true });
+  assert.deepEqual(searchSongEntries(entries, '迷路日日').entries, [melody]);
+});
+
+test('generic chapter-song names require a band scope', () => {
+  const popipaSecond = { id: 'poppin-party-1800432497', band: 'poppin-party', title: '二重の虹' };
+  const afterglowSecond = { id: 'afterglow-1800386365', band: 'afterglow', title: 'ツナグ、ソラモヨウ' };
+  const entries = [popipaSecond, afterglowSecond];
+  assert.deepEqual(searchSongEntries(entries, '二章').entries, []);
+  assert.deepEqual(searchSongEntries(entries, 'Afterglow 二章').entries, [afterglowSecond]);
+  assert.deepEqual(searchSongEntries(entries, '二章', { band: 'poppin-party' }).entries, [popipaSecond]);
+});
+
+test('role nicknames, scoped terms and ambiguous initials remain separate from displayed character names', () => {
+  const entries = JSON.parse(readFileSync(new URL('../dist/data/characters.json', import.meta.url)));
+  const match = (query, options) => searchCharacterEntries(entries, query, options);
+  const ids = result => result.entries.map(entry => entry.id);
+  assert.deepEqual(ids(match('燈燈')), ['tomori']);
+  assert.deepEqual(ids(match('圣爱音')), ['anon']);
+  assert.deepEqual(ids(match('ksm')), ['kasumi']);
+  assert.deepEqual(ids(match('小白')), []);
+  assert.deepEqual(ids(match('Morfonica 小白')), ['mashiro']);
+  assert.deepEqual(ids(match('小白', { band: 'morfonica' })), ['mashiro']);
+  assert.deepEqual(ids(match('冰川双子')), []);
+  const ambiguous = match('ＹＫＮ');
+  assert.deepEqual(ids(ambiguous).sort(), ['rana', 'yukina']);
+  assert.equal(ambiguous.requiresSelection, true);
+  assert.deepEqual(ids(match('MyGO ykn')), ['rana']);
+  assert.equal(match('MyGO ykn').requiresSelection, undefined);
+  assert.equal(match('Miku').requiresSelection, true);
+  assert.equal(match('Miku Mahashi').requiresSelection, undefined);
 });
