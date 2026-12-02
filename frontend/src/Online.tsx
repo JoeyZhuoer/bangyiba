@@ -222,7 +222,7 @@ function songPrompt(phase: ReturnType<typeof useSongPhase>, selfReady: boolean, 
       ? selfReady ? '等待其他玩家开启音频' : '所有玩家开启音频后开始'
       : selfReady ? '等待对手开启音频' : '双方开启音频后开始';
     case 'preparing': return '即将播放';
-    case 'listening': return '播放中';
+    case 'listening': return answered ? '已作答' : '播放中，可作答';
     case 'answering': return answered ? '已作答' : '请作答';
     case 'elapsed': return '等待同步';
   }
@@ -582,7 +582,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
       if (result.queued) setQueueProgress(result.progress ?? null);
       if (result.room) {
         acceptRoom(result.room, result.receivedAt, result.latency);
-        if (name === 'guess' && result.room.mode === 'character' && previousRound
+        if ((name === 'guess' || name === 'skip') && previousRound
           && result.room.round?.number === previousRound.number
           && result.room.round.myGuesses.length === previousRound.myGuesses.length) return false;
       } else if (name === 'queue-offer' && result.queued && result.settings) {
@@ -821,7 +821,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   }, [activeRound?.answerId, guessKey, guesses, fx.celebrate, fx.miss]);
   const remaining = Math.max(0, (activeRound?.guessLimit ?? 0) - guesses.length);
   const canAttempt = playing && !self?.forfeited
-    && (songTiming ? songPhase === 'answering' && !songTiming.answered : !expired && remaining > 0);
+    && (songTiming ? (songPhase === 'listening' || songPhase === 'answering') && !songTiming.answered : !expired && remaining > 0);
   const editGuess = songTiming ? playing && !self?.forfeited && !songTiming.answered && songPhase !== 'elapsed' : canAttempt;
   const selfAudioReady = !!room && !!songTiming?.readyPlayerIds.includes(room.selfId);
   const needsAudio = !audioUnlocked || !selfAudioReady;
@@ -884,7 +884,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     if (!room || !activeRound || !canAttempt) return false;
     if (songTiming) {
       const now = performance.now();
-      if (!songClock || now < songClock.answerAt || now >= songClock.deadlineAt) return false;
+      if (!songClock || now < songClock.playAt || now >= songClock.deadlineAt) return false;
       void player.unlock().then(() => setAudioUnlocked(true), () => {});
     }
     const choice = { code: room.code, roundNumber: activeRound.number, songStage: timedStage };

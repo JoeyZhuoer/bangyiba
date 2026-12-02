@@ -211,7 +211,7 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
   if (previous.length >= guessLimit) return current;
   const skipped = entryId === null && current.mode === 'song';
   const timing = round.songTiming;
-  if (timing && (timing.stage !== songStage || timing.answerAt === null || now < timing.answerAt
+  if (timing && (timing.stage !== songStage || timing.playAt === null || now < timing.playAt
       || timing.answeredPlayerIds.includes(playerId))) return current;
   if (!skipped && previous.some(guess => guess.entryId === entryId)) return current;
   const entry = entries.find(candidate => candidate.id === entryId);

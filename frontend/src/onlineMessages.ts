@@ -71,7 +71,7 @@ export const ONLINE_MESSAGES = {
   '等待其他玩家开启音频': ['ほかのプレイヤーが音声をオンにするのを待っています', 'Waiting for other players to enable audio'],
   '所有玩家开启音频后开始': ['全員が音声をオンにすると始まります', 'Starts when every player enables audio'],
   '即将播放': ['まもなく再生', 'About to play'],
-  '播放中': ['再生中', 'Playing'],
+  '播放中，可作答': ['再生中・回答できます', 'Playing · You can answer'],
   '请作答': ['回答してください', 'Your turn to answer'],
   '已作答': ['回答済み', 'Answer submitted'],
   '等待同步': ['同期を待っています', 'Waiting to sync'],
