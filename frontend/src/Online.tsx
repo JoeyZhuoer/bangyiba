@@ -19,7 +19,7 @@ import { ResultVoiceButton, useResultVoice } from './components/ResultVoice';
 import { type StampBubble, type StampEvent, STAMP_MESSAGES, StampFeed, StampPicker } from './components/Stamps';
 import { STAMP_COOLDOWN_MS } from '../../dist/stamps.mjs';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
-import ChoiceCard from './components/ChoiceCard';
+import GameModePicker, { GAME_MODE_LABELS } from './components/GameModePicker';
 import SongDifficultyPicker from './components/SongDifficultyPicker';
 import SongPoolPicker from './components/SongPoolPicker';
 import { formatPercent } from './accountClient';
@@ -77,7 +77,6 @@ type Reply = { room?: Room; stamp?: StampEvent; queued?: boolean; progress?: Que
 const ROOM_CODE = /^[2-9A-HJ-NP-Z]{6}$/;
 const BO_OPTIONS = [1, 3, 5, 7];
 const PLAYER_COUNTS: PlayerCount[] = [2, 3, 4];
-const MODES = { character: '猜角色', song: '分轨猜曲' };
 const ERROR_LABELS: Record<string, string> = {
   active_room: '你已在另一个房间。',
   invalid_guess: '这项猜测不在题库里。',
@@ -950,7 +949,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const setupDock = setup && (
     <div className="dock-actions">
       <span className="dock-hint" data-warn={!settings}>
-        {settings ? `${t(MODES[mode])} · BO${bestOf} · ${t('{count} 人', { count: playerCount })}` : t('至少选择一支乐队')}
+        {settings ? `${t(GAME_MODE_LABELS[mode])} · BO${bestOf} · ${t('{count} 人', { count: playerCount })}` : t('至少选择一支乐队')}
       </span>
       <button ref={matchButton} type="button" className="btn btn-lg btn-secondary" disabled={busy || !settings}
         onClick={() => void findMatch()}><Shuffle size={18} aria-hidden="true" />{t('随机匹配')}</button>
@@ -961,7 +960,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
 
   const isHost = Boolean(room && room.hostId === room.selfId);
   const settingsSummary = (item: Settings) => [
-    t(MODES[item.mode]), `BO${item.bestOf}`, t('{count} 人', { count: validPlayerCount(item.playerCount) }),
+    t(GAME_MODE_LABELS[item.mode]), `BO${item.bestOf}`, t('{count} 人', { count: validPlayerCount(item.playerCount) }),
     localPoolName(item.pool ?? 'all', item.mode, language),
     ...(item.mode === 'song' ? [t(SONG_DIFFICULTY_LABELS[item.difficulty ?? 'veteran'])] : []),
   ];
@@ -1014,7 +1013,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
       {notice && <p className="notice" role="status">{t(notice)}</p>}
       {connecting && <p className="page-loading" role="status"><span><span className="spinner" aria-hidden="true" /> {t('正在重连…')}</span></p>}
       {setup && (
-        <div className="online-lobby stage-enter">
+        <div className="game-lobby stage-enter">
           <header className="picker-intro">
             <h2>{t('开一局')}</h2>
           </header>
@@ -1027,18 +1026,12 @@ export default function Online({ characters, songs, published, nav, accountId, o
               <button className="btn btn-secondary" type="submit" disabled={busy}><LogIn size={16} aria-hidden="true" />{t('加入')}</button>
             </div>
           </form>
-          <div className="online-rules">
-            <fieldset className="picker-section" disabled={busy}>
-              <legend>{t('玩法')}</legend>
-              <div className="choice-grid" data-cols="2">
-                <ChoiceCard type="radio" name="online-mode" value="character" checked={mode === 'character'}
-                  onChange={() => setMode('character')} media={<UsersRound size={22} />} title={t(MODES.character)} />
-                <ChoiceCard type="radio" name="online-mode" value="song" checked={mode === 'song'} disabled={!hasSongTracks}
-                  onChange={() => setMode('song')} media={<Disc3 size={22} />} title={t(MODES.song)}
-                  meta={hasSongTracks ? undefined : t('音轨准备中')} />
-              </div>
-            </fieldset>
-            <div>
+          <div className="lobby-rules">
+            <div className="online-mode-options">
+              <GameModePicker value={mode} onChange={setMode} hasSongTracks={hasSongTracks} disabled={busy} />
+              {mode === 'song' && <SongDifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />}
+            </div>
+            <div className="online-room-options">
               <fieldset className="picker-section" disabled={busy}>
                 <legend>{t('赛制')}</legend>
                 <div className="segmented bo-switch">
@@ -1060,7 +1053,6 @@ export default function Online({ characters, songs, published, nav, accountId, o
                   </label>)}
                 </div>
               </fieldset>
-              {mode === 'song' && <SongDifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />}
             </div>
           </div>
           <fieldset className="picker-section" disabled={busy}>

@@ -19,7 +19,7 @@ node scripts/dev-server.mjs --port 8790 --song-pack local-media/mygo
 | 文件 | 职责 |
 | --- | --- |
 | [frontend/src/main.tsx](../frontend/src/main.tsx) | 首页、哈希路由、题库加载、主题和页面分发 |
-| [frontend/src/SongLobby.tsx](../frontend/src/SongLobby.tsx) · [CharacterPoolPicker.tsx](../frontend/src/components/CharacterPoolPicker.tsx) · [SongPoolPicker.tsx](../frontend/src/components/SongPoolPicker.tsx) · [ChoiceCard.tsx](../frontend/src/components/ChoiceCard.tsx) | 两种单人入口、角色与歌曲的乐队复选、共用选择卡。选池组件也用于联机 |
+| [frontend/src/SoloLobby.tsx](../frontend/src/SoloLobby.tsx) · [GameModePicker.tsx](../frontend/src/components/GameModePicker.tsx) · [CharacterPoolPicker.tsx](../frontend/src/components/CharacterPoolPicker.tsx) · [SongPoolPicker.tsx](../frontend/src/components/SongPoolPicker.tsx) | 单人统一设置页。玩法和题池选择卡由单人、联机共用 |
 | [frontend/src/Solo.tsx](../frontend/src/Solo.tsx) · [Online.tsx](../frontend/src/Online.tsx) | 单人存档、答题、结算，以及联机大厅、匹配、候场、对局和复盘 |
 | [frontend/src/components/](../frontend/src/components/) | 页框、首页卡片、搜索输入、线索表、音轨阶梯、结算弹窗 |
 | [frontend/src/ui/](../frontend/src/ui/) | 设计令牌（深浅色、乐队派生色与纹样）、页框、控件、选择卡、首页、答题与联机样式 |
@@ -31,8 +31,8 @@ React、Vite 和 TypeScript 的源码位于 `frontend/`。`dist/data/` 与上述
 
 ## 玩法与接口
 
-- 首页入口为猜角色、分轨猜曲、联机对战。每日挑战仍可通过 `#daily` 直达。
-- 单人猜角色从 `#character` 开始选池。12 支乐队可独立勾选，也可用全角色、BanG Dream! 和 Our Notes 快速套用。MyGO!!!!! 在两个企划名单中，合并选队时只计一次。未选择时，开始按钮处于禁用状态。
+- 首页入口为单人模式、联机对战、排行榜、历史。单人从 `#solo` 在同一页选择玩法、歌曲难度和题池。`#character`、`#song` 可直接打开对应玩法的设置，每日挑战仍可通过 `#daily` 直达。
+- 猜角色的 12 支乐队可独立勾选，也可用全角色、BanG Dream! 和 Our Notes 快速套用。MyGO!!!!! 在两个企划名单中，合并选队时只计一次。未选择时，开始按钮处于禁用状态。
 - 角色题的搜索候选和答案均来自所选队伍，最多猜六次。担当部分重合时列出共同乐器。生日同月时提示答案日期更早或更晚，月份不同则提示月份方向。相同题池组合的顺序会规范化，组合可独立保存进度。单人存档读取 `bangyiba.rounds.v1`，需兼容旧的预设和单队题池。
 - 分轨猜曲从 `#song` 多选曲池，组合曲目按 ID 去重。每题播放同起点的 15 秒，从鼓开始，按贝斯、键盘、吉他、人声顺序逐轨解锁。缺少的音轨直接越过，猜测机会随该曲的实际音轨数而定。猜错或点击跳过均消耗一次机会，跳过只解锁音轨。提交歌名还会比较乐队、录音室专辑归属和首发年份。曲包和原始音频位于 Git 忽略目录 `local-media/`。
 - 联机从 `#online` 选择玩法、BO1/3/5/7 和题池。建房和匹配请求携带 `{ mode, bestOf, pool }`，匹配按三项区分。多队组合沿用 `pool` 字符串，缺省为全池。房间码和 `?room=XXXXXX#online` 为直接加入入口。

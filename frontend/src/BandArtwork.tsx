@@ -50,7 +50,7 @@ const STANDING_HEADS: Record<string, HeadFrame> = {
   hina: [410, 255, 2, 129], hotaru: [515, 252, 2, 126], kaoru: [410, 164, 36, 110],
   kasumi: [454, 195, 21, 113], kokoro: [471, 267, 88, 121], layer: [411, 133, 3, 122],
   lisa: [465, 166, 3, 129], lock: [402, 176, 2, 123], mashiro: [302, 106, 4, 126],
-  masking: [245, 99, 8, 111], miku: [344, 150, 0, 121], moca: [388, 120, 44, 117],
+  masking: [245, 99, 8, 111], miku: [344, 150, 0, 121], moca: [388, 122, 39, 118],
   mutsumi: [337, 178, 27, 119], nagi: [316, 144, 2, 122], nanami: [374, 151, 10, 127],
   natsume: [381, 137, 2, 122], nonoka: [368, 173, 14, 122], raika: [416, 132, 4, 126],
   ran: [403, 177, 5, 125], rana: [398, 99, 2, 127], rimi: [404, 149, 17, 111],
@@ -139,9 +139,11 @@ function givenName(entry: Entry) {
 export function CharacterAvatar({ entry, size = 'md', centered = false }: {
   entry: Entry; size?: 'sm' | 'md' | 'lg'; centered?: boolean;
 }) {
-  // The portrait crop already cuts off Kokoro's hair, so use her existing full artwork here.
-  const portrait = centered && entry.id === 'kokoro' ? undefined : portraits.get(entry.id);
-  const url = portrait ?? standing.get(entry.id);
+  // Use the full artwork when the saved portrait already cuts off part of the head.
+  const fullArtwork = standing.get(entry.id);
+  const useFullArtwork = fullArtwork && (entry.id === 'moca' || (centered && entry.id === 'kokoro'));
+  const portrait = useFullArtwork ? undefined : portraits.get(entry.id);
+  const url = portrait ?? fullArtwork;
   const frame = portrait
     ? centered && AVATAR_PORTRAIT_HEADS[entry.id]
     : STANDING_HEADS[entry.id];

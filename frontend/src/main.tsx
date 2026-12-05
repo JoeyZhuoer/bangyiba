@@ -1,5 +1,5 @@
-import { Disc3, Gamepad2, History, Swords, Trophy, User, UserRound } from 'lucide-react';
-import { lazy, Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Gamepad2, History, Swords, Trophy, UserRound } from 'lucide-react';
+import { lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, playableSongCount } from '../../dist/song-pools.mjs';
@@ -14,7 +14,6 @@ import { accountRequest, claimGuestGames, type Account } from './accountClient';
 import { loadCharacters, loadSongAssets, useCatalogData } from './catalog';
 import type { HistoryTarget } from './History';
 import { LanguageProvider, localBandName, localEntryName, useI18n, type Messages } from './i18n';
-import { previousCharacterPool } from './soloStorage';
 import { songHash } from './songDifficulty';
 import type { QuizCatalog, QuizMode, SongDifficulty } from './types';
 import './ui/index.css';
@@ -25,10 +24,10 @@ const HistoryPage = lazy(() => import('./History'));
 const Leaderboard = lazy(() => import('./Leaderboard'));
 const Online = lazy(() => import('./Online'));
 const Solo = lazy(() => import('./Solo'));
-const PoolLobby = lazy(() => import('./SongLobby'));
+const SoloLobby = lazy(() => import('./SoloLobby'));
 
 const ROUTES = ['home', 'solo', 'character', 'daily', 'song', 'online', 'account', 'leaderboard', 'history'] as const;
-type Route = { view: typeof ROUTES[number]; pool?: string; difficulty?: SongDifficulty; historyTarget?: HistoryTarget };
+type Route = { view: typeof ROUTES[number]; mode?: QuizMode; pool?: string; difficulty?: SongDifficulty; historyTarget?: HistoryTarget };
 const SOURCE_REPOSITORY = 'https://github.com/JoeyZhuoer/bangyiba';
 const sourceRevision = import.meta.env.VITE_SOURCE_REVISION;
 const SOURCE = sourceRevision ? `${SOURCE_REPOSITORY}/tree/${sourceRevision}` : SOURCE_REPOSITORY;
@@ -55,6 +54,14 @@ function routeFromLocation(): Route {
       catch { return { view }; }
     }
     return { view };
+  }
+  if (view === 'solo' && pool === undefined) {
+    const options = new URLSearchParams(query);
+    return {
+      view,
+      mode: options.get('mode') === 'song' ? 'song' : 'character',
+      difficulty: options.get('difficulty') === 'veteran' ? 'veteran' : 'normal',
+    };
   }
   if (view === 'song') {
     const saved = new URLSearchParams(query).get('difficulty');
@@ -123,16 +130,6 @@ function Home({ nav, band, characters }: {
   </Page>;
 }
 
-function SoloModeMenu({ nav, band }: { nav: ReactNode; band: BandTheme }) {
-  const { t } = useI18n();
-  return <Page title="单人模式" icon={<Gamepad2 size={18} aria-hidden="true" />} nav={nav}>
-    <nav className="home-modes solo-mode-links" aria-label={t('单人模式')}>
-      <MenuCard href="#character" title={t('猜角色')} color="#5ed39b" icon={<User size={26} />} art={cardArt(band, 0)} />
-      <MenuCard href="#song" title={t('分轨猜曲')} color="#f48db4" icon={<Disc3 size={26} />} art={cardArt(band, 1)} />
-    </nav>
-  </Page>;
-}
-
 function App() {
   const { t } = useI18n(messages);
   const [route, setRoute] = useState(routeFromLocation);
@@ -174,8 +171,10 @@ function App() {
     activeThemeTransition.current = null;
     delete document.documentElement.dataset.themeSweep;
   }, []);
-  const needsCharacters = ['home', 'character', 'daily', 'online'].includes(route.view);
-  const needsSongs = route.view === 'song' || route.view === 'online';
+  const pickerView = route.view === 'song' || route.view === 'character' ? route.view : undefined;
+  const legacySoloSetup = !!pickerView && route.pool === undefined;
+  const needsCharacters = legacySoloSetup || ['home', 'solo', 'character', 'daily', 'online'].includes(route.view);
+  const needsSongs = legacySoloSetup || ['solo', 'song', 'online'].includes(route.view);
   const { data: characters, failed: charactersFailed } = useCatalogData(needsCharacters, loadCharacters);
   const { data: songAssets, failed: songsFailed } = useCatalogData(needsSongs, loadSongAssets);
   const catalog = useMemo<QuizCatalog>(() => ({
@@ -183,6 +182,7 @@ function App() {
     songs: songAssets?.songs ?? { catalog: [] },
     published: songAssets?.published ?? {},
   }), [characters, songAssets]);
+  const countEntries = useCallback((mode: QuizMode, pool: string) => poolCount(catalog, mode, pool), [catalog]);
   const catalogReady = (!needsCharacters || !!characters) && (!needsSongs || !!songAssets);
   const dataError = (needsCharacters && charactersFailed) || (needsSongs && songsFailed);
   const [account, setAccount] = useState<Account | null>();
@@ -266,10 +266,9 @@ function App() {
     setSessionCheck({});
   }
 
-  const pickerView = route.view === 'song' || route.view === 'character' ? route.view : undefined;
   const difficulty = route.difficulty ?? 'normal';
   const normalizedPool = normalizedRoutePool(pickerView, route.pool);
-  const activePool = pickerView && normalizedPool && catalogReady && poolCount(catalog, pickerView, normalizedPool) > 0
+  const activePool = pickerView && normalizedPool && catalogReady && countEntries(pickerView, normalizedPool) > 0
     ? normalizedPool : undefined;
   const soloActivity = useMemo<SoloActivity | null>(() => {
     if (!activePool || !pickerView) return null;
@@ -306,7 +305,6 @@ function App() {
   function renderPage() {
     if (route.view === 'home') return <Home nav={nav} band={band} characters={catalog.characters} />;
     if (route.view === 'leaderboard') return loadPage(<Leaderboard nav={nav} art={cardArt(band, 3)} revision={resultsRevision} />);
-    if (route.view === 'solo') return <SoloModeMenu nav={nav} band={band} />;
     if (account === undefined) return <Page title={t('邦一把')} nav={nav} animate={false}>
       {accountError ? <p className="notice" role="alert">{t('无法加载登录状态。')}
         <button className="btn btn-secondary btn-sm" type="button" onClick={retrySession}>{t('重试')}</button>
@@ -315,18 +313,18 @@ function App() {
     if (route.view === 'account') return loadPage(<AccountPage account={account ?? null} onAccount={updateAccount} nav={nav} />);
     if (route.view === 'history') return loadPage(<HistoryPage key={account?.id ?? 'guest'} account={account ?? null} nav={nav}
       target={route.historyTarget} revision={resultsRevision} />);
-    if (!catalogReady) return <Page title={t('邦一把')} nav={nav} animate={false}>
+    if (!catalogReady || (pickerView && route.pool !== undefined && !activePool)) return <Page title={t('邦一把')} nav={nav} animate={false}>
       <p className="page-loading" role="status">{t(dataError ? '题库加载失败，请刷新页面重试。' : '正在加载题库…')}</p>
     </Page>;
 
     const identity = account?.id ?? 'guest';
     if (route.view === 'online') return loadPage(<Online key={identity} {...catalog} accountId={account?.id} nav={nav} onRoomActivityChange={setInRoom} />);
-    if (pickerView && !activePool) return loadPage(<PoolLobby key={pickerView} mode={pickerView} nav={nav}
-      countEntries={id => poolCount(catalog, pickerView, id)} characters={catalog.characters}
-      initialPool={pickerView === 'character' ? previousCharacterPool(catalog.characters) : 'all'}
-      difficulty={difficulty} onDifficultyChange={next => {
-        history.replaceState(history.state, '', songHash(next));
-        setRoute({ view: 'song', difficulty: next });
+    if (route.view === 'solo' || legacySoloSetup) return loadPage(<SoloLobby mode={pickerView ?? route.mode ?? 'character'} nav={nav}
+      countEntries={countEntries} characters={catalog.characters}
+      difficulty={difficulty} onChange={(mode, nextDifficulty) => {
+        const query = new URLSearchParams({ mode, difficulty: nextDifficulty });
+        history.replaceState(history.state, '', '#solo?' + query);
+        setRoute({ view: 'solo', mode, difficulty: nextDifficulty });
       }} />);
     return loadPage(<Solo key={`${identity}/${route.view}/${activePool ?? ''}/${route.difficulty ?? ''}`} {...catalog} account={account ?? null}
       nav={nav} view={route.view} pool={activePool} difficulty={difficulty} />);

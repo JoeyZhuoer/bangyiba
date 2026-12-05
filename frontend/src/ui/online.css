@@ -1,6 +1,5 @@
 /* online */
 /* ---------- 联机大厅 ---------- */
-.online-lobby { display: grid; gap: var(--sp-6); }
 .online-join {
   display: flex;
   flex-wrap: wrap;
@@ -19,20 +18,22 @@
   text-transform: uppercase;
 }
 .online-code-input::placeholder { font-family: var(--font-sans); letter-spacing: normal; }
-.online-rules {
+.online-mode-options, .online-room-options {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: var(--sp-6);
-  align-items: start;
+  align-self: stretch;
+  align-content: space-between;
+  gap: var(--sp-3);
 }
-.bo-switch { display: grid; width: 100%; }
-.bo-switch > label { min-height: 3.25rem; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.online-mode-options > .picker-section, .online-room-options > .picker-section { margin-top: 0; }
+.bo-switch {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+  min-height: var(--lobby-control-height);
+}
+.bo-switch > label { padding-inline: var(--sp-2); text-align: center; font-variant-numeric: tabular-nums; }
 
-@media (max-width: 760px) {
-  .online-rules { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
-}
 @media (max-width: 560px) {
-  .online-lobby { gap: var(--sp-5); }
   .online-join-row { max-width: none; }
 }
 
