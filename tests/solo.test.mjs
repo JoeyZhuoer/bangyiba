@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { openLocalD1 } from '../scripts/dev-d1.mjs';
 import { soloResponse } from '../server/solo.mjs';
+import { voiceAge, voiceComparison } from '../dist/voice-quiz.mjs';
 
 const origin = 'https://bangyiba.test';
 const catalog = {
@@ -59,6 +60,44 @@ function roundOf(response) {
   assert.equal(response.status, 200, JSON.stringify(response.body));
   return response.body.round;
 }
+
+test('voice ages change at midnight in Japan and unknown clues stay neutral', () => {
+  const before = Date.parse('2025-03-25T14:59:59Z');
+  const after = before + 1_000;
+  assert.equal(voiceAge('2000-03-26', before), 24);
+  assert.equal(voiceAge('2000-03-26', after), 25);
+  const guess = { id: 'voice-a', band: 'mygo', birthday: '01-03', birthDate: '2001-01-03', origin: '東京都' };
+  const answer = { id: 'voice-b', band: 'roselia', birthday: '03-26', birthDate: '2000-03-26', origin: '東京都' };
+  assert.deepEqual(voiceComparison(guess, answer, after), {
+    correct: false, band: 'miss', age: 'higher', agency: 'unknown', birthday: 'later', origin: 'match',
+  });
+  assert.equal(voiceComparison({ ...guess, birthDate: undefined }, answer, after).age, 'unknown');
+  assert.equal(voiceComparison({ ...guess, origin: undefined }, answer, after).origin, 'unknown');
+  assert.equal(voiceComparison(guess, { ...answer, origin: undefined }, after).origin, 'unknown');
+  assert.equal(voiceComparison({ ...guess, origin: '栃木県' }, answer, after).origin, 'close');
+  assert.equal(voiceComparison({ ...guess, origin: '大阪府' }, answer, after).origin, 'miss');
+});
+
+test('solo voice rounds use their own pool and retain the result and guesses', async t => {
+  const actors = Array.from({ length: 7 }, (_, index) => ({ id: `voice-${index}`, band: 'mygo', birthday: '03-26' }));
+  const { db, post, result } = await fixture(t, { ...catalog, voice: actors });
+  const settings = { mode: 'voice', pool: 'mygo' };
+  const opened = roundOf(await post('start', settings));
+  assert.equal(opened.answerId, null);
+  const { answerId } = JSON.parse(await db.prepare('SELECT payload FROM solo_rounds WHERE round_id = ?')
+    .bind(opened.id).first('payload'));
+  assert.equal((await post('guess', { roundId: opened.id, guessId: 'first' })).status, 400);
+  const misses = actors.filter(actor => actor.id !== answerId);
+  for (const [index, actor] of misses.entries()) {
+    const next = roundOf(await post('guess', { roundId: opened.id, guessId: actor.id, expectedGuesses: index }));
+    assert.equal(next.feedback.at(-1).band, 'match');
+    assert.equal(next.feedback.at(-1).age, 'unknown');
+    assert.equal(next.answerId, index === 5 ? answerId : null);
+    assert.equal(next.status, index === 5 ? 'lost' : 'playing');
+  }
+  assert.deepEqual(await result(opened.id), [{ quiz_mode: 'voice', outcome: 'loss', guesses: 6, correct: 0 }]);
+  assert.deepEqual(roundOf(await post('start', settings)).guesses, misses.map(actor => actor.id));
+});
 
 test('only the owner of a settled song round can fetch its original highlight during playback', async t => {
   const src = '/audio/fever/piece-a12b3456.webm';

@@ -1,16 +1,18 @@
 import { ArrowLeft, History as HistoryIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Account } from './accountClient';
-import { loadCharacters, loadSongNames, useCatalogData } from './catalog';
+import { loadCharacters, loadSongNames, loadVoiceActors, useCatalogData } from './catalog';
+import VoiceAvatar from './components/VoiceAvatar';
 import Page from './components/Page';
-import { localEntryName, useI18n, type Language, type Messages } from './i18n';
+import { GAME_MODE_LABELS, localEntryName, useI18n, type Language, type Messages } from './i18n';
+import type { QuizMode } from './types';
 import { sitePath } from './sitePath';
 import './ui/history.css';
 
 export type HistoryTarget = { play: 'solo' | 'online'; id: string };
 
 type MatchRecord = HistoryTarget & {
-  mode: 'character' | 'song';
+  mode: QuizMode;
   outcome: 'win' | 'loss' | 'draw';
   guesses: number;
   correct: number;
@@ -28,7 +30,7 @@ type HistoryResponse<T> = { path: string; request: number } & (
   { status: 'loaded'; data: T } | { status: 'sign-in' | 'missing' | 'error' }
 );
 
-const MODES = { character: '猜角色', song: '分轨猜曲' } as const;
+const modeCatalogs = { character: loadCharacters, song: loadSongNames, voice: loadVoiceActors };
 const PLAY_TYPES = { solo: '单人', online: '联机' } as const;
 const OUTCOMES = { win: '胜利', loss: '失败', draw: '平局' } as const;
 const LOCALES = { zh: 'zh-CN', ja: 'ja-JP', en: 'en-US' } as const;
@@ -134,7 +136,7 @@ function HistoryResults({ records }: { records: MatchRecord[] }) {
     <tbody>{records.map(record => <tr key={record.play + '/' + record.id}>
       <th scope="row">
         <a className="history-entry-link" href={'#history/' + record.play + '/' + encodeURIComponent(record.id)}>
-          {t(MODES[record.mode])}<span className="history-subline">{t(PLAY_TYPES[record.play])}</span>
+          {t(GAME_MODE_LABELS[record.mode])}<span className="history-subline">{t(PLAY_TYPES[record.play])}</span>
         </a>
       </th>
       <td className="history-result" data-outcome={record.outcome}>{t(OUTCOMES[record.outcome])}</td>
@@ -148,19 +150,25 @@ function HistoryGame({ record, detail }: DetailResponse) {
   const { t, language } = useI18n(messages);
   const formats = dateFormats(language);
   const online = record.play === 'online';
-  const { data: entries } = useCatalogData(!!detail, record.mode === 'character' ? loadCharacters : loadSongNames);
+  const { data: entries } = useCatalogData(!!detail, modeCatalogs[record.mode]);
   const byId = new Map(entries?.map(entry => [entry.id, entry]));
   const names = detail?.players.map((player, index) => {
     const name = player.name?.trim();
     if (player.self) return name ? t('{name}（你）', { name }) : t('你');
     return name || t('游客 {number}', { number: index + 1 });
   }) ?? [];
-  const title = (entryId: string) => localEntryName(byId.get(entryId), language) || entryId;
+  const title = (entryId: string) => {
+    const entry = byId.get(entryId);
+    const name = localEntryName(entry, language) || entryId;
+    return record.mode === 'voice' && entry
+      ? <span className="history-voice-name"><VoiceAvatar entry={entry} size="sm" />{name}</span>
+      : name;
+  };
 
   return <>
     <div className="history-detail-summary">
       <div>
-        <h2>{t(MODES[record.mode])}</h2>
+        <h2>{t(GAME_MODE_LABELS[record.mode])}</h2>
         <span className="history-subline">
           {t(PLAY_TYPES[record.play])}{detail?.bestOf && <> · BO{detail.bestOf}</>}
         </span>

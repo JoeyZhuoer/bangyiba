@@ -171,7 +171,8 @@ test('guest games become private account history and leaderboard results after r
   }
   const { categories } = success(await call('account/stats', { cookie }));
   const games = Object.fromEntries(categories.map(category => [category.play + '/' + category.mode, category.games]));
-  assert.deepEqual(games, { 'solo/character': 0, 'solo/song': 1, 'online/character': 2, 'online/song': 0 });
+  assert.deepEqual(games, { 'solo/character': 0, 'solo/song': 1, 'solo/voice': 0,
+    'online/character': 2, 'online/song': 0, 'online/voice': 0 });
   const { leaders } = success(await call('leaderboard'));
   assert.deepEqual(leaders.map(({ username, games, wins, guesses }) => [username, games, wins, guesses]),
     [[account.username, 3, 3, 3]]);

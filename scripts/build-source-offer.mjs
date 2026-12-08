@@ -7,6 +7,7 @@ const exec = promisify(execFile);
 const sourcePaths = [
   'frontend/',
   'dist/audio.mjs',
+  'dist/voice-quiz.mjs',
   'dist/bands.mjs',
   'dist/catalog-search.mjs',
   'dist/daily.mjs',

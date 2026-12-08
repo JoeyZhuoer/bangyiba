@@ -17,9 +17,12 @@ export interface Entry {
   ageAsOf?: string;
   ageRange?: [number, number];
   height?: number | null;
+  birthDate?: string;
+  agency?: string;
+  origin?: string;
 }
 
-export type QuizMode = 'character' | 'song';
+export type QuizMode = 'character' | 'song' | 'voice';
 export type SongDifficulty = 'normal' | 'veteran';
 export type Track = 'drums' | 'bass' | 'keys' | 'guitar' | 'vocals';
 export type TrackChoice = Track | 'random';
@@ -27,6 +30,7 @@ export type PublishedTracks = Record<string, Partial<Record<Track, string>>>;
 
 export interface QuizCatalog {
   characters: Entry[];
+  voices: Entry[];
   songs: { catalog: Entry[] };
   published: PublishedTracks;
 }

@@ -65,6 +65,7 @@
   text-shadow: 0 1px 2px rgb(0 0 0 / 35%);
 }
 .avatar > img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.voice-avatar > img { object-position: center; }
 .avatar:has(.avatar-art) { position: relative; }
 .avatar > .avatar-art {
   --art-head-size: 80%;

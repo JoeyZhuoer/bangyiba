@@ -264,6 +264,7 @@ test('result totals distinguish categories and rank wins before accuracy', async
     [faye, 'solo-a', 'solo', 'song', 'win', 3, 1],
     [faye, 'solo-b', 'solo', 'song', 'win', 2, 1],
     [faye, 'online-a', 'online', 'character', 'draw', 0, 0],
+    [faye, 'voice-a', 'solo', 'voice', 'loss', 6, 0],
     ['amber', 'solo-a', 'solo', 'song', 'win', 1, 1],
     ['amber', 'solo-b', 'solo', 'song', 'win', 1, 1],
     ['birch', 'solo-a', 'solo', 'song', 'win', 1, 1],
@@ -279,16 +280,19 @@ test('result totals distinguish categories and rank wins before accuracy', async
   `).bind(...row)));
 
   const { categories } = (await call('account/stats', { cookie: signedIn.cookie })).data;
-  assert.equal(categories.length, 4);
-  assert.deepEqual(categories[1], { play: 'solo', mode: 'song', games: 2, wins: 2, losses: 0, draws: 0,
+  assert.equal(categories.length, 6);
+  const category = (play, mode) => categories.find(entry => entry.play === play && entry.mode === mode);
+  assert.deepEqual(category('solo', 'song'), { play: 'solo', mode: 'song', games: 2, wins: 2, losses: 0, draws: 0,
     guesses: 5, correct: 2, accuracy: 0.4, winRate: 1 });
-  assert.equal(categories[2].draws, 1);
-  assert.equal(categories[2].accuracy, null);
-  assert.equal(categories[2].winRate, 0);
-  assert.equal(categories[3].winRate, null);
+  assert.equal(category('online', 'character').draws, 1);
+  assert.equal(category('online', 'character').accuracy, null);
+  assert.equal(category('online', 'character').winRate, 0);
+  assert.equal(category('online', 'song').winRate, null);
+  assert.equal(category('solo', 'voice').losses, 1);
   const { leaders } = (await call('leaderboard?play=solo&mode=song')).data;
   assert.deepEqual(leaders.map(row => row.username), ['amber', 'birch', 'Faye', 'cedar']);
   assert.deepEqual((await call('leaderboard?play=online&mode=character')).data.leaders.map(row => row.username), ['Faye']);
+  assert.deepEqual((await call('leaderboard?play=solo&mode=voice')).data.leaders.map(row => row.username), ['Faye']);
   assert.equal((await call('leaderboard?play=other')).status, 400);
 });
 

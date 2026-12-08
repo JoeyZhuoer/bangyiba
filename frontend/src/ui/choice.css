@@ -139,6 +139,18 @@
 .lobby-rules .choice { min-height: var(--lobby-control-height); border-radius: var(--r-lg); }
 .lobby-rules .choice:has(.choice-input:focus-visible) { outline-offset: -3px; }
 .lobby-rules > .picker-section { margin-top: 0; }
+.choice-grid.mode-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mode-choices .choice {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+}
+.mode-choices .choice-media { min-width: 0; height: 1.4rem; }
+.mode-choices .choice-media svg { width: 1.125rem; height: 1.125rem; }
+.mode-choices .choice-body { flex: initial; width: 100%; }
+.mode-choices .choice-mark { top: var(--sp-2); inset-inline-end: var(--sp-2); margin-top: 0; }
 
 .pool-toolbar {
   display: flex;

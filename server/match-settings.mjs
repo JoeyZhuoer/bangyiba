@@ -13,7 +13,7 @@ export function matchKeyFor({ mode, bestOf, pool, difficulty, playerCount }) {
 
 export function gameSettings(mode, bestOf, pool, playerCount, difficulty) {
   if (!BEST_OF_OPTIONS.includes(bestOf) || ![2, 3, 4].includes(playerCount)) return null;
-  if (mode === 'character') {
+  if (mode === 'character' || mode === 'voice') {
     const normalized = normalizeCharacterPool(pool == null || pool === 'random' ? 'all' : pool);
     return normalized && { mode, bestOf, pool: normalized, playerCount };
   }

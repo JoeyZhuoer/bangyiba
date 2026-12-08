@@ -1,4 +1,4 @@
-import { AudioLines, CalendarDays, Layers3, Lightbulb, Play, RotateCcw, Square, Target } from 'lucide-react';
+import { AudioLines, CalendarDays, Layers3, Lightbulb, Mic, Play, RotateCcw, Square, Target } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   characterComparison, createRound, revealRound, skipSongGuess, songComparison, submitGuess,
@@ -8,27 +8,30 @@ import { BAND_NAMES } from '../../dist/bands.mjs';
 import { dailyKey, newDailyRound } from '../../dist/daily.mjs';
 import { chooseSong, recentSongIds } from '../../dist/song-difficulty.mjs';
 import { characterPoolEntries, songPoolEntries } from '../../dist/song-pools.mjs';
+import { voiceComparison } from '../../dist/voice-quiz.mjs';
 import type { Account } from './accountClient';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type CharacterFeedback } from './characterClues';
 import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS, type SongFeedback } from './songClues';
+import { voiceAnswerDetails, voiceClueCells, VOICE_COLUMNS, VOICE_LEGEND, type VoiceFeedback } from './voiceClues';
 import AnswerOverlay from './components/AnswerOverlay';
 import AudioSpectrum, { type AudioSpectrumState } from './components/AudioSpectrum';
 import FeverPlayback, { FeverSkipDock, type FeverWindow } from './components/FeverPlayback';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
+import GuessInputBar from './components/GuessInputBar';
 import { useGuessEffects } from './components/GuessEffects';
 import { ResultVoiceButton, useResultVoice } from './components/ResultVoice';
-import GuessInputBar from './components/GuessInputBar';
 import TrackLadder from './components/TrackLadder';
+import VoiceAvatar from './components/VoiceAvatar';
 import Page from './components/Page';
 import { ensureGuestToken, guestHeaders } from './guestSession';
-import { localBandName, localEntryName, useI18n, type Messages } from './i18n';
+import { GAME_MODE_LABELS, localBandName, localEntryName, useI18n, type Messages } from './i18n';
 import { sitePath } from './sitePath';
 import { legacyCharacterPool, readState, STORAGE_KEY } from './soloStorage';
 import { songHash, SONG_DIFFICULTY_LABELS } from './songDifficulty';
-import type { Entry, QuizCatalog, SongDifficulty, Track } from './types';
+import type { Entry, QuizCatalog, QuizMode, SongDifficulty, Track } from './types';
 
-type SoloView = 'character' | 'daily' | 'song';
+type SoloView = QuizMode | 'daily';
 type Round = {
   id?: string;
   answerId: string | null;
@@ -37,7 +40,7 @@ type Round = {
   difficulty?: SongDifficulty;
   songTracks?: readonly Track[];
   recentSongIds?: string[];
-  feedback?: (CharacterFeedback | SongFeedback | null)[];
+  feedback?: (CharacterFeedback | SongFeedback | VoiceFeedback | null)[];
   fever?: FeverWindow;
   serverNow?: number;
 };
@@ -46,16 +49,18 @@ type SoloState = { round: Round | null; date: string };
 const LEGACY_SONG_ATTEMPTS = 4;
 const SONG_COLUMNS = [{ key: 'stage', label: '音轨' }, ...SONG_CLUE_COLUMNS, { key: 'outcome', label: '结果' }];
 const RESULTS = { won: '猜对了！', lost: '机会用完了', revealed: '答案揭晓' };
-const VIEW_ICONS = { character: Target, daily: CalendarDays, song: AudioLines };
+const VIEW_ICONS = { character: Target, daily: CalendarDays, song: AudioLines, voice: Mic };
 const ROUND_ERRORS: Record<string, string> = {
   unauthorized: '登录已失效，请重新登录。',
   no_song_tracks: '这个曲池暂无可播放的音轨。',
   no_characters: '这个题库暂无可出题的角色。',
+  no_voice_actors: '这个题库暂无可出题的声优。',
 };
 const messages: Messages = {
   '登录已失效，请重新登录。': ['ログインの有効期限が切れました。再ログインしてください。', 'Your session expired. Sign in again.'],
   '这个曲池暂无可播放的音轨。': ['この楽曲プールに再生できる音源がありません。', 'There are no playable tracks in this pool.'],
   '这个题库暂无可出题的角色。': ['この出題範囲にキャラクターがいません。', 'There are no characters in this pool.'],
+  '这个题库暂无可出题的声优。': ['この出題範囲に声優がいません。', 'There are no voice actors in this pool.'],
   '对局更新失败，请重试。': ['対局を更新できません。再試行してください。', 'Could not update the game. Try again.'],
   '已同步到最新一题。': ['最新の問題に同期しました。', 'Switched to your latest round.'],
   '正在载入对局…': ['対局を読み込み中…', 'Loading your game…'],
@@ -63,6 +68,7 @@ const messages: Messages = {
   '停止片段': ['再生を停止', 'Stop Clip'], '播放片段': ['音源を再生', 'Play Clip'],
   '返回曲池选择': ['楽曲プールの選択に戻る', 'Back to Song Pools'],
   '返回角色题库选择': ['出題範囲の選択に戻る', 'Back to Character Pools'],
+  '返回声优池选择': ['声優プールの選択に戻る', 'Back to Voice Actor Pools'],
   '揭晓答案': ['正解を見る', 'Reveal Answer'], '听歌题目': ['楽曲の出題', 'Song Clip'],
   '已猜 {count} 次': ['回答 {count} 回', '{count} attempts'], '剩余 {count} 次': ['残り {count} 回', '{count} attempts left'],
   '换曲池': ['楽曲プールを変更', 'Change Song Pool'], '换题库': ['出題範囲を変更', 'Change Character Pool'],
@@ -90,7 +96,7 @@ async function requestRound(action: string, body: object, { difficulty, guestTok
   return result.round;
 }
 
-function savedRounds(saved: ReturnType<typeof readState>, key: 'characterPools' | 'songPools') {
+function savedRounds(saved: ReturnType<typeof readState>, key: 'characterPools' | 'songPools' | 'voicePools') {
   const rounds = saved[key];
   return rounds && typeof rounds === 'object' && !Array.isArray(rounds) ? rounds : {};
 }
@@ -128,7 +134,8 @@ function newRound(
 
 function restoredState(view: SoloView, entries: Entry[], published: QuizCatalog['published'], pool: string, characters: Entry[], difficulty: SongDifficulty): SoloState {
   const saved = readState();
-  const rounds = view === 'character' ? characterRounds(saved, characters) : savedRounds(saved, 'songPools');
+  const rounds = view === 'character' ? characterRounds(saved, characters)
+    : savedRounds(saved, view === 'voice' ? 'voicePools' : 'songPools');
   const roundKey = view === 'song' ? songRoundKey(pool, difficulty) : pool;
   const legacySong = view === 'song' && difficulty === 'veteran' && pool === 'all' ? saved.song : null;
   const round: Round | null = (view === 'daily' ? saved.daily : rounds[roundKey] ?? legacySong) ?? null;
@@ -231,7 +238,7 @@ function SongClip({ paths, tracks, settled, player, onStart }: {
   </div>;
 }
 
-export default function Solo({ view, characters, songs, published, nav, pool = 'all', account, difficulty }: QuizCatalog & {
+export default function Solo({ view, characters, voices, songs, published, nav, pool = 'all', account, difficulty }: QuizCatalog & {
   view: SoloView; nav: ReactNode; pool?: string; account?: Account | null; difficulty: SongDifficulty;
 }) {
   const { t, language } = useI18n(messages);
@@ -246,7 +253,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const songDifficulty = view === 'song' ? difficulty : undefined;
   const startSettings = useMemo(() => ({ mode: view, pool, difficulty: songDifficulty }), [view, pool, songDifficulty]);
   const entries: Entry[] = view === 'song' ? songPoolEntries(songs.catalog, pool)
-    : view === 'character' ? characterPoolEntries(characters, pool) : characters;
+    : view === 'daily' ? characters : characterPoolEntries(view === 'voice' ? voices : characters, pool);
   const [state, setState] = useState<SoloState>(() => tracked ? { round: null, date: dailyKey() }
     : restoredState(view, entries, published, pool, characters, difficulty));
   const [loadAttempt, retryLoad] = useState(0);
@@ -270,7 +277,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
   const limit = view === 'song' ? songTracks.length : 6;
   const remaining = Math.max(0, limit - (round?.guesses.length ?? 0));
   const gameOver = Boolean(round && round.status !== 'playing');
-  const title = view === 'daily' ? '每日挑战' : view === 'song' ? '分轨猜曲' : '猜角色';
+  const title = view === 'daily' ? '每日挑战' : GAME_MODE_LABELS[view];
 
   useEffect(() => {
     if (!tracked) return;
@@ -298,6 +305,8 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       saved.characterPools = { ...characterRounds(saved, characters), [pool]: state.round };
       delete saved.character;
       delete saved.characterBand;
+    } else if (view === 'voice') {
+      saved.voicePools = { ...savedRounds(saved, 'voicePools'), [pool]: state.round };
     } else {
       saved.daily = state.round;
       saved.dailyDate = state.date;
@@ -373,7 +382,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       && next.guesses.at(-1) === entry.id) {
       if (next.status === 'won' && next.answerId === entry.id) {
         fx.celebrate();
-        if (!next.fever) resultVoice.play('success', { band: view === 'song' ? entry.band ?? null : undefined });
+        if (!next.fever && view !== 'voice') resultVoice.play('success', { band: view === 'song' ? entry.band ?? null : undefined });
       } else fx.miss();
     }
     setAnimate(true);
@@ -418,6 +427,13 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
         ],
       };
     }
+    if (view === 'voice') {
+      return {
+        id: id!, name: localEntryName(entry, language), correct,
+        avatar: entry && <VoiceAvatar entry={entry} size="sm" />,
+        cells: voiceClueCells(entry, (feedback as VoiceFeedback) ?? (entry && answer ? voiceComparison(entry, answer) : {}), language),
+      };
+    }
     return {
       id: id!, name: localEntryName(entry, language), correct, avatar: entry && <CharacterAvatar entry={entry} size="sm" />,
       cells: characterClueCells(entry, (feedback as CharacterFeedback) ?? (entry && answer ? characterComparison(entry, answer) : {}), language),
@@ -431,9 +447,16 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
     : stems && tracks.every(track => stems[track]) ? tracks.map(track => sitePath(stems[track])) : null;
 
   const poolHref = view === 'song' ? songHash(difficulty) : '#' + view;
+  const poolLabel = view === 'song' ? '返回曲池选择' : view === 'voice' ? '返回声优池选择' : '返回角色题库选择';
+  const columns = view === 'song' ? SONG_COLUMNS : view === 'voice' ? VOICE_COLUMNS : CHARACTER_COLUMNS;
+  const entryMedia = (entry: Entry, size?: 'sm' | 'lg') => {
+    if (view === 'song') return <BandGlyph band={entry.band as BandTheme} />;
+    if (view === 'voice') return <VoiceAvatar entry={entry} size={size} />;
+    return <CharacterAvatar entry={entry} size={size} />;
+  };
   const actions = <>
     {view !== 'daily' && <a href={poolHref} className="btn btn-ghost btn-sm"
-      aria-label={t(view === 'song' ? '返回曲池选择' : '返回角色题库选择')} data-tip={t(view === 'song' ? '曲池' : '题库')}>
+      aria-label={t(poolLabel)} data-tip={t(poolLabel)}>
       <Layers3 size={16} aria-hidden="true" /><span className="btn-text">{t(view === 'song' ? '曲池' : '题库')}</span>
     </a>}
     {round && !gameOver && <button className="btn btn-ghost btn-sm btn-caution" type="button" aria-label={t('揭晓答案')} data-tip={t('揭晓答案')} onClick={reveal} disabled={busy}>
@@ -463,14 +486,14 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
         <RotateCcw size={18} aria-hidden="true" />{t(next)}
       </button>
     </div>
-    : <GuessInputBar key={round.id} entries={entries} searchMode={view === 'song' ? 'song' : 'character'} onPick={guess} disabled={busy} usedIds={round.guesses.filter(id => id !== null)}
+    : <GuessInputBar key={round.id} entries={entries} searchMode={view === 'daily' ? 'character' : view} onPick={guess} disabled={busy} usedIds={round.guesses.filter(id => id !== null)}
         lazySubmit={view === 'song'}
         onSkip={view === 'song' ? () => guess(null) : undefined}
-        placeholder={view === 'song' ? '输入曲名' : '输入角色名或别名'} onFocusChange={setKeyboard}
+        placeholder={view === 'song' ? '输入曲名' : view === 'voice' ? '输入声优名' : '输入角色名或别名'} onFocusChange={setKeyboard}
         renderOption={entry => <>
-          {view === 'song' ? <BandGlyph band={entry.band as BandTheme} /> : <CharacterAvatar entry={entry} size="sm" />}
+          {entryMedia(entry, 'sm')}
           <span className="option-name">{localEntryName(entry, language)}</span>
-          <span className="option-meta">{view === 'song' ? localBandName(entry.band, language) : language === 'ja' ? entry.zh : entry.jp}</span>
+          <span className="option-meta">{view === 'song' || view === 'voice' ? localBandName(entry.band, language) : language === 'ja' ? entry.zh : entry.jp}</span>
         </>} />);
   const Icon = VIEW_ICONS[view];
   const result = gameOver && round ? t(RESULTS[round.status as Exclude<Round['status'], 'playing'>]) : '';
@@ -489,7 +512,7 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
         player={player} onStart={resultVoice.stop} />
     </section>}
     {gameOver && answer && <div className="result-banner" data-tone={round!.status === 'won' ? 'win' : 'lose'} aria-live="polite">
-      {view === 'song' ? <BandGlyph band={answer.band as BandTheme} /> : <CharacterAvatar entry={answer} />}
+      {entryMedia(answer)}
       <div><strong>{result}</strong><span>{t('答案：{name}', { name: localEntryName(answer, language) })}</span>
         {feverClock && <span>{songAnswerDetails(answer, language).map(detail => detail.value).join(' · ')}</span>}
       </div>
@@ -500,18 +523,18 @@ export default function Solo({ view, characters, songs, published, nav, pool = '
       url={sitePath(`api/solo/audio?${new URLSearchParams({ round: round.id, track: 'fever' })}`)}
       onStart={resultVoice.stop} onEnd={() => void restart()} />}
     {board.length ? <div className="game-board">
-      <GuessBoard columns={view === 'song' ? SONG_COLUMNS : CHARACTER_COLUMNS} guesses={board} animateLatest={animate} />
-      {view !== 'song' && <ClueLegend />}
+      <GuessBoard columns={columns} guesses={board} animateLatest={animate} />
+      {view !== 'song' && <ClueLegend levels={view === 'voice' ? VOICE_LEGEND : undefined} />}
       <div ref={boardEnd} className="guess-board-end" aria-hidden="true" />
     </div> : round && !gameOver && <div className="game-empty">
       <Icon size={36} strokeWidth={1.5} aria-hidden="true" />
-      {view !== 'song' && <ClueLegend />}
+      {view !== 'song' && <ClueLegend levels={view === 'voice' ? VOICE_LEGEND : undefined} />}
     </div>}
     {gameOver && answer && round && <AnswerOverlay open={overlay}
       title={result} name={localEntryName(answer, language)}
-      media={view === 'song' ? <BandGlyph band={answer.band as BandTheme} /> : <CharacterAvatar entry={answer} size="lg" />}
+      media={entryMedia(answer, 'lg')}
       tone={round.status === 'won' ? 'success' : 'warning'}
-      details={view === 'song' ? songAnswerDetails(answer, language) : characterAnswerDetails(answer, language)}
+      details={view === 'song' ? songAnswerDetails(answer, language) : view === 'voice' ? voiceAnswerDetails(answer, language) : characterAnswerDetails(answer, language)}
       onClose={() => setOverlay(false)}
       actions={<>{resultVoice.blocked && <ResultVoiceButton onPlay={resultVoice.retry} />}
         <button className="btn btn-primary btn-block" type="button" onClick={() => restart()} disabled={busy}>{t(next)}</button></>} />}

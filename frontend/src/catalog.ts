@@ -4,6 +4,7 @@ import type { QuizCatalog } from './types';
 
 type CatalogData = {
   characters: QuizCatalog['characters'];
+  'voice-actors': QuizCatalog['voices'];
   songs: QuizCatalog['songs'];
   'published-tracks': QuizCatalog['published'];
 };
@@ -31,6 +32,10 @@ function loadCatalogFile<K extends keyof CatalogData>(name: K, reload = false) {
 
 export async function loadCharacters() {
   return (await loadCatalogFile('characters')).data;
+}
+
+export async function loadVoiceActors() {
+  return (await loadCatalogFile('voice-actors')).data;
 }
 
 export async function loadSongNames() {

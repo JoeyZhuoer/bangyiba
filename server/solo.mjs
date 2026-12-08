@@ -1,5 +1,6 @@
 import { publishedTrackPath, songTrackPaths, tracksAfterMisses } from '../dist/audio.mjs';
 import { characterComparison, createRound, revealRound, skipSongGuess, songComparison, submitGuess } from '../dist/game.mjs';
+import { voiceComparison } from '../dist/voice-quiz.mjs';
 import { chooseSong, isSongDifficulty, recentSongIds } from '../dist/song-difficulty.mjs';
 import { characterPoolEntries, normalizeCharacterPool, normalizeSongPool, songPoolEntries } from '../dist/song-pools.mjs';
 import { guestHasClaim, guestResultStatements, UNCLAIMED_GUEST } from './guest-results.mjs';
@@ -50,15 +51,15 @@ function roundView(record) {
 }
 
 function quizEntries(catalog, mode, pool) {
-  return mode === 'song' ? songPoolEntries(catalog.song, pool) : characterPoolEntries(catalog.character, pool);
+  return mode === 'song' ? songPoolEntries(catalog.song, pool) : characterPoolEntries(catalog[mode], pool);
 }
 
 function chooseRound(entries, published, mode, difficulty, previous) {
   const previousId = previous?.answerId;
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
-  if (mode === 'character') {
+  if (mode !== 'song') {
     const state = createRound(entries, previousId, random);
-    if (!state) throw new SoloError('no_characters', 409);
+    if (!state) throw new SoloError(mode === 'voice' ? 'no_voice_actors' : 'no_characters', 409);
     return { ...state, feedback: [], songTracks: [] };
   }
   const candidates = entries.flatMap(entry => {
@@ -75,7 +76,7 @@ async function startRound(db, owner, catalog, {
   mode, pool: requestedPool, difficulty: requestedDifficulty, newRound, previousRoundId,
 }) {
   const { id: ownerId, guest, table, ownerColumn } = owner;
-  if (mode !== 'character' && mode !== 'song') throw new SoloError('invalid_settings');
+  if (!['character', 'song', 'voice'].includes(mode)) throw new SoloError('invalid_settings');
   const difficulty = mode === 'song' ? requestedDifficulty : undefined;
   if (difficulty !== undefined && !isSongDifficulty(difficulty)) throw new SoloError('invalid_settings');
   const pool = (mode === 'song' ? normalizeSongPool : normalizeCharacterPool)(requestedPool ?? 'all');
@@ -165,7 +166,7 @@ function guessedRound(round, catalog, guessId) {
   const limit = mode === 'song' ? state.songTracks.length : CHARACTER_ATTEMPTS;
   const next = guess ? submitGuess(state, guess.id, limit) : skipSongGuess(state, limit);
   if (next === state) return state;
-  const comparison = mode === 'song' ? songComparison : characterComparison;
+  const comparison = mode === 'song' ? songComparison : mode === 'voice' ? voiceComparison : characterComparison;
   return { ...next, feedback: [...state.feedback, guess ? comparison(guess, answer) : null] };
 }
 

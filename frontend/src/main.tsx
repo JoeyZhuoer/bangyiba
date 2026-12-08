@@ -11,7 +11,7 @@ import LanguageMenu from './components/LanguageMenu';
 import MenuCard from './components/MenuCard';
 import Page from './components/Page';
 import { accountRequest, claimGuestGames, type Account } from './accountClient';
-import { loadCharacters, loadSongAssets, useCatalogData } from './catalog';
+import { loadCharacters, loadSongAssets, loadVoiceActors, useCatalogData } from './catalog';
 import type { HistoryTarget } from './History';
 import { LanguageProvider, localBandName, localEntryName, useI18n, type Messages } from './i18n';
 import { songHash } from './songDifficulty';
@@ -26,7 +26,7 @@ const Online = lazy(() => import('./Online'));
 const Solo = lazy(() => import('./Solo'));
 const SoloLobby = lazy(() => import('./SoloLobby'));
 
-const ROUTES = ['home', 'solo', 'character', 'daily', 'song', 'online', 'account', 'leaderboard', 'history'] as const;
+const ROUTES = ['home', 'solo', 'character', 'voice', 'daily', 'song', 'online', 'account', 'leaderboard', 'history'] as const;
 type Route = { view: typeof ROUTES[number]; mode?: QuizMode; pool?: string; difficulty?: SongDifficulty; historyTarget?: HistoryTarget };
 const SOURCE_REPOSITORY = 'https://github.com/JoeyZhuoer/bangyiba';
 const sourceRevision = import.meta.env.VITE_SOURCE_REVISION;
@@ -57,9 +57,10 @@ function routeFromLocation(): Route {
   }
   if (view === 'solo' && pool === undefined) {
     const options = new URLSearchParams(query);
+    const mode = options.get('mode');
     return {
       view,
-      mode: options.get('mode') === 'song' ? 'song' : 'character',
+      mode: mode === 'song' || mode === 'voice' ? mode : 'character',
       difficulty: options.get('difficulty') === 'veteran' ? 'veteran' : 'normal',
     };
   }
@@ -68,20 +69,20 @@ function routeFromLocation(): Route {
     const difficulty = saved === 'veteran' || (saved === null && pool) ? 'veteran' : 'normal';
     return { view, pool, difficulty };
   }
-  if (view === 'character' && pool !== undefined) return { view, pool };
+  if ((view === 'character' || view === 'voice') && pool !== undefined) return { view, pool };
   return { view: ROUTES.find(candidate => candidate === path) ?? 'home' };
 }
 
 function poolCount(catalog: QuizCatalog, mode: QuizMode, pool: string) {
   return mode === 'song' ? playableSongCount(catalog.songs.catalog, catalog.published, pool)
-    : characterPoolEntries(catalog.characters, pool).length;
+    : characterPoolEntries(mode === 'voice' ? catalog.voices : catalog.characters, pool).length;
 }
 
 function normalizedRoutePool(view: QuizMode | undefined, pool: string | undefined) {
   if (!view || pool === undefined) return null;
   try {
     const decoded = decodeURIComponent(pool);
-    return view === 'character' ? normalizeCharacterPool(decoded) : normalizeSongPool(decoded);
+    return view === 'song' ? normalizeSongPool(decoded) : normalizeCharacterPool(decoded);
   } catch { return null; }
 }
 
@@ -171,20 +172,25 @@ function App() {
     activeThemeTransition.current = null;
     delete document.documentElement.dataset.themeSweep;
   }, []);
-  const pickerView = route.view === 'song' || route.view === 'character' ? route.view : undefined;
+  const pickerView = route.view === 'song' || route.view === 'character' || route.view === 'voice' ? route.view : undefined;
   const legacySoloSetup = !!pickerView && route.pool === undefined;
   const needsCharacters = legacySoloSetup || ['home', 'solo', 'character', 'daily', 'online'].includes(route.view);
   const needsSongs = legacySoloSetup || ['solo', 'song', 'online'].includes(route.view);
+  const needsVoices = legacySoloSetup || ['solo', 'voice', 'online'].includes(route.view);
   const { data: characters, failed: charactersFailed } = useCatalogData(needsCharacters, loadCharacters);
   const { data: songAssets, failed: songsFailed } = useCatalogData(needsSongs, loadSongAssets);
+  const { data: voices, failed: voicesFailed } = useCatalogData(needsVoices, loadVoiceActors);
   const catalog = useMemo<QuizCatalog>(() => ({
     characters: characters ?? [],
+    voices: voices ?? [],
     songs: songAssets?.songs ?? { catalog: [] },
     published: songAssets?.published ?? {},
-  }), [characters, songAssets]);
+  }), [characters, voices, songAssets]);
   const countEntries = useCallback((mode: QuizMode, pool: string) => poolCount(catalog, mode, pool), [catalog]);
-  const catalogReady = (!needsCharacters || !!characters) && (!needsSongs || !!songAssets);
-  const dataError = (needsCharacters && charactersFailed) || (needsSongs && songsFailed);
+  const voiceRound = route.view === 'voice' && route.pool !== undefined;
+  const catalogReady = (!needsCharacters || !!characters) && (!needsSongs || !!songAssets)
+    && (!needsVoices || !!voices || (!voiceRound && voicesFailed));
+  const dataError = (needsCharacters && charactersFailed) || (needsSongs && songsFailed) || (needsVoices && voicesFailed);
   const [account, setAccount] = useState<Account | null>();
   const [inRoom, setInRoom] = useState(false);
   const [accountError, setAccountError] = useState(false);
@@ -274,7 +280,7 @@ function App() {
     if (!activePool || !pickerView) return null;
     return pickerView === 'song'
       ? { mode: 'song', pool: activePool, difficulty }
-      : { mode: 'character', pool: activePool };
+      : { mode: pickerView, pool: activePool };
   }, [activePool, pickerView, difficulty]);
   const presence = usePresence(account === undefined ? undefined : account?.id ?? null, soloActivity);
 
@@ -283,7 +289,7 @@ function App() {
     if (pickerView && catalogReady && route.pool !== undefined && route.pool !== activePool
       && current.view === pickerView && current.pool === route.pool && current.difficulty === route.difficulty) {
       const hash = pickerView === 'song' ? songHash(difficulty, activePool)
-        : '#character' + (activePool ? '/' + activePool : '');
+        : '#' + pickerView + (activePool ? '/' + activePool : '');
       history.replaceState(history.state, '', hash);
       setRoute(routeFromLocation());
     }
@@ -320,7 +326,7 @@ function App() {
     const identity = account?.id ?? 'guest';
     if (route.view === 'online') return loadPage(<Online key={identity} {...catalog} accountId={account?.id} nav={nav} onRoomActivityChange={setInRoom} />);
     if (route.view === 'solo' || legacySoloSetup) return loadPage(<SoloLobby mode={pickerView ?? route.mode ?? 'character'} nav={nav}
-      countEntries={countEntries} characters={catalog.characters}
+      countEntries={countEntries} characters={catalog.characters} voices={catalog.voices}
       difficulty={difficulty} onChange={(mode, nextDifficulty) => {
         const query = new URLSearchParams({ mode, difficulty: nextDifficulty });
         history.replaceState(history.state, '', '#solo?' + query);

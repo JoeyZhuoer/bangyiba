@@ -1,0 +1,61 @@
+# 声优头像来源
+
+头像取自声优本人、所属事务所、唱片公司或具名采访公开的照片，裁为 160 × 160 WebP。原照片权利归各来源权利人所有。
+
+| 题库 ID | 声优 | 来源 |
+| --- | --- | --- |
+| `voice-kasumi` | 愛美 | [资料页](https://hibiki-cast.jp/hibiki_f/aimi/) |
+| `voice-tae` | 大塚紗英 | [资料页](https://www.animatetimes.com/tag/details.php?id=6010) |
+| `voice-rimi` | 西本りみ | [资料页](https://hibiki-cast.jp/hibiki_f/nishimoto_rimi/) |
+| `voice-saya` | 大橋彩香 | [资料页](https://ayaka-ohashi.com/profiles) |
+| `voice-arisa` | 伊藤彩沙 | [资料页](https://hibiki-cast.jp/hibiki_f/ito_ayasa/) |
+| `voice-ran` | 佐倉綾音 | [资料页](https://www.aoni.co.jp/search/sakura-ayane.html) |
+| `voice-moca` | 三澤紗千香 | [资料页](https://thetv.jp/news/detail/244479/) |
+| `voice-himari` | 加藤英美里 | [资料页](https://www.animatetimes.com/tag/details.php?id=287&p=1) |
+| `voice-tomoe` | 日笠陽子 | [资料页](https://inari-inc.com/talent/yoko-hikasa/) |
+| `voice-tsugumi` | 金元寿子 | [资料页](https://pro-baobab.jp/actor/%E9%87%91%E5%85%83-%E5%AF%BF%E5%AD%90/) |
+| `voice-aya` | 前島亜美 | [资料页](https://voicekit.jp/talent/maeshimaami/) |
+| `voice-hina` | 小澤亜李 | [资料页](https://imenterprise.jp/profile.php?id=31) |
+| `voice-chisato` | 上坂すみれ | [资料页](https://voicekit.jp/talent/uesakasumire/) |
+| `voice-maya` | 中上育実 | [资料页](https://aksent.co.jp/profile/nakagami_ikumi/) |
+| `voice-eve` | 秦佐和子 | [资料页](https://mausu.net/talent/hata-sawako.html) |
+| `voice-yukina` | 相羽あいな | [资料页](https://hibiki-cast.jp/hibiki_f/aiba_aina/) |
+| `voice-sayo` | 工藤晴香 | [资料页](https://www.animatetimes.com/tag/details.php?id=2697&p=1) |
+| `voice-lisa` | 中島由貴 | [资料页](https://www.beffect.co.jp/talent/yuki/) |
+| `voice-ako` | 櫻川めぐ | [资料页](https://www.s-inc.jp/megu-sakuragawa) |
+| `voice-rinko` | 志崎樺音 | [资料页](https://kanonshizaki.com/profiles) |
+| `voice-kokoro` | 伊藤美来 | [资料页](https://columbia.jp/artist-info/itomiku/prof.html) |
+| `voice-kaoru` | 田所あずさ | [资料页](https://www.animatetimes.com/tag/details.php?id=3014) |
+| `voice-hagumi` | 吉田有里 | [资料页](https://sigma7.co.jp/actors/yoshida_yu-ri/) |
+| `voice-kanon` | 豊田萌絵 | [资料页](https://hibiki-cast.jp/hibiki_f/toyota_moe/) |
+| `voice-misaki` | 黒沢ともよ | [资料页](https://www.animatetimes.com/tag/details.php?id=1705) |
+| `voice-mashiro` | 進藤あまね | [资料页](https://hibiki-cast.jp/hibiki_f/shindou_amane/) |
+| `voice-toko` | 直田姫奈 | [资料页](https://haikyo.co.jp/profile/profile.php?ActorID=13114&ImageFile=2&VoiceFile=6) |
+| `voice-nanami` | 西尾夕香 | [资料页](https://hibiki-cast.jp/hibiki_f/nishio_yuka/) |
+| `voice-tsukushi` | mika | [资料页](https://pre.mika-drums.jp/soundbouquet/) |
+| `voice-rui` | Ayasa | [资料页](https://ayasa-official.com/profiles) |
+| `voice-layer` | Raychell | [资料页](https://avex.jp/raychell/profile/) |
+| `voice-lock` | 小原莉子 | [资料页](https://www.animatetimes.com/tag/details.php?id=6381) |
+| `voice-masking` | 夏芽 | [资料页](https://www.hubsun-entertainment.com/talent/natsume/) |
+| `voice-pareo` | 倉知玲鳳 | [资料页](https://www.famitsu.com/news/202010/17207145.html) |
+| `voice-chu2` | 紡木吏佐 | [资料页](https://mittma.com/profile/risa_tsumugi/) |
+| `voice-tomori` | 羊宮妃那 | [资料页](https://www.animatetimes.com/tag/details.php?id=12062) |
+| `voice-anon` | 立石凛 | [资料页](https://hibiki-cast.jp/hibiki_f/tateishi_rin/) |
+| `voice-rana` | 青木陽菜 | [资料页](https://hibiki-cast.jp/hibiki_f/aoki_hina/) |
+| `voice-soyo` | 小日向美香 | [资料页](https://www.s-inc.jp/mika-kohinata) |
+| `voice-taki` | 林鼓子 | [资料页](https://fan.pia.jp/cocohayashi/page/profile/) |
+| `voice-uika` | 佐々木李子 | [资料页](https://sasakirico.com/profile.html) |
+| `voice-mutsumi` | 渡瀬結月 | [资料页](https://hibiki-cast.jp/hibiki_f/watase_yuzuki/) |
+| `voice-umiri` | 岡田夢以 | [资料页](https://narrow.jp/talent/101239) |
+| `voice-nyamu` | 米澤茜 | [资料页](https://www.animatetimes.com/tag/details.php?id=25154) |
+| `voice-sakiko` | 高尾奏音 | [资料页](https://ancheri.co.jp/talent/kanon_takao.html) |
+| `voice-hotaru` | 薬師寺李有 | [资料页](https://yu-rin.com/pro-woman/yakushiji-ria) |
+| `voice-natsume` | 千春 | [资料页](https://hibiki-cast.jp/hibiki_f/chiharu/) |
+| `voice-nagi` | 結川あさき | [资料页](https://www.imenterprise.jp/profile.php?id=178) |
+| `voice-mahoro` | 伊駒ゆりえ | [资料页](https://www.81produce.co.jp/dcms_plusdb/index.php/item?id=395) |
+| `voice-houka` | 咲川ひなの | [资料页](https://stay-luck.com/talent/sakikawa-hinano/) |
+| `voice-raika` | 橘めい | [资料页](https://www.amuse.co.jp/artist/A9019/index.html) |
+| `voice-miku` | 涼泉桜花 | [资料页](https://www.sma.co.jp/s/sma/artist/657) |
+| `voice-yomogi` | 花宮初奈 | [资料页](https://www.aoni.co.jp/search/hanamiya-niina.html) |
+| `voice-chieri` | 菱川花菜 | [资料页](https://www.raccoon-dog.co.jp/talent/r20-hishikawa.html) |
+| `voice-shizuku` | 遠野ひかる | [资料页](https://hibiki-cast.jp/hibiki_f/tono_hikaru/) |

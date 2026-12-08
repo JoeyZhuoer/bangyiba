@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { accountRequest, formatPercent, postAccount, type Account, type ResultTotals } from './accountClient';
 import Page from './components/Page';
 import { clearGuestToken, existingGuestToken } from './guestSession';
-import { useI18n, type Messages, type Translator } from './i18n';
+import { GAME_MODE_LABELS, useI18n, type Messages, type Translator } from './i18n';
+import type { QuizMode } from './types';
 
-type Category = ResultTotals & { play: 'solo' | 'online'; mode: 'character' | 'song' };
+type Category = ResultTotals & { play: 'solo' | 'online'; mode: QuizMode };
 type LoginOptions = { emailEnabled: boolean; email: string | null };
 type CodePurpose = 'register' | 'reset' | 'link';
 type CodeFormValues = { email: string; code: string; username: string; password: string };
@@ -270,7 +271,7 @@ function VerifiedEmail({ options, onRetry, onLinked }: {
 }
 
 function categoryName({ play, mode }: Category, t: Translator) {
-  return t(play === 'solo' ? '单人{mode}' : '联机{mode}', { mode: t(mode === 'character' ? '猜角色' : '分轨猜曲') });
+  return t(play === 'solo' ? '单人{mode}' : '联机{mode}', { mode: t(GAME_MODE_LABELS[mode]) });
 }
 
 function Profile({ account, onLogout, options, onRetry, onLinked }: {

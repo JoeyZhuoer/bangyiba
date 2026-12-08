@@ -84,3 +84,9 @@
   .history-detail-summary time { font-size: var(--fs-sm); }
 }
 @media (max-width: 520px) { .history-round-players { grid-template-columns: minmax(0, 1fr); } }
+.history-voice-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  vertical-align: middle;
+}

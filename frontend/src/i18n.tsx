@@ -9,16 +9,23 @@ export type Messages = Record<string, readonly [ja: string, en: string]>;
 export type Translator = (key: string, values?: Record<string, string | number>) => string;
 const LOCALES = { zh: 'zh-Hans', ja: 'ja', en: 'en' };
 const KEY = 'bangyiba.language.v1';
+export const GAME_MODE_LABELS = { character: '猜角色', song: '分轨猜曲', voice: '猜声优' } as const;
 
 const common: Messages = {
   '邦一把': ['バン当て', 'BangYiba'],
   '邦多利': ['バンドリ！', 'BanG Dream!'],
   '单人模式': ['ソロモード', 'Solo Mode'],
   '猜角色': ['キャラクター当て', 'Guess the Character'],
+  '猜声优': ['声優当て', 'Guess the Voice Actor'],
   '分轨猜曲': ['楽器別イントロクイズ', 'Guess the Song'],
   '联机对战': ['オンライン対戦', 'Online Versus'],
   '每日挑战': ['デイリーチャレンジ', 'Daily Challenge'],
   '角色池': ['キャラクター対象', 'Character Pool'],
+  '声优池': ['出題する声優', 'Voice Actor Pool'],
+  '全部声优': ['全声優', 'All Voice Actors'],
+  '输入声优名': ['声優名を入力', 'Enter a voice actor’s name'],
+  '事务所': ['事務所', 'Agency'],
+  '出身地': ['出身地', 'Hometown'],
   '题库': ['出題範囲', 'Pool'],
   '曲池': ['楽曲プール', 'Song Pool'],
   '难度': ['難易度', 'Difficulty'],
@@ -150,7 +157,7 @@ export function localEntryName(entry: Entry | undefined, language: Language): st
 }
 
 export function localPoolName(pool: string, mode: QuizMode, language: Language) {
-  if (pool === 'all') return translate(language, mode === 'song' ? '全曲池' : '全部角色');
+  if (pool === 'all') return translate(language, mode === 'song' ? '全曲池' : mode === 'voice' ? '全部声优' : '全部角色');
   if (pool === 'bangdream') return 'BanG Dream!';
   if (pool === 'our-notes') return 'Our Notes';
   const bands = (mode === 'song' ? songPoolBands : characterPoolBands)(pool);

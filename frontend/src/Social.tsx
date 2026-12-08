@@ -2,7 +2,7 @@ import { Search, Shuffle, Swords, UsersRound, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import ModalPortal from './components/ModalPortal';
 import { ensureGuestToken, guestHeaders, newGuestToken } from './guestSession';
-import { localPoolName, useI18n, type Messages } from './i18n';
+import { GAME_MODE_LABELS, localPoolName, useI18n, type Messages } from './i18n';
 import { sitePath } from './sitePath';
 import { SocialRequestError, socialRequest, type FriendLists, type FriendPerson, type Relationship } from './socialClient';
 import { SONG_DIFFICULTY_LABELS } from './songDifficulty';
@@ -399,7 +399,7 @@ function OnlineNoticeInbox({ accountId, inRoom }: OnlineNoticeProps) {
         const { mode, bestOf, pool, playerCount, difficulty } = offer.settings;
         const id = offerId(offer);
         const details = [
-          t(mode === 'song' ? '分轨猜曲' : '猜角色'),
+          t(GAME_MODE_LABELS[mode]),
           localPoolName(pool, mode, language),
           `BO${bestOf}`,
           ...(difficulty ? [t(SONG_DIFFICULTY_LABELS[difficulty])] : []),

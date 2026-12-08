@@ -1,4 +1,5 @@
 export const ONLINE_MESSAGES = {
+  '这个题库暂无可出题的声优。': ['この出題範囲に声優がいません。', 'There are no voice actors in this pool.'],
   '开一局': ['対戦を始める', 'Play a match'],
   '有房间码？': ['ルームコードをお持ちですか？', 'Have a room code?'],
   '6 位房间码': ['6文字のルームコード', '6-character room code'],

@@ -5,8 +5,8 @@ import { BAND_NAMES, INSTRUMENT_NAMES } from '../dist/bands.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
 const json = async file => JSON.parse(await readFile(new URL(file, dist), 'utf8'));
-const [characters, { catalog }, published] = await Promise.all([
-  json('data/characters.json'), json('data/songs.json'), json('data/published-tracks.json'),
+const [characters, { catalog }, published, voices] = await Promise.all([
+  json('data/characters.json'), json('data/songs.json'), json('data/published-tracks.json'), json('data/voice-actors.json'),
 ]);
 
 function entryIds(entries) {
@@ -27,6 +27,19 @@ async function validateFile(path) {
 }
 
 entryIds(characters);
+entryIds(voices);
+const rolesById = new Map(characters.map(role => [role.id, role]));
+for (const actor of voices) {
+  assert.equal(rolesById.get(actor.roleId)?.band, actor.band, 'Voice actor band differs from ' + actor.roleId);
+  assert.ok(actor.zh && actor.jp && actor.castSource, 'Incomplete voice actor ' + actor.id);
+  if (actor.birthDate) {
+    assert.equal(new Date(actor.birthDate).toISOString().slice(0, 10), actor.birthDate);
+    assert.equal(actor.birthDate.slice(5), actor.birthday);
+  }
+  if (actor.birthday || actor.agency || actor.origin) {
+    assert.ok(actor.profileSources?.length, 'Missing profile source for ' + actor.id);
+  }
+}
 const catalogIds = entryIds(catalog);
 const catalogBands = new Set(characters.map(entry => entry.band));
 assert.deepEqual([...catalogBands].sort(), Object.keys(BAND_NAMES).sort(), 'Band themes and character roster differ');

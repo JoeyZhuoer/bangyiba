@@ -109,6 +109,7 @@ try {
     cp(join(dist, 'catalog-search.mjs'), join(worker, 'dist', 'catalog-search.mjs')),
     cp(join(dist, 'search-terms.mjs'), join(worker, 'dist', 'search-terms.mjs')),
     cp(join(dist, 'audio.mjs'), join(worker, 'dist', 'audio.mjs')),
+    cp(join(dist, 'voice-quiz.mjs'), join(worker, 'dist', 'voice-quiz.mjs')),
     cp(join(dist, 'bands.mjs'), join(worker, 'dist', 'bands.mjs')),
     cp(join(dist, 'song-difficulty.mjs'), join(worker, 'dist', 'song-difficulty.mjs')),
     cp(join(dist, 'song-pools.mjs'), join(worker, 'dist', 'song-pools.mjs')),

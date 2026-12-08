@@ -3,20 +3,23 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { formatPercent, type ResultTotals } from './accountClient';
 import { CharacterArt, type CardArt } from './BandArtwork';
 import Page from './components/Page';
-import { useI18n, type Messages } from './i18n';
+import { GAME_MODE_LABELS, useI18n, type Messages } from './i18n';
+import type { QuizMode } from './types';
 import { sitePath } from './sitePath';
 import './ui/leaderboard.css';
 
 type PlayFilter = 'all' | 'solo' | 'online';
-type ModeFilter = 'all' | 'character' | 'song';
+type ModeFilter = 'all' | QuizMode;
 type Leader = ResultTotals & { username: string };
 const PLAY_FILTERS = [['all', '全部'], ['solo', '单人'], ['online', '联机']] as const;
-const MODE_FILTERS = [['all', '全部'], ['character', '猜角色'], ['song', '分轨猜曲']] as const;
+const MODE_FILTERS = [['all', '全部'], ['character', GAME_MODE_LABELS.character], ['song', GAME_MODE_LABELS.song],
+  ['voice', GAME_MODE_LABELS.voice]] as const;
 const messages: Messages = {
   '全部': ['すべて', 'All'],
   '单人': ['ソロ', 'Solo'],
   '联机': ['オンライン', 'Online'],
   '猜角色': ['キャラ当て', 'Characters'],
+  '猜声优': ['声優当て', 'Voice Actors'],
   '分轨猜曲': ['曲当て', 'Songs'],
   '正在加载排行榜…': ['ランキングを読み込み中…', 'Loading leaderboard…'],
   '排行榜加载失败。': ['ランキングを読み込めませんでした。', 'Could not load the leaderboard.'],

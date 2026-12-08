@@ -60,7 +60,7 @@ export default function GuessInputBar<T extends GuessEntry>({
   usedIds,
   renderOption,
   searchMode,
-  filterBands = searchMode === 'song' || searchMode === 'character',
+  filterBands = searchMode !== undefined,
 }: Props<T>) {
   const { language, t } = useI18n(messages);
   const inputLabel = t(searchMode === 'song' && placeholder === '输入曲名' ? '输入曲名或乐队名' : placeholder);

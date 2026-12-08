@@ -10,6 +10,7 @@ import GuessInputBar from './components/GuessInputBar';
 import { useGuessEffects } from './components/GuessEffects';
 import GuessBoard, { ClueLegend } from './components/GuessBoard';
 import TrackLadder from './components/TrackLadder';
+import VoiceAvatar from './components/VoiceAvatar';
 import { BandGlyph, type BandTheme, CharacterAvatar } from './BandArtwork';
 import AnswerOverlay from './components/AnswerOverlay';
 import AudioSpectrum, { type AudioSpectrumState } from './components/AudioSpectrum';
@@ -19,15 +20,16 @@ import { ResultVoiceButton, useResultVoice } from './components/ResultVoice';
 import { type StampBubble, type StampEvent, STAMP_MESSAGES, StampFeed, StampPicker } from './components/Stamps';
 import { STAMP_COOLDOWN_MS } from '../../dist/stamps.mjs';
 import CharacterPoolPicker from './components/CharacterPoolPicker';
-import GameModePicker, { GAME_MODE_LABELS } from './components/GameModePicker';
+import GameModePicker from './components/GameModePicker';
 import SongDifficultyPicker from './components/SongDifficultyPicker';
 import SongPoolPicker from './components/SongPoolPicker';
 import { formatPercent } from './accountClient';
 import { ensureGuestToken, GUEST_SESSION_KEY, guestHeaders, newGuestToken } from './guestSession';
-import { localBandName, localEntryName, localPoolName, useI18n, type Language, type Translator } from './i18n';
+import { GAME_MODE_LABELS, localBandName, localEntryName, localPoolName, useI18n, type Language, type Translator } from './i18n';
 import { ONLINE_MESSAGES } from './onlineMessages';
 import { CHARACTER_COLUMNS, characterAnswerDetails, characterClueCells, type CharacterFeedback } from './characterClues';
 import { songAnswerDetails, songClueCells, SONG_CLUE_COLUMNS, type SongFeedback } from './songClues';
+import { voiceAnswerDetails, voiceClueCells, VOICE_COLUMNS, VOICE_LEGEND, type VoiceFeedback } from './voiceClues';
 import { SONG_DIFFICULTY_LABELS } from './songDifficulty';
 import { sitePath } from './sitePath';
 import { InviteFriendButton, PostMatchFriends } from './SocialRoomActions';
@@ -40,7 +42,7 @@ type Settings = { mode: Mode; bestOf: number; pool: string; difficulty?: SongDif
 type QueuedPlayer = PlayerStats & { seat: number; isSelf: boolean };
 type QueueProgress = { waiting: number; playerCount: PlayerCount; isHost: boolean; canStart: boolean; players?: QueuedPlayer[] };
 type Session = { token: string; code: string; queue: Settings | null; queueStarted: number | null };
-type Guess = { entryId: string | null; feedback: Partial<CharacterFeedback> | Partial<SongFeedback> };
+type Guess = { entryId: string | null; feedback: Partial<CharacterFeedback | SongFeedback | VoiceFeedback> };
 type Person = { id: string; name: string; username?: string; score: number; forfeited?: boolean };
 type Settled = {
   number: number; winnerId: string | null; answerId: string; myGuesses?: Guess[]; opponentGuesses?: Guess[];
@@ -87,6 +89,7 @@ const ERROR_LABELS: Record<string, string> = {
   queue_not_ready: '至少两名玩家才能提前开局。',
   queue_not_host: '由匹配发起人提前开局。',
   no_characters: '这个题池没有可用角色。',
+  no_voice_actors: '这个题库暂无可出题的声优。',
   no_song_tracks: '音轨准备中。',
   not_host: '由房主开始对局。',
   not_in_room: '你已离开这个房间。',
@@ -122,8 +125,9 @@ function storedSession(storageKey: string, signedIn: boolean): Session {
   let saved: Partial<Session> = {};
   try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}') ?? {}; } catch { /* Continue with a new session. */ }
   const savedPool = saved.queue?.pool ?? 'all';
-  const pool = saved.queue?.mode === 'character' ? normalizeCharacterPool(savedPool) : normalizeSongPool(savedPool);
-  const queue = saved.queue && pool ? {
+  const mode = saved.queue?.mode;
+  const pool = mode === 'song' ? normalizeSongPool(savedPool) : normalizeCharacterPool(savedPool);
+  const queue = saved.queue && pool && mode && Object.hasOwn(GAME_MODE_LABELS, mode) ? {
     ...saved.queue, pool, playerCount: validPlayerCount(saved.queue.playerCount),
     difficulty: saved.queue.mode === 'song' ? (saved.queue.difficulty === 'normal' ? 'normal' : 'veteran') : undefined,
   } : null;
@@ -151,19 +155,26 @@ function playerName(person: Person, t: Translator) {
   return number ? t('玩家 {number}', { number }) : person.name;
 }
 
+function entryMedia(entry: Entry | undefined, mode: Mode, size?: 'sm' | 'md' | 'lg') {
+  if (!entry) return undefined;
+  if (mode === 'song') return <BandGlyph band={entry.band as BandTheme} />;
+  if (mode === 'voice') return <VoiceAvatar entry={entry} size={size} />;
+  return <CharacterAvatar entry={entry} size={size} />;
+}
+
 function guessRows(guesses: Guess[], entries: Map<string, Entry>, mode: Mode, language: Language, t: Translator, answerId?: string) {
   return guesses.map(({ entryId, feedback }, index) => {
     if (entryId === null) return { id: 'skip-' + index, name: t('已跳过'), cells: [] };
     const entry = entries.get(entryId);
     const songFeedback = feedback as Partial<SongFeedback>;
-    const correct = mode === 'song' ? songFeedback.correct : entryId === answerId;
-    const cells = mode === 'character' ? characterClueCells(entry, feedback as Partial<CharacterFeedback>, language) : [
+    const correct = mode === 'character' ? entryId === answerId : songFeedback.correct;
+    const cells = mode === 'character' ? characterClueCells(entry, feedback as Partial<CharacterFeedback>, language)
+      : mode === 'voice' ? voiceClueCells(entry, feedback as Partial<VoiceFeedback>, language) : [
       ...songClueCells(entry, songFeedback, language),
       { key: 'result', text: '', tag: t(correct ? '猜对了' : '猜错了'),
         level: correct ? 'correct' as const : 'wrong' as const },
     ];
-    const avatar = !entry ? undefined : mode === 'character' ? <CharacterAvatar entry={entry} size="sm" /> : <BandGlyph band={entry.band as BandTheme} />;
-    return { id: entryId, name: titleFor(entry, language), avatar, cells, correct };
+    return { id: entryId, name: titleFor(entry, language), avatar: entryMedia(entry, mode, 'sm'), cells, correct };
   });
 }
 
@@ -309,7 +320,7 @@ function Replay({ room, entries }: { room: Room; entries: Map<string, Entry> }) 
   const rounds = room.history;
   const round = rounds[index];
   if (!round) return null;
-  const columns = room.mode === 'character' ? CHARACTER_COLUMNS : SONG_COLUMNS;
+  const columns = room.mode === 'song' ? SONG_COLUMNS : room.mode === 'voice' ? VOICE_COLUMNS : CHARACTER_COLUMNS;
   const outcome = round.winnerId ? (round.winnerId === room.selfId ? '胜' : '负') : '平';
   const answer = entries.get(round.answerId);
   const opponents = room.players.filter(person => person.id !== room.selfId);
@@ -343,7 +354,7 @@ function Replay({ room, entries }: { room: Room; entries: Map<string, Entry> }) 
         </div>
       </header>
       <div className="replay-round">
-        {answer && (room.mode === 'character' ? <CharacterAvatar entry={answer} /> : <BandGlyph band={answer.band as BandTheme} />)}
+        {entryMedia(answer, room.mode)}
         <div><span className="muted">{t('第 {number} 局 / {total} · 答案', { number: round.number, total: rounds.length })}</span><strong>{titleFor(answer, language)}</strong></div>
         <span className={`badge ${outcome === '胜' ? 'badge-win' : outcome === '负' ? 'badge-lose' : 'badge-draw'}`}>{t(outcome)}</span>
       </div>
@@ -363,7 +374,7 @@ function Replay({ room, entries }: { room: Room; entries: Map<string, Entry> }) 
   );
 }
 
-export default function Online({ characters, songs, published, nav, accountId, onRoomActivityChange }: QuizCatalog & {
+export default function Online({ characters, voices, songs, published, nav, accountId, onRoomActivityChange }: QuizCatalog & {
   nav?: ReactNode; accountId?: string; onRoomActivityChange?: (active: boolean) => void;
 }) {
   const { t, language } = useI18n(MESSAGES);
@@ -394,6 +405,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const [bestOf, setBestOf] = useState(() => session.queue?.bestOf ?? 3);
   const [playerCount, setPlayerCount] = useState(() => validPlayerCount(session.queue?.playerCount));
   const [characterPool, setCharacterPool] = useState<string | null>(() => session.queue?.mode === 'character' ? session.queue.pool : 'all');
+  const [voicePool, setVoicePool] = useState<string | null>(() => session.queue?.mode === 'voice' ? session.queue.pool : 'all');
   const [songPool, setSongPool] = useState<string | null>(() => session.queue?.mode === 'song' ? session.queue.pool : 'all');
   const [difficulty, setDifficulty] = useState<SongDifficulty>(() => session.queue?.mode === 'song'
     ? session.queue.difficulty ?? 'veteran' : 'normal');
@@ -518,7 +530,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
     const feverClosed = samePlayer && previousFever && (!sameRound || !fever);
     const settled = feverClosed ? previous.round
       : !fever && sameRound && previous.status === 'playing' && next.status !== 'playing' ? next.round : null;
-    if (settled?.reason === 'correct' && settled.winnerId
+    if (next.mode !== 'voice' && settled?.reason === 'correct' && settled.winnerId
       && next.players.some(player => player.id === next.selfId && !player.forfeited)) {
       const won = settled.winnerId === next.selfId;
       const band = won && next.mode === 'song'
@@ -593,7 +605,8 @@ export default function Online({ characters, songs, published, nav, accountId, o
           setDifficulty(settings.difficulty ?? 'veteran');
           setSongPool(settings.pool);
         } else {
-          setCharacterPool(settings.pool);
+          const setPool = settings.mode === 'voice' ? setVoicePool : setCharacterPool;
+          setPool(settings.pool);
         }
         remember({ ...remembered.current, code: '', queue: settings, queueStarted: Date.now() });
       } else if (name === 'leave') {
@@ -776,10 +789,10 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const inSeries = phase === 'playing' || phase === 'between';
   const entries = useMemo(() => (
     room?.mode === 'song' ? songPoolEntries(songs.catalog, room.pool ?? 'all')
-      : characterPoolEntries(characters, room?.pool ?? 'all')
-  ), [characters, room?.mode, room?.pool, songs.catalog]);
+      : characterPoolEntries(room?.mode === 'voice' ? voices : characters, room?.pool ?? 'all')
+  ), [characters, voices, room?.mode, room?.pool, songs.catalog]);
   const entriesById = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries]);
-  const columns = room?.mode === 'song' ? SONG_COLUMNS : CHARACTER_COLUMNS;
+  const columns = room?.mode === 'song' ? SONG_COLUMNS : room?.mode === 'voice' ? VOICE_COLUMNS : CHARACTER_COLUMNS;
   const answer = activeRound?.answerId ? entriesById.get(activeRound.answerId) : undefined;
   const waiting = phase === 'waiting';
   const intro = waiting ? room?.intro : undefined;
@@ -789,10 +802,12 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const queuePlayers = queueProgress?.players;
   const connecting = Boolean(session.code && !room);
   const setup = !room && !queued && !connecting;
-  const countCharacters = (pool: string) => characterPoolEntries(characters, pool).length;
+  const actorPool = mode === 'voice' ? voicePool : characterPool;
+  const setActorPool = mode === 'voice' ? setVoicePool : setCharacterPool;
+  const countActors = (pool: string) => characterPoolEntries(mode === 'voice' ? voices : characters, pool).length;
   const songCount = songPool ? countSongs(songPool) : 0;
-  const pool = mode === 'character' ? (characterPool && countCharacters(characterPool) > 0 ? characterPool : null)
-    : (songCount > 0 ? songPool : null);
+  const pool = mode === 'song' ? (songCount > 0 ? songPool : null)
+    : (actorPool && countActors(actorPool) > 0 ? actorPool : null);
   const settings: Settings | null = pool ? { mode, bestOf, playerCount, pool, difficulty: mode === 'song' ? difficulty : undefined } : null;
   const alreadyReady = Boolean(room && activeRound?.readyPlayerIds.includes(room.selfId));
   const feverPlayers = hasFever ? participants.filter(person => !person.forfeited) : [];
@@ -936,12 +951,12 @@ export default function Online({ characters, songs, published, nav, accountId, o
   const guessDock = playing && room && activeRound ? (
     <GuessInputBar key={`${room.code}:${activeRound.number}`} entries={entries} usedIds={selectedGuesses}
       searchMode={room.mode} disabled={!editGuess} submitDisabled={busy || !canAttempt} lazySubmit={room.mode === 'song'}
-      placeholder={room.mode === 'song' ? '输入曲名' : '输入角色名或别名'}
+      placeholder={room.mode === 'song' ? '输入曲名' : room.mode === 'voice' ? '输入声优名' : '输入角色名或别名'}
       onFocusChange={setKeyboard}
       renderOption={entry => <>
-        {room.mode === 'song' ? <BandGlyph band={entry.band as BandTheme} /> : <CharacterAvatar entry={entry} size="sm" />}
+        {entryMedia(entry, room.mode, 'sm')}
         <span className="option-name">{titleFor(entry, language)}</span>
-        <span className="option-meta">{room.mode === 'song' ? localBandName(entry.band, language) : language !== 'ja' && entry.jp}</span>
+        <span className="option-meta">{room.mode !== 'character' ? localBandName(entry.band, language) : language !== 'ja' && entry.jp}</span>
       </>}
       onSkip={room.mode === 'song' ? () => submitRoundChoice(null) : undefined}
       onPick={submitRoundChoice} />
@@ -993,8 +1008,6 @@ export default function Online({ characters, songs, published, nav, accountId, o
   );
   const resultScrollKey = room && activeRound && (phase === 'between' || phase === 'finished')
     ? `${room.code}:${activeRound.number}:${phase}` : undefined;
-  const answerMedia = (entry?: Entry, size: 'md' | 'lg' = 'md') => entry && (room?.mode === 'character'
-    ? <CharacterAvatar entry={entry} size={size} /> : <BandGlyph band={entry.band as BandTheme} />);
 
   return (
     <Page title={t('联机对战')} className={'online-page' + (playing ? ' game-page' : '') + fx.className} keyboard={keyboard && playing} animate={false}
@@ -1028,7 +1041,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
           </form>
           <div className="lobby-rules">
             <div className="online-mode-options">
-              <GameModePicker value={mode} onChange={setMode} hasSongTracks={hasSongTracks} disabled={busy} />
+              <GameModePicker value={mode} onChange={setMode} hasSongTracks={hasSongTracks} hasVoiceActors={voices.length > 0} disabled={busy} />
               {mode === 'song' && <SongDifficultyPicker value={difficulty} onChange={setDifficulty} disabled={busy} />}
             </div>
             <div className="online-room-options">
@@ -1056,10 +1069,11 @@ export default function Online({ characters, songs, published, nav, accountId, o
             </div>
           </div>
           <fieldset className="picker-section" disabled={busy}>
-            <legend>{t(mode === 'character' ? '角色池' : '曲池')}</legend>
-            {mode === 'character'
-              ? <CharacterPoolPicker pool={characterPool} onChange={setCharacterPool} countEntries={countCharacters} characters={characters} disabled={busy} />
-              : <SongPoolPicker pools={songPools} value={songPool} count={songCount} onChange={setSongPool} disabled={busy} />}
+            <legend>{t(mode === 'song' ? '曲池' : mode === 'voice' ? '声优池' : '角色池')}</legend>
+            {mode === 'song'
+              ? <SongPoolPicker pools={songPools} value={songPool} count={songCount} onChange={setSongPool} disabled={busy} />
+              : <CharacterPoolPicker pool={actorPool} onChange={setActorPool} countEntries={countActors}
+                  mode={mode} entries={mode === 'voice' ? voices : characters} disabled={busy} />}
           </fieldset>
         </div>
       )}
@@ -1182,7 +1196,7 @@ export default function Online({ characters, songs, published, nav, accountId, o
             <section className={phase === 'between' ? 'round-result stage-enter' : 'round-result'}
               data-tone={outcome === '你赢了' ? 'win' : outcome === '平局' ? 'draw' : 'lose'}
               key={`${room.code}:${phase}:${activeRound.number}`} aria-label={t('本局结果')}>
-              {answerMedia(answer, 'lg')}
+              {entryMedia(answer, room.mode, 'lg')}
               <div>
                 <span role="status" className="round-result-label">{phase === 'finished' ? t('对局结束') : t('第 {number} 局结束', { number: activeRound.number })} · {outcomeLabel}</span>
                 <h2>{titleFor(answer, language)}</h2>
@@ -1213,16 +1227,17 @@ export default function Online({ characters, songs, published, nav, accountId, o
           )}
           {playing && guesses.length === 0 && <div className="game-empty">
             {room.mode === 'song' ? <Disc3 size={36} strokeWidth={1.5} aria-hidden="true" /> : <UsersRound size={36} strokeWidth={1.5} aria-hidden="true" />}
-            {room.mode === 'character' && <ClueLegend />}
+            {room.mode !== 'song' && <ClueLegend levels={room.mode === 'voice' ? VOICE_LEGEND : undefined} />}
           </div>}
           <AnswerOverlay open={phase === 'finished' && !hasFever && resultOpen} title={outcomeLabel} name={titleFor(answer, language)} eyebrow={t('最后一局答案')}
-            media={answerMedia(answer, 'lg')}
+            media={entryMedia(answer, room.mode, 'lg')}
             tone={room.winnerId === room.selfId ? 'success' : room.winnerId ? 'danger' : 'neutral'}
             details={[
               { label: t('比分'), value: capacity === 2 && !opponents.some(person => person.username)
                 ? participants.map(person => person.score).join(' : ')
                 : participants.map(person => `${person.id === room.selfId ? t('你') : playerName(person, t)} ${person.score}`).join(' · ') },
-              ...(answer ? (room.mode === 'character' ? characterAnswerDetails(answer, language) : songAnswerDetails(answer, language)) : []),
+              ...(answer ? (room.mode === 'song' ? songAnswerDetails(answer, language)
+                : room.mode === 'voice' ? voiceAnswerDetails(answer, language) : characterAnswerDetails(answer, language)) : []),
             ]}
             onClose={() => setResultOpen(false)}
             actions={<>{resultVoiceBlocked && <ResultVoiceButton onPlay={retryResultVoice} />}

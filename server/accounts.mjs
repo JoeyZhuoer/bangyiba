@@ -14,7 +14,7 @@ const ACTIVE_CODE = `challenge_id = ? AND consumed_by IS NULL AND expires_at > ?
 const USERNAME = /^[\p{L}\p{N}_-]{2,24}$/u;
 const encoder = new TextEncoder();
 const playTypes = ['solo', 'online'];
-const quizModes = ['character', 'song'];
+const quizModes = ['character', 'song', 'voice'];
 
 // The production Workers runtime caps native PBKDF2 at 100,000 iterations.
 const PASSWORD_ITERATIONS = 100_000;

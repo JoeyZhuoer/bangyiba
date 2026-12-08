@@ -197,6 +197,38 @@ test('simultaneous queue requests assign four browsers to two unique two-player 
   }
 });
 
+test('voice matchmaking starts a private round and records the result for both players', async t => {
+  const setTime = controlClock(t);
+  const { action, database, offers } = await fixture(t);
+  const host = randomUUID();
+  const guest = randomUUID();
+  const settings = { mode: 'voice', bestOf: 1, pool: 'mygo' };
+  assert.deepEqual((await action('queue', host, settings)).body, { queued: true });
+  const { offers: openRooms } = (await offers(guest)).body;
+  assert.ok(openRooms.some(offer => offer.settings.mode === 'voice'));
+  const room = roomOf(await action('queue', guest, settings));
+  const { code } = room;
+  assert.equal(room.mode, 'voice');
+  setTime(testStart + 9_000);
+  const started = roomOf(await action('room', host, { code }));
+  assert.equal(started.round.guessLimit, 6);
+  assert.equal(Object.hasOwn(started.round, 'answerId'), false);
+  const { answerId } = JSON.parse(await database.prepare('SELECT payload FROM online_rooms WHERE code = ?')
+    .bind(code).first('payload')).duel.round;
+  assert.match(answerId, /^voice-(tomori|anon|rana|soyo|taki)$/);
+  const wrongId = answerId === 'voice-tomori' ? 'voice-anon' : 'voice-tomori';
+  const missed = roomOf(await action('guess', host, { code, roundNumber: 1, guessId: wrongId }));
+  assert.equal(missed.round.myGuesses[0].feedback.correct, false);
+  assert.equal(missed.round.myGuesses[0].feedback.band, 'match');
+  const won = roomOf(await action('guess', guest, { code, roundNumber: 1, guessId: answerId }));
+  assert.equal(won.status, 'finished');
+  assert.equal(won.round.answerId, answerId);
+  assert.equal(won.round.myGuesses[0].feedback.correct, true);
+  const { results } = await database.prepare('SELECT outcome FROM guest_game_results WHERE quiz_mode = ? ORDER BY outcome')
+    .bind('voice').all();
+  assert.deepEqual(results, [{ outcome: 'loss' }, { outcome: 'win' }]);
+});
+
 test('concurrent queues claim full groups independently for each player count', async t => {
   const setTime = controlClock(t);
   const { action, count } = await fixture(t);

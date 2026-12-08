@@ -12,44 +12,45 @@ import { songHash } from './songDifficulty';
 import { previousCharacterPool } from './soloStorage';
 import type { Entry, QuizMode, SongDifficulty } from './types';
 
-const POOL_KEYS = { song: 'bangyiba.songPool', character: 'bangyiba.characterPool' };
+const POOL_KEYS = { song: 'bangyiba.songPool', character: 'bangyiba.characterPool', voice: 'bangyiba.voicePool' };
 
 function savedPool(mode: QuizMode, initialPool: string): string | null {
   try {
     const selection = localStorage.getItem(POOL_KEYS[mode]);
     if (selection === '') return null;
-    const normalize = mode === 'character' ? normalizeCharacterPool : normalizeSongPool;
+    const normalize = mode === 'song' ? normalizeSongPool : normalizeCharacterPool;
     return normalize(selection) ?? initialPool;
   } catch { return initialPool; }
 }
 
-export default function SoloLobby({ mode, countEntries, characters, nav, difficulty, onChange }: {
+export default function SoloLobby({ mode, countEntries, characters, voices, nav, difficulty, onChange }: {
   mode: QuizMode;
   countEntries: (mode: QuizMode, id: string) => number;
   characters: Entry[];
+  voices: Entry[];
   nav: ReactNode;
   difficulty: SongDifficulty;
   onChange: (mode: QuizMode, difficulty: SongDifficulty) => void;
 }) {
   const { t } = useI18n();
-  const isCharacter = mode === 'character';
   const [characterPool, setCharacterPool] = useState(() => savedPool('character', previousCharacterPool(characters)));
+  const [voicePool, setVoicePool] = useState(() => savedPool('voice', 'all'));
   const [songPool, setSongPool] = useState(() => savedPool('song', 'all'));
   const songPools = useMemo(() => SONG_POOLS.map(pool => ({ ...pool, count: countEntries('song', pool.id) })), [countEntries]);
   const hasSongTracks = songPools.some(pool => pool.count > 0);
-  const selected = isCharacter ? characterPool : songPool;
+  const selected = { character: characterPool, voice: voicePool, song: songPool }[mode];
   const count = selected ? countEntries(mode, selected) : 0;
 
   const choose = (id: string | null) => {
-    if (isCharacter) setCharacterPool(id);
-    else setSongPool(id);
+    const setPool = { character: setCharacterPool, voice: setVoicePool, song: setSongPool }[mode];
+    setPool(id);
     try { localStorage.setItem(POOL_KEYS[mode], id ?? ''); } catch { /* Selection continues in this tab. */ }
   };
 
   const start = () => {
     if (selected && count > 0) {
       choose(selected);
-      location.hash = isCharacter ? '#character/' + selected : songHash(difficulty, selected);
+      location.hash = mode === 'song' ? songHash(difficulty, selected) : '#' + mode + '/' + selected;
     }
   };
 
@@ -67,14 +68,16 @@ export default function SoloLobby({ mode, countEntries, characters, nav, difficu
       icon={<Gamepad2 size={18} aria-hidden="true" />}>
       <div className="game-lobby stage-enter">
         <div className="lobby-rules">
-          <GameModePicker value={mode} onChange={next => onChange(next, difficulty)} hasSongTracks={hasSongTracks} />
-          {!isCharacter && <SongDifficultyPicker value={difficulty} onChange={next => onChange(mode, next)} />}
+          <GameModePicker value={mode} onChange={next => onChange(next, difficulty)}
+            hasSongTracks={hasSongTracks} hasVoiceActors={voices.length > 0} />
+          {mode === 'song' && <SongDifficultyPicker value={difficulty} onChange={next => onChange(mode, next)} />}
         </div>
         <fieldset className="picker-section">
-          <legend>{t(isCharacter ? '角色池' : '曲池')}</legend>
-          {isCharacter
-            ? <CharacterPoolPicker pool={characterPool} onChange={choose} countEntries={id => countEntries('character', id)} characters={characters} />
-            : <SongPoolPicker pools={songPools} value={songPool} count={count} onChange={choose} />}
+          <legend>{t(mode === 'song' ? '曲池' : mode === 'voice' ? '声优池' : '角色池')}</legend>
+          {mode === 'song'
+            ? <SongPoolPicker pools={songPools} value={songPool} count={count} onChange={choose} />
+            : <CharacterPoolPicker pool={selected} onChange={choose} countEntries={id => countEntries(mode, id)}
+                mode={mode} entries={mode === 'voice' ? voices : characters} />}
         </fieldset>
       </div>
     </Page>

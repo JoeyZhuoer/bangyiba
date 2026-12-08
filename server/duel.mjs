@@ -1,6 +1,7 @@
 import { CLIP_LENGTHS, characterComparison, createRound, songComparison } from '../dist/game.mjs';
 import { ORIGINAL_SONG_TRACKS, SONG_CLIP_SECONDS, songTrackOrder, tracksAfterMisses } from '../dist/audio.mjs';
 import { chooseSong, isSongDifficulty } from '../dist/song-difficulty.mjs';
+import { voiceComparison } from '../dist/voice-quiz.mjs';
 
 export const ROUND_MS = 120_000;
 export const BETWEEN_ROUNDS_MS = 8_000;
@@ -34,7 +35,7 @@ export function isPlayableSong(entry, legacySong) {
 }
 
 function guessLimitFor(duel) {
-  if (duel.mode === 'character') return 6;
+  if (duel.mode !== 'song') return 6;
   if (duel.round.track) return CLIP_LENGTHS.length;
   return (duel.round.availableTracks ?? ORIGINAL_SONG_TRACKS).length;
 }
@@ -111,7 +112,7 @@ function startRound(duel, entries, startedAt, random, legacySong = Boolean(duel.
 }
 
 export function createDuel({ mode, bestOf, players, entries, now, difficulty = 'veteran', random = Math.random, legacySong = false }) {
-  if (!['character', 'song'].includes(mode)) throw new RangeError('Unknown duel mode');
+  if (!['character', 'song', 'voice'].includes(mode)) throw new RangeError('Unknown duel mode');
   if (mode === 'song' && !isSongDifficulty(difficulty)) throw new RangeError('Unknown song difficulty');
   if (!BEST_OF_OPTIONS.includes(bestOf)) throw new RangeError('Unsupported duel series length');
   const ids = players.map(({ id }) => id);
@@ -222,6 +223,7 @@ export function submitDuelGuess(duel, { playerId, entryId, roundNumber = duel.ro
   let feedback;
   if (skipped) feedback = { correct: false };
   else if (current.mode === 'song') feedback = songComparison(entry, answer);
+  else if (current.mode === 'voice') feedback = voiceComparison(entry, answer, now);
   else feedback = characterComparison(entry, answer);
   const guesses = [...previous, { entryId, feedback }];
   const nextRound = { ...round, guesses: { ...round.guesses, [playerId]: guesses } };

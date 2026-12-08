@@ -1,0 +1,1199 @@
+[
+  {
+    "id": "voice-kasumi",
+    "roleId": "kasumi",
+    "band": "poppin-party",
+    "zh": "爱美",
+    "jp": "愛美",
+    "aliases": [
+      "Aimi",
+      "愛美",
+      "寺川爱美",
+      "爱美",
+      "てらかわあいみ"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1991-12-25",
+    "birthday": "12-25",
+    "agency": "響",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E6%84%9B%E7%BE%8E",
+      "https://d4dj-pj.com/character/"
+    ],
+    "origin": "兵庫県"
+  },
+  {
+    "id": "voice-tae",
+    "roleId": "tae",
+    "band": "poppin-party",
+    "zh": "大冢纱英",
+    "jp": "大塚紗英",
+    "aliases": [
+      "Sae Otsuka",
+      "Otsuka Sae",
+      "大塚紗英",
+      "大冢纱英"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1995-10-10",
+    "birthday": "10-10",
+    "agency": "フリー",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%A4%A7%E5%A1%9A%E7%B4%97%E8%8B%B1"
+    ],
+    "origin": "神奈川県"
+  },
+  {
+    "id": "voice-rimi",
+    "roleId": "rimi",
+    "band": "poppin-party",
+    "zh": "西本りみ",
+    "jp": "西本りみ",
+    "aliases": [
+      "Rimi Nishimoto",
+      "Nishimoto Rimi",
+      "西本りみ",
+      "西本里美"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1994-10-25",
+    "birthday": "10-25",
+    "agency": "響",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E8%A5%BF%E6%9C%AC%E3%82%8A%E3%81%BF"
+    ],
+    "origin": "兵庫県"
+  },
+  {
+    "id": "voice-saya",
+    "roleId": "saya",
+    "band": "poppin-party",
+    "zh": "大桥彩香",
+    "jp": "大橋彩香",
+    "aliases": [
+      "Ayaka Ohashi",
+      "Ohashi Ayaka",
+      "大橋彩香",
+      "大桥彩香"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1994-09-13",
+    "birthday": "09-13",
+    "agency": "INSPIONエージェンシー",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%A4%A7%E6%A9%8B%E5%BD%A9%E9%A6%99",
+      "https://ayaka-ohashi.com/profiles"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-arisa",
+    "roleId": "arisa",
+    "band": "poppin-party",
+    "zh": "伊藤彩沙",
+    "jp": "伊藤彩沙",
+    "aliases": [
+      "Ayasa Ito",
+      "Ito Ayasa",
+      "伊藤彩沙",
+      "あやさ"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1996-08-17",
+    "birthday": "08-17",
+    "agency": "響",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E4%BC%8A%E8%97%A4%E5%BD%A9%E6%B2%99"
+    ],
+    "origin": "京都府"
+  },
+  {
+    "id": "voice-ran",
+    "roleId": "ran",
+    "band": "afterglow",
+    "zh": "佐仓绫音",
+    "jp": "佐倉綾音",
+    "aliases": [
+      "Ayane Sakura",
+      "Sakura Ayane",
+      "佐倉綾音",
+      "佐仓绫音"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1994-01-29",
+    "birthday": "01-29",
+    "agency": "青二プロダクション",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E4%BD%90%E5%80%89%E7%B6%BE%E9%9F%B3",
+      "https://www.aoni.co.jp/search/sakura-ayane.html"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-moca",
+    "roleId": "moca",
+    "band": "afterglow",
+    "zh": "三泽纱千香",
+    "jp": "三澤紗千香",
+    "aliases": [
+      "Sachika Misawa",
+      "Misawa Sachika",
+      "三澤紗千香",
+      "三泽纱千香"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1993-01-13",
+    "birthday": "01-13",
+    "agency": "フリー",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E4%B8%89%E6%BE%A4%E7%B4%97%E5%8D%83%E9%A6%99",
+      "https://thetv.jp/person/1000084547/"
+    ],
+    "origin": "山梨県"
+  },
+  {
+    "id": "voice-himari",
+    "roleId": "himari",
+    "band": "afterglow",
+    "zh": "加藤英美里",
+    "jp": "加藤英美里",
+    "aliases": [
+      "Emiri Kato",
+      "Kato Emiri",
+      "加藤英美里"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1983-11-26",
+    "birthday": "11-26",
+    "agency": "スターダストプロモーション",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%8A%A0%E8%97%A4%E8%8B%B1%E7%BE%8E%E9%87%8C",
+      "https://www.stardust.co.jp/talent/voiceactor/katoemiri/"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-tomoe",
+    "roleId": "tomoe",
+    "band": "afterglow",
+    "zh": "日笠阳子",
+    "jp": "日笠陽子",
+    "aliases": [
+      "Yoko Hikasa",
+      "Hikasa Yoko",
+      "日笠陽子",
+      "日笠阳子"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1985-07-16",
+    "birthday": "07-16",
+    "agency": "i.nari",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E6%97%A5%E7%AC%A0%E9%99%BD%E5%AD%90",
+      "https://inari-inc.com/talent/yoko-hikasa/"
+    ],
+    "origin": "神奈川県"
+  },
+  {
+    "id": "voice-tsugumi",
+    "roleId": "tsugumi",
+    "band": "afterglow",
+    "zh": "金元寿子",
+    "jp": "金元寿子",
+    "aliases": [
+      "Hisako Kanemoto",
+      "Kanemoto Hisako",
+      "金元寿子"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1987-12-16",
+    "birthday": "12-16",
+    "agency": "ぷろだくしょんバオバブ",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E9%87%91%E5%85%83%E5%AF%BF%E5%AD%90"
+    ],
+    "origin": "岡山県"
+  },
+  {
+    "id": "voice-aya",
+    "roleId": "aya",
+    "band": "pastel-palettes",
+    "zh": "前岛亚美",
+    "jp": "前島亜美",
+    "aliases": [
+      "Ami Maeshima",
+      "Maeshima Ami",
+      "前島亜美",
+      "前岛亚美"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1997-11-22",
+    "birthday": "11-22",
+    "agency": "ボイスキット",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%89%8D%E5%B3%B6%E4%BA%9C%E7%BE%8E",
+      "https://voicekit.jp/talent/maeshimaami/"
+    ],
+    "origin": "埼玉県"
+  },
+  {
+    "id": "voice-hina",
+    "roleId": "hina",
+    "band": "pastel-palettes",
+    "zh": "小泽亚李",
+    "jp": "小澤亜李",
+    "aliases": [
+      "Ari Ozawa",
+      "Ozawa Ari",
+      "小澤亜李",
+      "小泽亚李"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1992-08-10",
+    "birthday": "08-10",
+    "agency": "アイムエンタープライズ",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%B0%8F%E6%BE%A4%E4%BA%9C%E6%9D%8E"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-chisato",
+    "roleId": "chisato",
+    "band": "pastel-palettes",
+    "zh": "上坂堇",
+    "jp": "上坂すみれ",
+    "aliases": [
+      "Sumire Uesaka",
+      "Uesaka Sumire",
+      "上坂すみれ",
+      "上坂堇"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1991-12-19",
+    "birthday": "12-19",
+    "agency": "ボイスキット",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E4%B8%8A%E5%9D%82%E3%81%99%E3%81%BF%E3%82%8C",
+      "https://voicekit.jp/talent/uesakasumire/"
+    ],
+    "origin": "神奈川県"
+  },
+  {
+    "id": "voice-maya",
+    "roleId": "maya",
+    "band": "pastel-palettes",
+    "zh": "中上育实",
+    "jp": "中上育実",
+    "aliases": [
+      "Ikumi Nakagami",
+      "Nakagami Ikumi",
+      "中上育実",
+      "中上育实"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1983-06-18",
+    "birthday": "06-18",
+    "agency": "アクセント",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E4%B8%AD%E4%B8%8A%E8%82%B2%E5%AE%9F",
+      "https://aksent.co.jp/profile/nakagami_ikumi/"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-eve",
+    "roleId": "eve",
+    "band": "pastel-palettes",
+    "zh": "秦佐和子",
+    "jp": "秦佐和子",
+    "aliases": [
+      "Sawako Hata",
+      "Hata Sawako",
+      "秦佐和子"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1988-09-14",
+    "birthday": "09-14",
+    "agency": "マウスプロモーション",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E7%A7%A6%E4%BD%90%E5%92%8C%E5%AD%90",
+      "https://mausu.net/talent/hata-sawako.html"
+    ],
+    "origin": "大阪府"
+  },
+  {
+    "id": "voice-yukina",
+    "roleId": "yukina",
+    "band": "roselia",
+    "zh": "相羽爱奈",
+    "jp": "相羽あいな",
+    "aliases": [
+      "Aina Aiba",
+      "Aiba Aina",
+      "相羽あいな",
+      "相羽爱奈"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1988-10-17",
+    "birthday": "10-17",
+    "agency": "響",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E7%9B%B8%E7%BE%BD%E3%81%82%E3%81%84%E3%81%AA"
+    ],
+    "origin": "大阪府"
+  },
+  {
+    "id": "voice-sayo",
+    "roleId": "sayo",
+    "band": "roselia",
+    "zh": "工藤晴香",
+    "jp": "工藤晴香",
+    "aliases": [
+      "Haruka Kudo",
+      "Kudo Haruka",
+      "工藤晴香",
+      "KDHR",
+      "くどはる"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1989-03-16",
+    "birthday": "03-16",
+    "agency": "フリー",
+    "profileSources": [
+      "https://eventerlog.com/en/casts/98b9cd87-f727-4837-adf4-577799d96402",
+      "https://kdharoom.com/news/250331/",
+      "https://kdharoom.com/profile/"
+    ],
+    "origin": "大阪府"
+  },
+  {
+    "id": "voice-lisa",
+    "roleId": "lisa",
+    "band": "roselia",
+    "zh": "中岛由贵",
+    "jp": "中島由貴",
+    "aliases": [
+      "Yuki Nakashima",
+      "Nakashima Yuki",
+      "中島由貴",
+      "中岛由贵"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1997-09-12",
+    "birthday": "09-12",
+    "agency": "ビーフェクト",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E4%B8%AD%E5%B3%B6%E7%94%B1%E8%B2%B4_%28%E5%A3%B0%E5%84%AA%29",
+      "https://www.beffect.co.jp/talent/yuki/"
+    ],
+    "origin": "和歌山県"
+  },
+  {
+    "id": "voice-ako",
+    "roleId": "ako",
+    "band": "roselia",
+    "zh": "樱川惠",
+    "jp": "櫻川めぐ",
+    "aliases": [
+      "Megu Sakuragawa",
+      "Sakuragawa Megu",
+      "櫻川めぐ",
+      "樱川惠"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1988-10-24",
+    "birthday": "10-24",
+    "agency": "アリア・エンターテインメント 芸能部S",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E6%AB%BB%E5%B7%9D%E3%82%81%E3%81%90",
+      "https://www.s-inc.jp/megu-sakuragawa"
+    ],
+    "origin": "茨城県"
+  },
+  {
+    "id": "voice-rinko",
+    "roleId": "rinko",
+    "band": "roselia",
+    "zh": "志崎桦音",
+    "jp": "志崎樺音",
+    "aliases": [
+      "Kanon Shizaki",
+      "Shizaki Kanon",
+      "志崎樺音",
+      "志崎桦音"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1995-02-08",
+    "birthDateSource": "用户提供的声优年龄排名图（基准日 2026-11-19）",
+    "birthday": "02-08",
+    "agency": "フリー",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%BF%97%E5%B4%8E%E6%A8%BA%E9%9F%B3"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-kokoro",
+    "roleId": "kokoro",
+    "band": "hello-happy-world",
+    "zh": "伊藤美来",
+    "jp": "伊藤美来",
+    "aliases": [
+      "Miku Ito",
+      "Ito Miku",
+      "伊藤美来"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1996-10-12",
+    "birthday": "10-12",
+    "agency": "ボイスキット",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E4%BC%8A%E8%97%A4%E7%BE%8E%E6%9D%A5",
+      "https://www.teichiku.co.jp/artist/pyxis/profile/"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-kaoru",
+    "roleId": "kaoru",
+    "band": "hello-happy-world",
+    "zh": "田所梓",
+    "jp": "田所あずさ",
+    "aliases": [
+      "Azusa Tadokoro",
+      "Tadokoro Azusa",
+      "田所あずさ",
+      "田所梓"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1993-11-10",
+    "birthday": "11-10",
+    "agency": "INSPIONエージェンシー",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E7%94%B0%E6%89%80%E3%81%82%E3%81%9A%E3%81%95",
+      "https://www.animatetimes.com/tag/details.php?id=3014"
+    ],
+    "origin": "茨城県"
+  },
+  {
+    "id": "voice-hagumi",
+    "roleId": "hagumi",
+    "band": "hello-happy-world",
+    "zh": "吉田有里",
+    "jp": "吉田有里",
+    "aliases": [
+      "Yuri Yoshida",
+      "Yoshida Yuri",
+      "吉田有里"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthday": "08-18",
+    "agency": "シグマ・セブン",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%90%89%E7%94%B0%E6%9C%89%E9%87%8C_%28%E5%A3%B0%E5%84%AA%29",
+      "https://sigma7.co.jp/actors/yoshida_yu-ri/",
+      "https://artist.cdjournal.com/a/yoshida-yuri/923946"
+    ],
+    "origin": "佐賀県",
+    "birthDate": "1992-08-18"
+  },
+  {
+    "id": "voice-kanon",
+    "roleId": "kanon",
+    "band": "hello-happy-world",
+    "zh": "丰田萌绘",
+    "jp": "豊田萌絵",
+    "aliases": [
+      "Moe Toyota",
+      "Toyota Moe",
+      "豊田萌絵",
+      "丰田萌绘"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1995-03-15",
+    "birthday": "03-15",
+    "agency": "響",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E8%B1%8A%E7%94%B0%E8%90%8C%E7%B5%B5",
+      "https://www.teichiku.co.jp/artist/pyxis/profile/"
+    ],
+    "origin": "茨城県"
+  },
+  {
+    "id": "voice-misaki",
+    "roleId": "misaki",
+    "band": "hello-happy-world",
+    "zh": "黑泽朋世",
+    "jp": "黒沢ともよ",
+    "aliases": [
+      "Tomoyo Kurosawa",
+      "Kurosawa Tomoyo",
+      "黒沢ともよ",
+      "黑泽朋世"
+    ],
+    "castSource": "https://anime.bang-dream.com/2nd/character/",
+    "birthDate": "1996-04-10",
+    "birthday": "04-10",
+    "agency": "東宝芸能",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E9%BB%92%E6%B2%A2%E3%81%A8%E3%82%82%E3%82%88",
+      "https://www.toho-ent.co.jp/actor/42200"
+    ],
+    "origin": "埼玉県"
+  },
+  {
+    "id": "voice-mashiro",
+    "roleId": "mashiro",
+    "band": "morfonica",
+    "zh": "進藤あまね",
+    "jp": "進藤あまね",
+    "aliases": [
+      "Amane Shindo",
+      "Shindo Amane",
+      "進藤あまね",
+      "进藤天音"
+    ],
+    "castSource": "https://bang-dream.com/artist/morfonica/",
+    "birthDate": "2004-04-20",
+    "birthday": "04-20",
+    "agency": "響",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E9%80%B2%E8%97%A4%E3%81%82%E3%81%BE%E3%81%AD",
+      "https://d4dj-pj.com/character/"
+    ],
+    "origin": "愛知県"
+  },
+  {
+    "id": "voice-toko",
+    "roleId": "toko",
+    "band": "morfonica",
+    "zh": "直田姬奈",
+    "jp": "直田姫奈",
+    "aliases": [
+      "Hina Suguta",
+      "Suguta Hina",
+      "直田姫奈",
+      "直田姬奈"
+    ],
+    "castSource": "https://bang-dream.com/artist/morfonica/",
+    "birthDate": "1995-04-17",
+    "birthday": "04-17",
+    "agency": "東京俳優生活協同組合",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E7%9B%B4%E7%94%B0%E5%A7%AB%E5%A5%88",
+      "https://columbia.jp/sugutahina/prof.html"
+    ],
+    "origin": "兵庫県"
+  },
+  {
+    "id": "voice-nanami",
+    "roleId": "nanami",
+    "band": "morfonica",
+    "zh": "西尾夕香",
+    "jp": "西尾夕香",
+    "aliases": [
+      "Yuka Nishio",
+      "Nishio Yuka",
+      "西尾夕香"
+    ],
+    "castSource": "https://bang-dream.com/artist/morfonica/",
+    "birthDate": "1994-03-31",
+    "birthday": "03-31",
+    "agency": "響",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E8%A5%BF%E5%B0%BE%E5%A4%95%E9%A6%99",
+      "https://d4dj-pj.com/character/"
+    ],
+    "origin": "神奈川県"
+  },
+  {
+    "id": "voice-tsukushi",
+    "roleId": "tsukushi",
+    "band": "morfonica",
+    "zh": "mika",
+    "jp": "mika",
+    "aliases": [
+      "mika"
+    ],
+    "castSource": "https://bang-dream.com/artist/morfonica/",
+    "origin": "福岡県",
+    "profileSources": [
+      "https://thetv.jp/person/2000055300/",
+      "https://www.animatetimes.com/tag/details.php?id=9454"
+    ],
+    "birthday": "06-24",
+    "agency": "エースクルー・エンタテインメント"
+  },
+  {
+    "id": "voice-rui",
+    "roleId": "rui",
+    "band": "morfonica",
+    "zh": "Ayasa",
+    "jp": "Ayasa",
+    "aliases": [
+      "Ayasa"
+    ],
+    "castSource": "https://bang-dream.com/artist/morfonica/",
+    "birthDate": "1991-10-19",
+    "birthday": "10-19",
+    "agency": "ZENTA STUDIO",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/Ayasa"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-layer",
+    "roleId": "layer",
+    "band": "raise-a-suilen",
+    "zh": "Raychell",
+    "jp": "Raychell",
+    "aliases": [
+      "Raychell"
+    ],
+    "castSource": "https://bang-dream.com/artist/raise-a-suilen/",
+    "birthDate": "1985-01-13",
+    "birthday": "01-13",
+    "agency": "エースクルー・エンタテインメント",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/Raychell"
+    ],
+    "origin": "神奈川県",
+    "originSource": "用户提供（神奈川県小田原市）"
+  },
+  {
+    "id": "voice-lock",
+    "roleId": "lock",
+    "band": "raise-a-suilen",
+    "zh": "小原莉子",
+    "jp": "小原莉子",
+    "aliases": [
+      "Riko Kohara",
+      "Kohara Riko",
+      "小原莉子"
+    ],
+    "castSource": "https://bang-dream.com/artist/raise-a-suilen/",
+    "birthDate": "1990-02-03",
+    "birthday": "02-03",
+    "agency": "フリー",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%B0%8F%E5%8E%9F%E8%8E%89%E5%AD%90",
+      "https://thetv.jp/person/2000007442/"
+    ],
+    "origin": "岐阜県"
+  },
+  {
+    "id": "voice-masking",
+    "roleId": "masking",
+    "band": "raise-a-suilen",
+    "zh": "夏芽",
+    "jp": "夏芽",
+    "aliases": [
+      "Natsume",
+      "夏芽"
+    ],
+    "castSource": "https://bang-dream.com/artist/raise-a-suilen/",
+    "birthDate": "1986-07-20",
+    "birthday": "07-20",
+    "agency": "HUBSUN ENTERTAINMENT",
+    "profileSources": [
+      "https://zh.wikipedia.org/wiki/%E5%A4%8F%E8%8A%BD",
+      "https://en.wikipedia.org/wiki/Natsume_(drummer)",
+      "https://www.hubsun-entertainment.com/talent/natsume/"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-pareo",
+    "roleId": "pareo",
+    "band": "raise-a-suilen",
+    "zh": "仓知玲凤",
+    "jp": "倉知玲鳳",
+    "aliases": [
+      "Reo Kurachi",
+      "Kurachi Reo",
+      "倉知玲鳳",
+      "仓知玲凤"
+    ],
+    "castSource": "https://bang-dream.com/artist/raise-a-suilen/",
+    "birthDate": "1997-05-22",
+    "birthday": "05-22",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%80%89%E7%9F%A5%E7%8E%B2%E9%B3%B3",
+      "https://d4dj-pj.com/character/",
+      "https://www.nikkansports.com/entertainment/news/202603040000100.html"
+    ],
+    "agency": "フリー",
+    "origin": "埼玉県"
+  },
+  {
+    "id": "voice-chu2",
+    "roleId": "chu2",
+    "band": "raise-a-suilen",
+    "zh": "纺木吏佐",
+    "jp": "紡木吏佐",
+    "aliases": [
+      "Risa Tsumugi",
+      "Tsumugi Risa",
+      "紡木吏佐",
+      "纺木吏佐"
+    ],
+    "castSource": "https://bang-dream.com/artist/raise-a-suilen/",
+    "birthDate": "1996-07-05",
+    "birthday": "07-05",
+    "agency": "amitty",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E7%B4%A1%E6%9C%A8%E5%90%8F%E4%BD%90",
+      "https://cspi.en.d4dj-pj.com/artist/",
+      "https://mittma.com/profile/risa_tsumugi/"
+    ],
+    "origin": "沖縄県"
+  },
+  {
+    "id": "voice-tomori",
+    "roleId": "tomori",
+    "band": "mygo",
+    "zh": "羊宫妃那",
+    "jp": "羊宮妃那",
+    "aliases": [
+      "Hina Yomiya",
+      "Yomiya Hina",
+      "羊宮妃那",
+      "羊宫妃那"
+    ],
+    "castSource": "https://bang-dream.com/artist/mygo/shiina-taki/",
+    "birthDate": "2000-03-26",
+    "birthday": "03-26",
+    "agency": "青二プロダクション",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E7%BE%8A%E5%AE%AE%E5%A6%83%E9%82%A3",
+      "https://www.aoni.co.jp/search/yomiya-hina.html"
+    ],
+    "origin": "奈良県"
+  },
+  {
+    "id": "voice-anon",
+    "roleId": "anon",
+    "band": "mygo",
+    "zh": "立石凛",
+    "jp": "立石凛",
+    "aliases": [
+      "Rin Tateishi",
+      "Tateishi Rin",
+      "立石凛"
+    ],
+    "castSource": "https://bang-dream.com/artist/mygo/shiina-taki/",
+    "birthDate": "2001-07-10",
+    "birthday": "07-10",
+    "agency": "響",
+    "profileSources": [
+      "https://zh.wikipedia.org/wiki/%E7%AB%8B%E7%9F%B3%E5%87%9B",
+      "https://hibiki-cast.jp/hibiki_f/tateishi_rin/",
+      "https://moegirl.uk/index.php?title=%E7%AB%8B%E7%9F%B3%E5%87%9B&variant=zh"
+    ],
+    "origin": "大阪府"
+  },
+  {
+    "id": "voice-rana",
+    "roleId": "rana",
+    "band": "mygo",
+    "zh": "青木阳菜",
+    "jp": "青木陽菜",
+    "aliases": [
+      "Hina Aoki",
+      "Aoki Hina",
+      "青木陽菜",
+      "青木阳菜",
+      "ひなぴよ"
+    ],
+    "castSource": "https://bang-dream.com/artist/mygo/shiina-taki/",
+    "birthDate": "2000-01-05",
+    "birthday": "01-05",
+    "agency": "響",
+    "profileSources": [
+      "https://nogitsu.com/ja/people/hina-aoki",
+      "https://hibiki-cast.jp/hibiki_f/aoki_hina/",
+      "https://anime.eiga.com/news/125963/"
+    ],
+    "origin": "宮城県"
+  },
+  {
+    "id": "voice-soyo",
+    "roleId": "soyo",
+    "band": "mygo",
+    "zh": "小日向美香",
+    "jp": "小日向美香",
+    "aliases": [
+      "Mika Kohinata",
+      "Kohinata Mika",
+      "小日向美香"
+    ],
+    "castSource": "https://bang-dream.com/artist/mygo/shiina-taki/",
+    "birthDate": "2000-03-14",
+    "birthday": "03-14",
+    "agency": "アリア・エンターテインメント 芸能部S",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%B0%8F%E6%97%A5%E5%90%91%E7%BE%8E%E9%A6%99",
+      "https://www.s-inc.jp/mika-kohinata"
+    ],
+    "origin": "千葉県"
+  },
+  {
+    "id": "voice-taki",
+    "roleId": "taki",
+    "band": "mygo",
+    "zh": "林鼓子",
+    "jp": "林鼓子",
+    "aliases": [
+      "Coco Hayashi",
+      "Hayashi Coco",
+      "林鼓子",
+      "ここちゃん"
+    ],
+    "castSource": "https://bang-dream.com/artist/mygo/shiina-taki/",
+    "birthDate": "2002-05-15",
+    "birthday": "05-15",
+    "agency": "LIBERTE",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E6%9E%97%E9%BC%93%E5%AD%90"
+    ],
+    "origin": "静岡県"
+  },
+  {
+    "id": "voice-uika",
+    "roleId": "uika",
+    "band": "ave-mujica",
+    "zh": "佐佐木李子",
+    "jp": "佐々木李子",
+    "aliases": [
+      "Rico Sasaki",
+      "Sasaki Rico",
+      "佐々木李子",
+      "佐佐木李子",
+      "Rico"
+    ],
+    "castSource": "https://bushiroad-music.com/artists/avemujica/",
+    "birthDate": "1997-11-10",
+    "birthday": "11-10",
+    "agency": "テレビ朝日ミュージック／ハニカムエンタテインメント",
+    "profileSources": [
+      "https://www.animatetimes.com/tag/details.php?id=6037"
+    ],
+    "origin": "秋田県"
+  },
+  {
+    "id": "voice-mutsumi",
+    "roleId": "mutsumi",
+    "band": "ave-mujica",
+    "zh": "渡濑结月",
+    "jp": "渡瀬結月",
+    "aliases": [
+      "Yuzuki Watase",
+      "Watase Yuzuki",
+      "渡瀬結月",
+      "渡濑结月"
+    ],
+    "castSource": "https://bushiroad-music.com/artists/avemujica/",
+    "birthDate": "2003-02-18",
+    "birthday": "02-18",
+    "agency": "響",
+    "profileSources": [
+      "https://en.wikipedia.org/wiki/Yuzuki_Watase",
+      "https://hibiki-cast.jp/hibiki_f/watase_yuzuki/",
+      "https://d4dj-pj.com/character/",
+      "https://www.crank-in.net/person/248875"
+    ],
+    "origin": "千葉県"
+  },
+  {
+    "id": "voice-umiri",
+    "roleId": "umiri",
+    "band": "ave-mujica",
+    "zh": "冈田梦以",
+    "jp": "岡田夢以",
+    "aliases": [
+      "Mei Okada",
+      "Okada Mei",
+      "岡田夢以",
+      "冈田梦以",
+      "めいしゃん"
+    ],
+    "castSource": "https://bushiroad-music.com/artists/avemujica/",
+    "birthDate": "1996-05-19",
+    "birthday": "05-19",
+    "agency": "エースクルー・エンタテインメント",
+    "profileSources": [
+      "https://zh.wikipedia.org/wiki/%E5%86%88%E7%94%B0%E6%A2%A6%E4%BB%A5",
+      "https://d4dj-pj.com/character/",
+      "https://narrow.jp/talent/101239"
+    ],
+    "origin": "埼玉県"
+  },
+  {
+    "id": "voice-nyamu",
+    "roleId": "nyamu",
+    "band": "ave-mujica",
+    "zh": "米泽茜",
+    "jp": "米澤茜",
+    "aliases": [
+      "Akane Yonezawa",
+      "Yonezawa Akane",
+      "米澤茜",
+      "米泽茜"
+    ],
+    "castSource": "https://bushiroad-music.com/artists/avemujica/",
+    "birthday": "12-31",
+    "agency": "フリー",
+    "profileSources": [
+      "https://www.animatetimes.com/tag/details.php?id=25154",
+      "https://drummerjapan.com/yonezawa-akane-drummer-profile/",
+      "https://ototoy.jp/news/91357",
+      "https://baodaorecords.kktix.cc/events/14793026"
+    ],
+    "origin": "鳥取県",
+    "birthDate": "1998-12-31"
+  },
+  {
+    "id": "voice-sakiko",
+    "roleId": "sakiko",
+    "band": "ave-mujica",
+    "zh": "高尾奏音",
+    "jp": "高尾奏音",
+    "aliases": [
+      "Kanon Takao",
+      "Takao Kanon",
+      "高尾奏音"
+    ],
+    "castSource": "https://bushiroad-music.com/artists/avemujica/",
+    "birthDate": "2002-09-10",
+    "birthday": "09-10",
+    "agency": "アンシェリ",
+    "profileSources": [
+      "https://books.rakuten.co.jp/artist/100000000825221/",
+      "https://ancheri.co.jp/talent/kanon_takao.html"
+    ],
+    "origin": "千葉県"
+  },
+  {
+    "id": "voice-hotaru",
+    "roleId": "hotaru",
+    "band": "millsage",
+    "zh": "薬師寺李有",
+    "jp": "薬師寺李有",
+    "aliases": [
+      "Ria Yakushiji",
+      "Yakushiji Ria",
+      "薬師寺李有",
+      "药师寺李有"
+    ],
+    "castSource": "https://bang-dream.com/artist/millsage/",
+    "birthDate": "2002-09-11",
+    "birthDateSource": "用户提供的声优年龄排名图（基准日 2026-11-19）",
+    "birthday": "09-11",
+    "profileSources": [
+      "https://wikiwiki.jp/on_database/%E3%82%AD%E3%83%A3%E3%83%A9%E3%82%AF%E3%82%BF%E3%83%BC%E3%83%BB%E5%A3%B0%E5%84%AA%20%E8%AA%95%E7%94%9F%E6%97%A5%E4%B8%80%E8%A6%A7",
+      "https://seigura.com/senior/173265/",
+      "https://yu-rin.com/pro-woman/yakushiji-ria"
+    ],
+    "agency": "ゆーりんプロ",
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-natsume",
+    "roleId": "natsume",
+    "band": "millsage",
+    "zh": "千春",
+    "jp": "千春",
+    "aliases": [
+      "Chiharu",
+      "千春"
+    ],
+    "castSource": "https://bang-dream.com/artist/millsage/",
+    "birthday": "04-10",
+    "agency": "響",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E5%8D%83%E6%98%A5_%28%E5%A3%B0%E5%84%AA%29",
+      "https://jimbutsu.jitenon.jp/jimbutsu/p91796.php",
+      "https://hibiki-cast.jp/hibiki_f/chiharu/"
+    ],
+    "origin": "兵庫県",
+    "birthDate": "1995-04-10"
+  },
+  {
+    "id": "voice-nagi",
+    "roleId": "nagi",
+    "band": "millsage",
+    "zh": "結川あさき",
+    "jp": "結川あさき",
+    "aliases": [
+      "Asaki Yuikawa",
+      "Yuikawa Asaki",
+      "結川あさき",
+      "结川浅纪"
+    ],
+    "castSource": "https://bang-dream.com/artist/millsage/",
+    "birthday": "02-15",
+    "agency": "アイムエンタープライズ",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E7%B5%90%E5%B7%9D%E3%81%82%E3%81%95%E3%81%8D"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-mahoro",
+    "roleId": "mahoro",
+    "band": "millsage",
+    "zh": "伊駒ゆりえ",
+    "jp": "伊駒ゆりえ",
+    "aliases": [
+      "Yurie Igoma",
+      "Igoma Yurie",
+      "伊駒ゆりえ",
+      "伊驹百合绘"
+    ],
+    "castSource": "https://bang-dream.com/artist/millsage/",
+    "birthDate": "1999-02-24",
+    "birthDateSource": "用户提供的声优年龄排名图（基准日 2026-11-19）",
+    "birthday": "02-24",
+    "agency": "81プロデュース",
+    "profileSources": [
+      "https://www.81produce.co.jp/dcms_plusdb/index.php/item?id=395"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-houka",
+    "roleId": "houka",
+    "band": "millsage",
+    "zh": "咲川ひなの",
+    "jp": "咲川ひなの",
+    "aliases": [
+      "Hinano Sakikawa",
+      "Sakikawa Hinano",
+      "咲川ひなの",
+      "咲川日菜乃",
+      "咲川雏乃"
+    ],
+    "castSource": "https://bang-dream.com/artist/millsage/",
+    "birthDate": "2004-01-22",
+    "birthday": "01-22",
+    "agency": "ステイラック",
+    "profileSources": [
+      "https://stay-luck.com/talent/sakikawa-hinano/",
+      "https://zh.wikipedia.org/wiki/%E5%92%B2%E5%B7%9D%E9%9B%8F%E4%B9%83"
+    ],
+    "origin": "山形県"
+  },
+  {
+    "id": "voice-raika",
+    "roleId": "raika",
+    "band": "ikka-dumb-rock",
+    "zh": "橘めい",
+    "jp": "橘めい",
+    "aliases": [
+      "May Tachibana",
+      "Tachibana May",
+      "橘めい",
+      "橘芽依",
+      "橘芽衣"
+    ],
+    "castSource": "https://bang-dream.com/artist/ikka-dumb-rock/",
+    "birthday": "11-19",
+    "agency": "アミューズクリエイティブスタジオ",
+    "profileSources": [
+      "https://www.amuse.co.jp/artist/A9019/index.html",
+      "https://wikiwiki.jp/on_database/%E3%82%AD%E3%83%A3%E3%83%A9%E3%82%AF%E3%82%BF%E3%83%BC%E3%83%BB%E5%A3%B0%E5%84%AA%20%E8%AA%95%E7%94%9F%E6%97%A5%E4%B8%80%E8%A6%A7"
+    ],
+    "origin": "東京都",
+    "birthDate": "2008-11-19"
+  },
+  {
+    "id": "voice-miku",
+    "roleId": "miku",
+    "band": "ikka-dumb-rock",
+    "zh": "凉泉樱花",
+    "jp": "涼泉桜花",
+    "aliases": [
+      "Sakura Suzumi",
+      "Suzumi Sakura",
+      "涼泉桜花",
+      "凉泉樱花",
+      "涼泉櫻花"
+    ],
+    "castSource": "https://bang-dream.com/artist/ikka-dumb-rock/",
+    "birthDate": "2004-03-05",
+    "birthday": "03-05",
+    "agency": "ソニー・ミュージックアーティスツ",
+    "profileSources": [
+      "https://www.sma.co.jp/s/sma/artist/657"
+    ],
+    "origin": "栃木県",
+    "originSource": "用户提供（栃木県）"
+  },
+  {
+    "id": "voice-yomogi",
+    "roleId": "yomogi",
+    "band": "ikka-dumb-rock",
+    "zh": "花宫初奈",
+    "jp": "花宮初奈",
+    "aliases": [
+      "Niina Hanamiya",
+      "Hanamiya Niina",
+      "花宮初奈",
+      "花宫初奈"
+    ],
+    "castSource": "https://bang-dream.com/artist/ikka-dumb-rock/",
+    "birthDate": "1999-10-24",
+    "birthDateSource": "用户提供的声优年龄排名图（基准日 2026-11-19）",
+    "birthday": "10-24",
+    "agency": "青二プロダクション",
+    "profileSources": [
+      "https://www.aoni.co.jp/search/hanamiya-niina.html"
+    ],
+    "origin": "大阪府"
+  },
+  {
+    "id": "voice-chieri",
+    "roleId": "chieri",
+    "band": "ikka-dumb-rock",
+    "zh": "菱川花菜",
+    "jp": "菱川花菜",
+    "aliases": [
+      "Hana Hishikawa",
+      "Hishikawa Hana",
+      "菱川花菜"
+    ],
+    "castSource": "https://bang-dream.com/artist/ikka-dumb-rock/",
+    "birthDate": "2003-05-19",
+    "birthday": "05-19",
+    "agency": "ラクーンドッグ",
+    "profileSources": [
+      "https://www.fashion-press.net/profiles/43437/",
+      "https://www.tv-ranking.com/detail/61695/profile/",
+      "https://www.raccoon-dog.co.jp/talent/r20-hishikawa.html"
+    ],
+    "origin": "東京都"
+  },
+  {
+    "id": "voice-shizuku",
+    "roleId": "shizuku",
+    "band": "ikka-dumb-rock",
+    "zh": "远野光",
+    "jp": "遠野ひかる",
+    "aliases": [
+      "Hikaru Tono",
+      "Tono Hikaru",
+      "遠野ひかる",
+      "远野光"
+    ],
+    "castSource": "https://bang-dream.com/artist/ikka-dumb-rock/",
+    "birthDate": "1996-03-05",
+    "birthday": "03-05",
+    "agency": "響",
+    "profileSources": [
+      "https://ja.wikipedia.org/wiki/%E9%81%A0%E9%87%8E%E3%81%B2%E3%81%8B%E3%82%8B"
+    ],
+    "origin": "東京都"
+  }
+]

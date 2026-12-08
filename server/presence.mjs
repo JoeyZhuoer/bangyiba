@@ -23,7 +23,7 @@ async function browserHash(browserId) {
 function soloSettings(value) {
   if (!value || typeof value !== 'object' || typeof value.pool !== 'string') return null;
   const { mode, pool, difficulty } = value;
-  if (mode === 'character') {
+  if (mode === 'character' || mode === 'voice') {
     const normalized = normalizeCharacterPool(pool);
     return normalized && { mode, pool: normalized };
   }

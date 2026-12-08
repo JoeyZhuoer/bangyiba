@@ -94,13 +94,14 @@ async function readFeverClips(assets, origin) {
 }
 
 async function readCatalog(assets, origin) {
-  const data = ['characters', 'songs', 'published-tracks'].map(async key => {
+  const data = ['characters', 'songs', 'published-tracks', 'voice-actors'].map(async key => {
     const response = await assets.fetch(new Request(new URL('/data/' + key + '.json', origin)));
+    if (key === 'voice-actors' && response.status === 404) return [];
     if (!response.ok) throw new Error('Cannot load quiz catalog');
     return response.json();
   });
-  const [character, songs, published, fever] = await Promise.all([...data, readFeverClips(assets, origin)]);
-  return { character, song: songs.catalog, published, fever };
+  const [character, songs, published, voice, fever] = await Promise.all([...data, readFeverClips(assets, origin)]);
+  return { character, song: songs.catalog, voice, published, fever };
 }
 
 function catalogFor(env, url) {
@@ -115,7 +116,7 @@ function catalogFor(env, url) {
 }
 
 function playEntries(catalog, mode, track, pool = 'all') {
-  if (mode === 'character') return characterPoolEntries(catalog.character, pool);
+  if (mode !== 'song') return characterPoolEntries(catalog[mode], pool);
   const songs = songPoolEntries(catalog.song, pool);
   if (track == null) {
     return songs.map(song => ({
@@ -134,7 +135,7 @@ function playEntries(catalog, mode, track, pool = 'all') {
 }
 
 function validateEntries(mode, entries, legacySong) {
-  if (mode === 'character' && !entries.length) throw new ApiError('no_characters', 409);
+  if (mode !== 'song' && !entries.length) throw new ApiError(mode === 'voice' ? 'no_voice_actors' : 'no_characters', 409);
   if (mode === 'song' && !entries.some(entry => isPlayableSong(entry, legacySong))) {
     throw new ApiError('no_song_tracks', 409);
   }
@@ -174,14 +175,14 @@ function finishedStampUntil(room, expiresAt) {
 
 function settings(body, catalog, { difficulty, playerCount }) {
   const { mode, bestOf } = body;
-  if (!['character', 'song'].includes(mode) || !BEST_OF_OPTIONS.includes(bestOf)) throw new ApiError('invalid_settings');
+  if (!['character', 'song', 'voice'].includes(mode) || !BEST_OF_OPTIONS.includes(bestOf)) throw new ApiError('invalid_settings');
   // Accept the old client's setting while starting new song rooms with the same track stages.
   if (mode === 'song' && body.track != null && !['random', ...ORIGINAL_SONG_TRACKS].includes(body.track)) {
     throw new ApiError('invalid_settings');
   }
   const track = mode === 'song' ? null : 'random';
   const requestedPool = body.pool ?? 'all';
-  const pool = mode === 'character' ? normalizeCharacterPool(requestedPool) : normalizeSongPool(requestedPool);
+  const pool = (mode === 'song' ? normalizeSongPool : normalizeCharacterPool)(requestedPool);
   if (!pool) throw new ApiError('invalid_settings');
   const entries = playEntries(catalog, mode, track, pool);
   validateEntries(mode, entries);

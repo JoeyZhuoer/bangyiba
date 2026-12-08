@@ -9,8 +9,8 @@ export interface GuessCell {
   key: string;
   text: ReactNode;
   level?: GuessLevel;
-  /** 覆盖线索标签的短文字，例如分轨题的“猜对”“猜错”。 */
-  tag?: string;
+  /** 覆盖线索标签的文字。设为 null 时仅保留读屏提示。 */
+  tag?: string | null;
   detail?: string;
 }
 
@@ -73,7 +73,10 @@ function Cell({ attr, label }: { attr?: GuessCell; label: string }) {
     <td className="guess-cell" data-level={level} data-label={label} data-empty={!attr || undefined}>
       <span className="guess-cell-label" aria-hidden="true">{label}</span>
       <span className="guess-cell-value">{attr?.text}</span>
-      {level && <><ClueMark level={level} text={tag} /><span className="sr-only"> {spoken ?? t(CLUE_SPOKEN[level])}</span></>}
+      {level && <>
+        {attr?.tag !== null && <ClueMark level={level} text={tag || undefined} />}
+        <span className="sr-only"> {spoken || t(CLUE_SPOKEN[level])}</span>
+      </>}
       {attr?.detail && <span className="guess-cell-detail">{attr.detail}</span>}
     </td>
   );

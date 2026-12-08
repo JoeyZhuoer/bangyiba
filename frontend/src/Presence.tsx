@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ensureGuestToken, guestHeaders, newGuestToken } from './guestSession';
-import { localPoolName, useI18n, type Messages } from './i18n';
+import { GAME_MODE_LABELS, localPoolName, useI18n, type Messages } from './i18n';
 import { sitePath } from './sitePath';
 import { SONG_DIFFICULTY_LABELS } from './songDifficulty';
 import type { QuizMode, SongDifficulty } from './types';
@@ -46,7 +46,7 @@ type ActivitySettings = {
   difficulty?: SongDifficulty;
   joined?: number;
 };
-export type SoloActivity = { mode: 'character'; pool: string }
+export type SoloActivity = { mode: 'character' | 'voice'; pool: string }
   | { mode: 'song'; pool: string; difficulty: SongDifficulty };
 type OnlineUser = {
   id: string; username: string | null; status?: Activity; settings?: ActivitySettings | SoloActivity | null;
@@ -216,7 +216,7 @@ function PresenceDirectory({ online }: { online: number }) {
         {roster.phase === 'ready' && (roster.users.length ? <ul className="presence-users">
           {roster.users.map(({ id, username, status = 'browsing', settings }) => {
             const details = settings && [
-              t(settings.mode === 'song' ? '分轨猜曲' : '猜角色'),
+              t(GAME_MODE_LABELS[settings.mode]),
               ...('bestOf' in settings ? [
                 `BO${settings.bestOf}`,
                 settings.joined === undefined
