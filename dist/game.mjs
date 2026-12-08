@@ -8,7 +8,7 @@ export function searchEntries(entries, query) {
   return searchCharacterEntries(entries, query).entries;
 }
 
-function numericClue(guessed, actual) {
+export function numericClue(guessed, actual) {
   if (!Number.isFinite(guessed) || !Number.isFinite(actual)) return 'unknown';
   if (guessed === actual) return 'match';
   return actual > guessed ? 'higher' : 'lower';
@@ -26,6 +26,17 @@ function ageClue(guess, answer) {
   return 'close';
 }
 
+export function instrumentComparison(guessed, actual) {
+  const guessedInstruments = new Set(guessed);
+  const answerInstruments = new Set(actual);
+  const overlap = [...guessedInstruments].filter(item => answerInstruments.has(item));
+  const sameInstruments = overlap.length === guessedInstruments.size && overlap.length === answerInstruments.size;
+  return {
+    instrument: sameInstruments ? 'match' : overlap.length > 0 ? 'close' : 'miss',
+    ...(!sameInstruments && overlap.length > 0 && { instrumentOverlap: overlap }),
+  };
+}
+
 /**
  * @returns {{
  *   band: 'match' | 'miss',
@@ -39,11 +50,6 @@ function ageClue(guess, answer) {
  * }}
  */
 export function characterComparison(guess, answer) {
-  const guessedInstruments = new Set(guess.instruments);
-  const answerInstruments = new Set(answer.instruments);
-  const overlap = [...guessedInstruments].filter((item) => answerInstruments.has(item));
-  const sameInstruments = overlap.length === guessedInstruments.size && overlap.length === answerInstruments.size;
-
   const [guessMonth, guessDay] = guess.birthday.split('-').map(Number);
   const [answerMonth, answerDay] = answer.birthday.split('-').map(Number);
   let birthday;
@@ -58,12 +64,11 @@ export function characterComparison(guess, answer) {
 
   return {
     band: guess.band === answer.band ? 'match' : 'miss',
-    instrument: sameInstruments ? 'match' : overlap.length > 0 ? 'close' : 'miss',
+    ...instrumentComparison(guess.instruments, answer.instruments),
     birthday,
     school,
     age: ageClue(guess, answer),
     height: numericClue(guess.height, answer.height),
-    ...(!sameInstruments && overlap.length > 0 && { instrumentOverlap: overlap }),
     ...(birthday === 'close' && { birthdayDay: answerDay < guessDay ? 'earlier' : 'later' }),
   };
 }

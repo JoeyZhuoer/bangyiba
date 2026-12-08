@@ -47,7 +47,7 @@
 /* ---------- 线索表 ---------- */
 .game-board { display: grid; gap: var(--sp-3); min-width: 0; }
 .guess-board-end { height: 1px; }
-.guess-board { min-width: 0; }
+.guess-board { min-width: 0; container: guess-board / inline-size; }
 .guess-table {
   width: 100%;
   border-collapse: separate;
@@ -65,7 +65,7 @@
 }
 .guess-table thead th:first-child { width: 2.5rem; }
 .guess-table thead th:nth-child(2) { width: 30%; }
-.guess-board[data-clue-cols='6'] thead th:nth-child(2) { width: 23%; }
+.guess-board:is([data-clue-cols='6'], [data-clue-cols='7']) thead th:nth-child(2) { width: 23%; }
 .guess-table td,
 .guess-table tbody th {
   padding: var(--sp-3);
@@ -103,7 +103,9 @@
   line-height: 1.6;
 }
 .guess-row[data-correct] > * { border-color: color-mix(in oklab, var(--clue-correct) 55%, var(--line)) !important; }
-.guess-board[data-clue-cols='6'] :is(.guess-cell, .guess-table thead th) { padding-inline: clamp(0.375rem, 0.9vw, 0.625rem); }
+.guess-board:is([data-clue-cols='6'], [data-clue-cols='7']) :is(.guess-cell, .guess-table thead th) {
+  padding-inline: clamp(0.375rem, 0.9vw, 0.625rem);
+}
 
 .guess-cell { position: relative; }
 .guess-cell-label { display: none; }
@@ -128,7 +130,7 @@
 }
 
 /* 窄屏：每次猜测变成一张卡，线索按列排成格子。 */
-@media (max-width: 640px) {
+@container guess-board (max-width: 640px) {
   .guess-table,
   .guess-table tbody { display: block; margin: 0; }
   .guess-table thead { display: none; }
@@ -151,19 +153,22 @@
   .guess-cell-value { font-size: var(--fs-sm); }
   .guess-cell { grid-row: 2; }
   .guess-cell:nth-child(3) { grid-column: 1 / span 2; }
-  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6']) .guess-table tr {
+  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6'], [data-clue-cols='7']) .guess-table tr {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6']) .guess-index {
+  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6'], [data-clue-cols='7']) .guess-index {
     grid-column: 1;
     justify-self: start;
     width: 1.75rem;
   }
-  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6']) .guess-name {
+  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6'], [data-clue-cols='7']) .guess-name {
     grid-area: 1 / 1 / 2 / -1;
     margin-inline-start: 1.75rem;
   }
-  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6']) .guess-cell { grid-area: auto; }
+  .guess-board:is([data-clue-cols='4'], [data-clue-cols='5'], [data-clue-cols='6'], [data-clue-cols='7']) .guess-cell { grid-area: auto; }
+  .guess-board[data-clue-cols='7'] .guess-table tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .guess-board[data-clue-cols='7'] .guess-cell { grid-column: span 2; }
+  .guess-board[data-clue-cols='7'] .guess-cell:nth-child(-n+6) { grid-column: span 3; }
   .guess-cell[data-empty] { display: none; }
   .guess-row[data-correct] { border-color: var(--clue-correct); }
 }

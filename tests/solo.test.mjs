@@ -66,16 +66,28 @@ test('voice ages change at midnight in Japan and unknown clues stay neutral', ()
   const after = before + 1_000;
   assert.equal(voiceAge('2000-03-26', before), 24);
   assert.equal(voiceAge('2000-03-26', after), 25);
-  const guess = { id: 'voice-a', band: 'mygo', birthday: '01-03', birthDate: '2001-01-03', origin: '東京都' };
-  const answer = { id: 'voice-b', band: 'roselia', birthday: '03-26', birthDate: '2000-03-26', origin: '東京都' };
+  const guess = { id: 'voice-a', band: 'mygo', birthday: '01-03', birthDate: '2001-01-03', origin: '東京都', height: 152.5 };
+  const answer = { id: 'voice-b', band: 'roselia', birthday: '03-26', birthDate: '2000-03-26', origin: '東京都', height: 160 };
   assert.deepEqual(voiceComparison(guess, answer, after), {
-    correct: false, band: 'miss', age: 'higher', agency: 'unknown', birthday: 'later', origin: 'match',
+    correct: false, band: 'miss', instrument: 'unknown', age: 'higher', height: 'higher', agency: 'unknown', birthday: 'later', origin: 'match',
   });
   assert.equal(voiceComparison({ ...guess, birthDate: undefined }, answer, after).age, 'unknown');
+  assert.equal(voiceComparison(answer, guess, after).height, 'lower');
+  assert.equal(voiceComparison(guess, { ...answer, height: guess.height }, after).height, 'match');
+  assert.equal(voiceComparison(guess, { ...answer, height: undefined }, after).height, 'unknown');
+  assert.equal(voiceComparison({ ...guess, height: undefined }, answer, after).height, 'unknown');
   assert.equal(voiceComparison({ ...guess, origin: undefined }, answer, after).origin, 'unknown');
   assert.equal(voiceComparison(guess, { ...answer, origin: undefined }, after).origin, 'unknown');
   assert.equal(voiceComparison({ ...guess, origin: '栃木県' }, answer, after).origin, 'close');
   assert.equal(voiceComparison({ ...guess, origin: '大阪府' }, answer, after).origin, 'miss');
+  const singer = { ...guess, instruments: ['vocals'] };
+  const singerGuitarist = { ...answer, instruments: ['guitar', 'vocals'] };
+  assert.equal(voiceComparison(singer, answer, after).instrument, 'unknown');
+  assert.equal(voiceComparison(singer, { ...answer, instruments: ['drums'] }, after).instrument, 'miss');
+  const shared = voiceComparison(singer, singerGuitarist, after);
+  assert.equal(shared.instrument, 'close');
+  assert.deepEqual(shared.instrumentOverlap, ['vocals']);
+  assert.equal(voiceComparison({ ...guess, instruments: ['vocals', 'guitar'] }, singerGuitarist, after).instrument, 'match');
 });
 
 test('solo voice rounds use their own pool and retain the result and guesses', async t => {

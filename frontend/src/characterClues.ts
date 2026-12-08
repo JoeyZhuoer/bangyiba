@@ -43,6 +43,11 @@ export const CHARACTER_COLUMNS = [
   { key: 'school', label: '学校' }, { key: 'age', label: '年龄' }, { key: 'height', label: '身高' },
 ] as const;
 
+export function formatInstrumentList(instruments: readonly string[] | undefined, language: Language) {
+  return (instruments ?? []).map(role => translate(language, INSTRUMENT_LABELS[role] ?? role))
+    .join(language === 'en' ? ', ' : '、');
+}
+
 function valuesFor(entry: Entry | undefined, language: Language) {
   const t = (key: string, values?: Record<string, string | number>) => translate(language, key, values, messages);
   const [month, day] = (entry?.birthday ?? '').split('-').map(Number);
@@ -51,7 +56,7 @@ function valuesFor(entry: Entry | undefined, language: Language) {
     : entry?.ageRange ? t('{range} 岁（按学年推算）', { range: entry.ageRange.join('–') }) : unknown;
   return {
     band: entry ? localBandName(entry.band, language) : unknown,
-    instrument: entry?.instruments?.map(role => t(INSTRUMENT_LABELS[role] ?? role)).join(language === 'en' ? ', ' : '、') || unknown,
+    instrument: formatInstrumentList(entry?.instruments, language) || unknown,
     birthday: month && day ? t('{month} 月 {day} 日', { month, day }) : unknown,
     school: entry?.school ? t(entry.school) : unknown,
     age,
@@ -67,7 +72,7 @@ export function characterClueDetails(feedback: Partial<CharacterFeedback>, langu
   const day = feedback.birthday === 'close' ? feedback.birthdayDay : undefined;
   return {
     instrument: shared?.length ? translate(language, '共同担当 {roles}', {
-      roles: shared.map(role => translate(language, INSTRUMENT_LABELS[role] ?? role)).join(language === 'en' ? ', ' : '、'),
+      roles: formatInstrumentList(shared, language),
     }, messages) : undefined,
     birthday: day ? translate(language, DAY_DETAILS[day], undefined, messages) : undefined,
   };

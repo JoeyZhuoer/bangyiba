@@ -36,6 +36,16 @@ for (const actor of voices) {
     assert.equal(new Date(actor.birthDate).toISOString().slice(0, 10), actor.birthDate);
     assert.equal(actor.birthDate.slice(5), actor.birthday);
   }
+  if (actor.height !== undefined) {
+    assert.ok(Number.isFinite(actor.height) && actor.height > 0, 'Invalid height for ' + actor.id);
+  }
+  if (actor.heightSource !== undefined) {
+    assert.match(actor.heightSource, /^https:\/\//, 'Invalid height source for ' + actor.id);
+  }
+  if (actor.instruments !== undefined) {
+    assert.ok(Array.isArray(actor.instruments) && actor.instruments.length > 0, 'Empty band role for ' + actor.id);
+    assert.ok(actor.instruments.every(role => Object.hasOwn(INSTRUMENT_NAMES, role)), 'Invalid band role for ' + actor.id);
+  }
   if (actor.birthday || actor.agency || actor.origin) {
     assert.ok(actor.profileSources?.length, 'Missing profile source for ' + actor.id);
   }

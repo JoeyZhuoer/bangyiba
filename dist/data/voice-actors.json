@@ -2,6 +2,10 @@
   {
     "id": "voice-kasumi",
     "roleId": "kasumi",
+    "instruments": [
+      "guitar",
+      "vocals"
+    ],
     "band": "poppin-party",
     "zh": "爱美",
     "jp": "愛美",
@@ -16,6 +20,8 @@
     "birthDate": "1991-12-25",
     "birthday": "12-25",
     "agency": "響",
+    "height": 160,
+    "heightSource": "https://x.com/aimi_sound/status/2013484634642755679",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E6%84%9B%E7%BE%8E",
       "https://d4dj-pj.com/character/"
@@ -25,6 +31,9 @@
   {
     "id": "voice-tae",
     "roleId": "tae",
+    "instruments": [
+      "guitar"
+    ],
     "band": "poppin-party",
     "zh": "大冢纱英",
     "jp": "大塚紗英",
@@ -38,6 +47,8 @@
     "birthDate": "1995-10-10",
     "birthday": "10-10",
     "agency": "フリー",
+    "height": 161,
+    "heightSource": "https://x.com/OSae1010/status/1127450335708995584",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%A4%A7%E5%A1%9A%E7%B4%97%E8%8B%B1"
     ],
@@ -46,6 +57,9 @@
   {
     "id": "voice-rimi",
     "roleId": "rimi",
+    "instruments": [
+      "bass"
+    ],
     "band": "poppin-party",
     "zh": "西本りみ",
     "jp": "西本りみ",
@@ -59,6 +73,8 @@
     "birthDate": "1994-10-25",
     "birthday": "10-25",
     "agency": "響",
+    "height": 154,
+    "heightSource": "https://ameblo.jp/rimirinkuma/entry-12198692245.html",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E8%A5%BF%E6%9C%AC%E3%82%8A%E3%81%BF"
     ],
@@ -67,6 +83,9 @@
   {
     "id": "voice-saya",
     "roleId": "saya",
+    "instruments": [
+      "drums"
+    ],
     "band": "poppin-party",
     "zh": "大桥彩香",
     "jp": "大橋彩香",
@@ -80,6 +99,8 @@
     "birthDate": "1994-09-13",
     "birthday": "09-13",
     "agency": "INSPIONエージェンシー",
+    "height": 159,
+    "heightSource": "https://ayaka-ohashi.com/profiles",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%A4%A7%E6%A9%8B%E5%BD%A9%E9%A6%99",
       "https://ayaka-ohashi.com/profiles"
@@ -89,6 +110,9 @@
   {
     "id": "voice-arisa",
     "roleId": "arisa",
+    "instruments": [
+      "keys"
+    ],
     "band": "poppin-party",
     "zh": "伊藤彩沙",
     "jp": "伊藤彩沙",
@@ -102,6 +126,8 @@
     "birthDate": "1996-08-17",
     "birthday": "08-17",
     "agency": "響",
+    "height": 153,
+    "heightSource": "https://ja.wikipedia.org/wiki/%E4%BC%8A%E8%97%A4%E5%BD%A9%E6%B2%99",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E4%BC%8A%E8%97%A4%E5%BD%A9%E6%B2%99"
     ],
@@ -110,6 +136,9 @@
   {
     "id": "voice-ran",
     "roleId": "ran",
+    "instruments": [
+      "vocals"
+    ],
     "band": "afterglow",
     "zh": "佐仓绫音",
     "jp": "佐倉綾音",
@@ -123,6 +152,8 @@
     "birthDate": "1994-01-29",
     "birthday": "01-29",
     "agency": "青二プロダクション",
+    "height": 157,
+    "heightSource": "https://www.excite.co.jp/news/dictionary/person/PE84616207985aee6c0626f0251bf04d60a8147e51/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E4%BD%90%E5%80%89%E7%B6%BE%E9%9F%B3",
       "https://www.aoni.co.jp/search/sakura-ayane.html"
@@ -145,6 +176,8 @@
     "birthDate": "1993-01-13",
     "birthday": "01-13",
     "agency": "フリー",
+    "height": 163,
+    "heightSource": "https://ja.wikipedia.org/wiki/%E4%B8%89%E6%BE%A4%E7%B4%97%E5%8D%83%E9%A6%99",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E4%B8%89%E6%BE%A4%E7%B4%97%E5%8D%83%E9%A6%99",
       "https://thetv.jp/person/1000084547/"
@@ -166,6 +199,8 @@
     "birthDate": "1983-11-26",
     "birthday": "11-26",
     "agency": "スターダストプロモーション",
+    "height": 155,
+    "heightSource": "https://www.excite.co.jp/news/dictionary/person/PEd39ccccf46811cfeff9e9ae254bcb429737aebb0/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%8A%A0%E8%97%A4%E8%8B%B1%E7%BE%8E%E9%87%8C",
       "https://www.stardust.co.jp/talent/voiceactor/katoemiri/"
@@ -188,6 +223,8 @@
     "birthDate": "1985-07-16",
     "birthday": "07-16",
     "agency": "i.nari",
+    "height": 155,
+    "heightSource": "https://ja.wikipedia.org/wiki/%E6%97%A5%E7%AC%A0%E9%99%BD%E5%AD%90",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E6%97%A5%E7%AC%A0%E9%99%BD%E5%AD%90",
       "https://inari-inc.com/talent/yoko-hikasa/"
@@ -209,6 +246,8 @@
     "birthDate": "1987-12-16",
     "birthday": "12-16",
     "agency": "ぷろだくしょんバオバブ",
+    "height": 157,
+    "heightSource": "https://www.crank-in.net/person/9019",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E9%87%91%E5%85%83%E5%AF%BF%E5%AD%90"
     ],
@@ -217,6 +256,9 @@
   {
     "id": "voice-aya",
     "roleId": "aya",
+    "instruments": [
+      "vocals"
+    ],
     "band": "pastel-palettes",
     "zh": "前岛亚美",
     "jp": "前島亜美",
@@ -230,6 +272,8 @@
     "birthDate": "1997-11-22",
     "birthday": "11-22",
     "agency": "ボイスキット",
+    "height": 165,
+    "heightSource": "https://ja.wikipedia.org/wiki/%E5%89%8D%E5%B3%B6%E4%BA%9C%E7%BE%8E",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%89%8D%E5%B3%B6%E4%BA%9C%E7%BE%8E",
       "https://voicekit.jp/talent/maeshimaami/"
@@ -252,6 +296,8 @@
     "birthDate": "1992-08-10",
     "birthday": "08-10",
     "agency": "アイムエンタープライズ",
+    "height": 152,
+    "heightSource": "https://ja.wikipedia.org/wiki/%E5%B0%8F%E6%BE%A4%E4%BA%9C%E6%9D%8E",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%B0%8F%E6%BE%A4%E4%BA%9C%E6%9D%8E"
     ],
@@ -273,6 +319,8 @@
     "birthDate": "1991-12-19",
     "birthday": "12-19",
     "agency": "ボイスキット",
+    "height": 160,
+    "heightSource": "https://subculwalker.com/archives/26919/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E4%B8%8A%E5%9D%82%E3%81%99%E3%81%BF%E3%82%8C",
       "https://voicekit.jp/talent/uesakasumire/"
@@ -295,6 +343,8 @@
     "birthDate": "1983-06-18",
     "birthday": "06-18",
     "agency": "アクセント",
+    "height": 154,
+    "heightSource": "https://narrow.jp/talent/10586",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E4%B8%AD%E4%B8%8A%E8%82%B2%E5%AE%9F",
       "https://aksent.co.jp/profile/nakagami_ikumi/"
@@ -316,6 +366,8 @@
     "birthDate": "1988-09-14",
     "birthday": "09-14",
     "agency": "マウスプロモーション",
+    "height": 161,
+    "heightSource": "https://48pedia.org/%E7%A7%A6%E4%BD%90%E5%92%8C%E5%AD%90",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E7%A7%A6%E4%BD%90%E5%92%8C%E5%AD%90",
       "https://mausu.net/talent/hata-sawako.html"
@@ -325,6 +377,9 @@
   {
     "id": "voice-yukina",
     "roleId": "yukina",
+    "instruments": [
+      "vocals"
+    ],
     "band": "roselia",
     "zh": "相羽爱奈",
     "jp": "相羽あいな",
@@ -338,6 +393,8 @@
     "birthDate": "1988-10-17",
     "birthday": "10-17",
     "agency": "響",
+    "height": 158,
+    "heightSource": "https://zh.wikipedia.org/wiki/%E7%9B%B8%E7%BE%BD%E4%BA%9E%E8%A1%A3%E5%A5%88",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E7%9B%B8%E7%BE%BD%E3%81%82%E3%81%84%E3%81%AA"
     ],
@@ -346,6 +403,9 @@
   {
     "id": "voice-sayo",
     "roleId": "sayo",
+    "instruments": [
+      "guitar"
+    ],
     "band": "roselia",
     "zh": "工藤晴香",
     "jp": "工藤晴香",
@@ -360,6 +420,8 @@
     "birthDate": "1989-03-16",
     "birthday": "03-16",
     "agency": "フリー",
+    "height": 151,
+    "heightSource": "https://tvguide.myjcom.jp/search/event/?originId=230521",
     "profileSources": [
       "https://eventerlog.com/en/casts/98b9cd87-f727-4837-adf4-577799d96402",
       "https://kdharoom.com/news/250331/",
@@ -370,6 +432,9 @@
   {
     "id": "voice-lisa",
     "roleId": "lisa",
+    "instruments": [
+      "bass"
+    ],
     "band": "roselia",
     "zh": "中岛由贵",
     "jp": "中島由貴",
@@ -383,6 +448,8 @@
     "birthDate": "1997-09-12",
     "birthday": "09-12",
     "agency": "ビーフェクト",
+    "height": 160,
+    "heightSource": "https://www.beffect.co.jp/talent/yuki/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E4%B8%AD%E5%B3%B6%E7%94%B1%E8%B2%B4_%28%E5%A3%B0%E5%84%AA%29",
       "https://www.beffect.co.jp/talent/yuki/"
@@ -392,6 +459,9 @@
   {
     "id": "voice-ako",
     "roleId": "ako",
+    "instruments": [
+      "drums"
+    ],
     "band": "roselia",
     "zh": "樱川惠",
     "jp": "櫻川めぐ",
@@ -405,6 +475,8 @@
     "birthDate": "1988-10-24",
     "birthday": "10-24",
     "agency": "アリア・エンターテインメント 芸能部S",
+    "height": 152,
+    "heightSource": "https://www.s-inc.jp/megu-sakuragawa",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E6%AB%BB%E5%B7%9D%E3%82%81%E3%81%90",
       "https://www.s-inc.jp/megu-sakuragawa"
@@ -414,6 +486,9 @@
   {
     "id": "voice-rinko",
     "roleId": "rinko",
+    "instruments": [
+      "keys"
+    ],
     "band": "roselia",
     "zh": "志崎桦音",
     "jp": "志崎樺音",
@@ -428,6 +503,8 @@
     "birthDateSource": "用户提供的声优年龄排名图（基准日 2026-11-19）",
     "birthday": "02-08",
     "agency": "フリー",
+    "height": 159,
+    "heightSource": "https://ja.wikipedia.org/wiki/%E5%BF%97%E5%B4%8E%E6%A8%BA%E9%9F%B3",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%BF%97%E5%B4%8E%E6%A8%BA%E9%9F%B3"
     ],
@@ -436,6 +513,9 @@
   {
     "id": "voice-kokoro",
     "roleId": "kokoro",
+    "instruments": [
+      "vocals"
+    ],
     "band": "hello-happy-world",
     "zh": "伊藤美来",
     "jp": "伊藤美来",
@@ -448,6 +528,8 @@
     "birthDate": "1996-10-12",
     "birthday": "10-12",
     "agency": "ボイスキット",
+    "height": 155,
+    "heightSource": "https://ja.wikipedia.org/wiki/%E4%BC%8A%E8%97%A4%E7%BE%8E%E6%9D%A5",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E4%BC%8A%E8%97%A4%E7%BE%8E%E6%9D%A5",
       "https://www.teichiku.co.jp/artist/pyxis/profile/"
@@ -470,6 +552,8 @@
     "birthDate": "1993-11-10",
     "birthday": "11-10",
     "agency": "INSPIONエージェンシー",
+    "height": 158,
+    "heightSource": "https://web.archive.org/web/20200220162605/http://tadokoroazusa.com/wf/profile",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E7%94%B0%E6%89%80%E3%81%82%E3%81%9A%E3%81%95",
       "https://www.animatetimes.com/tag/details.php?id=3014"
@@ -490,6 +574,8 @@
     "castSource": "https://anime.bang-dream.com/2nd/character/",
     "birthday": "08-18",
     "agency": "シグマ・セブン",
+    "height": 151,
+    "heightSource": "https://web.archive.org/web/20191030102733/http://www.sigma7e.com/profile/ew_yoshida-y.html",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%90%89%E7%94%B0%E6%9C%89%E9%87%8C_%28%E5%A3%B0%E5%84%AA%29",
       "https://sigma7.co.jp/actors/yoshida_yu-ri/",
@@ -514,6 +600,8 @@
     "birthDate": "1995-03-15",
     "birthday": "03-15",
     "agency": "響",
+    "height": 152,
+    "heightSource": "https://www.grajapa.shueisha.co.jp/talent/2218/%E8%B1%8A%E7%94%B0%E8%90%8C%E7%B5%B5",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E8%B1%8A%E7%94%B0%E8%90%8C%E7%B5%B5",
       "https://www.teichiku.co.jp/artist/pyxis/profile/"
@@ -536,6 +624,8 @@
     "birthDate": "1996-04-10",
     "birthday": "04-10",
     "agency": "東宝芸能",
+    "height": 150,
+    "heightSource": "https://www.toho-ent.co.jp/actor/42200",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E9%BB%92%E6%B2%A2%E3%81%A8%E3%82%82%E3%82%88",
       "https://www.toho-ent.co.jp/actor/42200"
@@ -545,6 +635,9 @@
   {
     "id": "voice-mashiro",
     "roleId": "mashiro",
+    "instruments": [
+      "vocals"
+    ],
     "band": "morfonica",
     "zh": "進藤あまね",
     "jp": "進藤あまね",
@@ -558,6 +651,8 @@
     "birthDate": "2004-04-20",
     "birthday": "04-20",
     "agency": "響",
+    "height": 165,
+    "heightSource": "https://incjuvenile.com/look/amane-shindo/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E9%80%B2%E8%97%A4%E3%81%82%E3%81%BE%E3%81%AD",
       "https://d4dj-pj.com/character/"
@@ -567,6 +662,9 @@
   {
     "id": "voice-toko",
     "roleId": "toko",
+    "instruments": [
+      "guitar"
+    ],
     "band": "morfonica",
     "zh": "直田姬奈",
     "jp": "直田姫奈",
@@ -580,6 +678,8 @@
     "birthDate": "1995-04-17",
     "birthday": "04-17",
     "agency": "東京俳優生活協同組合",
+    "height": 153,
+    "heightSource": "https://columbia.jp/sugutahina/prof.html",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E7%9B%B4%E7%94%B0%E5%A7%AB%E5%A5%88",
       "https://columbia.jp/sugutahina/prof.html"
@@ -589,6 +689,9 @@
   {
     "id": "voice-nanami",
     "roleId": "nanami",
+    "instruments": [
+      "bass"
+    ],
     "band": "morfonica",
     "zh": "西尾夕香",
     "jp": "西尾夕香",
@@ -601,6 +704,8 @@
     "birthDate": "1994-03-31",
     "birthday": "03-31",
     "agency": "響",
+    "height": 153,
+    "heightSource": "https://ja.wikipedia.org/wiki/%E8%A5%BF%E5%B0%BE%E5%A4%95%E9%A6%99",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E8%A5%BF%E5%B0%BE%E5%A4%95%E9%A6%99",
       "https://d4dj-pj.com/character/"
@@ -610,6 +715,9 @@
   {
     "id": "voice-tsukushi",
     "roleId": "tsukushi",
+    "instruments": [
+      "drums"
+    ],
     "band": "morfonica",
     "zh": "mika",
     "jp": "mika",
@@ -618,6 +726,8 @@
     ],
     "castSource": "https://bang-dream.com/artist/morfonica/",
     "origin": "福岡県",
+    "height": 147,
+    "heightSource": "https://anilist.co/staff/175301/mika",
     "profileSources": [
       "https://thetv.jp/person/2000055300/",
       "https://www.animatetimes.com/tag/details.php?id=9454"
@@ -628,6 +738,9 @@
   {
     "id": "voice-rui",
     "roleId": "rui",
+    "instruments": [
+      "violin"
+    ],
     "band": "morfonica",
     "zh": "Ayasa",
     "jp": "Ayasa",
@@ -638,6 +751,8 @@
     "birthDate": "1991-10-19",
     "birthday": "10-19",
     "agency": "ZENTA STUDIO",
+    "height": 168,
+    "heightSource": "https://www.tokyoheadline.com/509163/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/Ayasa"
     ],
@@ -646,6 +761,10 @@
   {
     "id": "voice-layer",
     "roleId": "layer",
+    "instruments": [
+      "bass",
+      "vocals"
+    ],
     "band": "raise-a-suilen",
     "zh": "Raychell",
     "jp": "Raychell",
@@ -656,6 +775,8 @@
     "birthDate": "1985-01-13",
     "birthday": "01-13",
     "agency": "エースクルー・エンタテインメント",
+    "height": 173,
+    "heightSource": "https://avex.jp/raychell/profile/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/Raychell"
     ],
@@ -665,6 +786,9 @@
   {
     "id": "voice-lock",
     "roleId": "lock",
+    "instruments": [
+      "guitar"
+    ],
     "band": "raise-a-suilen",
     "zh": "小原莉子",
     "jp": "小原莉子",
@@ -677,6 +801,8 @@
     "birthDate": "1990-02-03",
     "birthday": "02-03",
     "agency": "フリー",
+    "height": 156,
+    "heightSource": "https://web.archive.org/web/20210119081656/http://object-co.jp/talent/riko_kohara/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%B0%8F%E5%8E%9F%E8%8E%89%E5%AD%90",
       "https://thetv.jp/person/2000007442/"
@@ -686,6 +812,9 @@
   {
     "id": "voice-masking",
     "roleId": "masking",
+    "instruments": [
+      "drums"
+    ],
     "band": "raise-a-suilen",
     "zh": "夏芽",
     "jp": "夏芽",
@@ -697,6 +826,8 @@
     "birthDate": "1986-07-20",
     "birthday": "07-20",
     "agency": "HUBSUN ENTERTAINMENT",
+    "height": 172,
+    "heightSource": "https://pearldrum.com/de/node/12531",
     "profileSources": [
       "https://zh.wikipedia.org/wiki/%E5%A4%8F%E8%8A%BD",
       "https://en.wikipedia.org/wiki/Natsume_(drummer)",
@@ -707,6 +838,9 @@
   {
     "id": "voice-pareo",
     "roleId": "pareo",
+    "instruments": [
+      "keys"
+    ],
     "band": "raise-a-suilen",
     "zh": "仓知玲凤",
     "jp": "倉知玲鳳",
@@ -719,6 +853,8 @@
     "castSource": "https://bang-dream.com/artist/raise-a-suilen/",
     "birthDate": "1997-05-22",
     "birthday": "05-22",
+    "height": 152.5,
+    "heightSource": "https://web.archive.org/web/20240414093852/https://www.s-inc.jp/artist/%E5%80%89%E7%9F%A5-%E7%8E%B2%E9%B3%B3/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%80%89%E7%9F%A5%E7%8E%B2%E9%B3%B3",
       "https://d4dj-pj.com/character/",
@@ -730,6 +866,9 @@
   {
     "id": "voice-chu2",
     "roleId": "chu2",
+    "instruments": [
+      "dj"
+    ],
     "band": "raise-a-suilen",
     "zh": "纺木吏佐",
     "jp": "紡木吏佐",
@@ -743,6 +882,8 @@
     "birthDate": "1996-07-05",
     "birthday": "07-05",
     "agency": "amitty",
+    "height": 162,
+    "heightSource": "https://mittma.com/profile/risa_tsumugi/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E7%B4%A1%E6%9C%A8%E5%90%8F%E4%BD%90",
       "https://cspi.en.d4dj-pj.com/artist/",
@@ -753,6 +894,9 @@
   {
     "id": "voice-tomori",
     "roleId": "tomori",
+    "instruments": [
+      "vocals"
+    ],
     "band": "mygo",
     "zh": "羊宫妃那",
     "jp": "羊宮妃那",
@@ -766,6 +910,7 @@
     "birthDate": "2000-03-26",
     "birthday": "03-26",
     "agency": "青二プロダクション",
+    "height": 158,
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E7%BE%8A%E5%AE%AE%E5%A6%83%E9%82%A3",
       "https://www.aoni.co.jp/search/yomiya-hina.html"
@@ -775,6 +920,9 @@
   {
     "id": "voice-anon",
     "roleId": "anon",
+    "instruments": [
+      "guitar"
+    ],
     "band": "mygo",
     "zh": "立石凛",
     "jp": "立石凛",
@@ -787,6 +935,8 @@
     "birthDate": "2001-07-10",
     "birthday": "07-10",
     "agency": "響",
+    "height": 151,
+    "heightSource": "https://moegirl.uk/%E7%AB%8B%E7%9F%B3%E5%87%9B",
     "profileSources": [
       "https://zh.wikipedia.org/wiki/%E7%AB%8B%E7%9F%B3%E5%87%9B",
       "https://hibiki-cast.jp/hibiki_f/tateishi_rin/",
@@ -797,6 +947,9 @@
   {
     "id": "voice-rana",
     "roleId": "rana",
+    "instruments": [
+      "guitar"
+    ],
     "band": "mygo",
     "zh": "青木阳菜",
     "jp": "青木陽菜",
@@ -811,6 +964,8 @@
     "birthDate": "2000-01-05",
     "birthday": "01-05",
     "agency": "響",
+    "height": 150,
+    "heightSource": "https://moegirl.uk/%E9%9D%92%E6%9C%A8%E9%98%B3%E8%8F%9C",
     "profileSources": [
       "https://nogitsu.com/ja/people/hina-aoki",
       "https://hibiki-cast.jp/hibiki_f/aoki_hina/",
@@ -821,6 +976,9 @@
   {
     "id": "voice-soyo",
     "roleId": "soyo",
+    "instruments": [
+      "bass"
+    ],
     "band": "mygo",
     "zh": "小日向美香",
     "jp": "小日向美香",
@@ -833,6 +991,8 @@
     "birthDate": "2000-03-14",
     "birthday": "03-14",
     "agency": "アリア・エンターテインメント 芸能部S",
+    "height": 156,
+    "heightSource": "https://www.s-inc.jp/mika-kohinata",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%B0%8F%E6%97%A5%E5%90%91%E7%BE%8E%E9%A6%99",
       "https://www.s-inc.jp/mika-kohinata"
@@ -842,6 +1002,9 @@
   {
     "id": "voice-taki",
     "roleId": "taki",
+    "instruments": [
+      "drums"
+    ],
     "band": "mygo",
     "zh": "林鼓子",
     "jp": "林鼓子",
@@ -855,6 +1018,8 @@
     "birthDate": "2002-05-15",
     "birthday": "05-15",
     "agency": "LIBERTE",
+    "height": 157,
+    "heightSource": "https://mittma.com/profile/coco_hayashi/",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E6%9E%97%E9%BC%93%E5%AD%90"
     ],
@@ -863,6 +1028,10 @@
   {
     "id": "voice-uika",
     "roleId": "uika",
+    "instruments": [
+      "guitar",
+      "vocals"
+    ],
     "band": "ave-mujica",
     "zh": "佐佐木李子",
     "jp": "佐々木李子",
@@ -877,6 +1046,8 @@
     "birthDate": "1997-11-10",
     "birthday": "11-10",
     "agency": "テレビ朝日ミュージック／ハニカムエンタテインメント",
+    "height": 150,
+    "heightSource": "https://jimbutsu.jitenon.jp/jimbutsu/p88962.php",
     "profileSources": [
       "https://www.animatetimes.com/tag/details.php?id=6037"
     ],
@@ -885,6 +1056,9 @@
   {
     "id": "voice-mutsumi",
     "roleId": "mutsumi",
+    "instruments": [
+      "guitar"
+    ],
     "band": "ave-mujica",
     "zh": "渡濑结月",
     "jp": "渡瀬結月",
@@ -898,6 +1072,8 @@
     "birthDate": "2003-02-18",
     "birthday": "02-18",
     "agency": "響",
+    "height": 153,
+    "heightSource": "https://www.crank-in.net/person/248875",
     "profileSources": [
       "https://en.wikipedia.org/wiki/Yuzuki_Watase",
       "https://hibiki-cast.jp/hibiki_f/watase_yuzuki/",
@@ -909,6 +1085,9 @@
   {
     "id": "voice-umiri",
     "roleId": "umiri",
+    "instruments": [
+      "bass"
+    ],
     "band": "ave-mujica",
     "zh": "冈田梦以",
     "jp": "岡田夢以",
@@ -923,6 +1102,8 @@
     "birthDate": "1996-05-19",
     "birthday": "05-19",
     "agency": "エースクルー・エンタテインメント",
+    "height": 162,
+    "heightSource": "https://jimbutsu.jitenon.jp/jimbutsu/p85099.php",
     "profileSources": [
       "https://zh.wikipedia.org/wiki/%E5%86%88%E7%94%B0%E6%A2%A6%E4%BB%A5",
       "https://d4dj-pj.com/character/",
@@ -933,6 +1114,9 @@
   {
     "id": "voice-nyamu",
     "roleId": "nyamu",
+    "instruments": [
+      "drums"
+    ],
     "band": "ave-mujica",
     "zh": "米泽茜",
     "jp": "米澤茜",
@@ -945,6 +1129,8 @@
     "castSource": "https://bushiroad-music.com/artists/avemujica/",
     "birthday": "12-31",
     "agency": "フリー",
+    "height": 160,
+    "heightSource": "https://talent-dictionary.com/%E7%B1%B3%E6%BE%A4%E8%8C%9C",
     "profileSources": [
       "https://www.animatetimes.com/tag/details.php?id=25154",
       "https://drummerjapan.com/yonezawa-akane-drummer-profile/",
@@ -957,6 +1143,9 @@
   {
     "id": "voice-sakiko",
     "roleId": "sakiko",
+    "instruments": [
+      "keys"
+    ],
     "band": "ave-mujica",
     "zh": "高尾奏音",
     "jp": "高尾奏音",
@@ -969,6 +1158,8 @@
     "birthDate": "2002-09-10",
     "birthday": "09-10",
     "agency": "アンシェリ",
+    "height": 152,
+    "heightSource": "https://ancheri.co.jp/talent/kanon_takao.html",
     "profileSources": [
       "https://books.rakuten.co.jp/artist/100000000825221/",
       "https://ancheri.co.jp/talent/kanon_takao.html"
@@ -978,6 +1169,9 @@
   {
     "id": "voice-hotaru",
     "roleId": "hotaru",
+    "instruments": [
+      "vocals"
+    ],
     "band": "millsage",
     "zh": "薬師寺李有",
     "jp": "薬師寺李有",
@@ -1012,6 +1206,8 @@
     "castSource": "https://bang-dream.com/artist/millsage/",
     "birthday": "04-10",
     "agency": "響",
+    "height": 159.8,
+    "heightSource": "https://dic.pixiv.net/a/%E5%B8%86%E9%A2%A8%E5%8D%83%E6%98%A5",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E5%8D%83%E6%98%A5_%28%E5%A3%B0%E5%84%AA%29",
       "https://jimbutsu.jitenon.jp/jimbutsu/p91796.php",
@@ -1057,6 +1253,8 @@
     "birthDateSource": "用户提供的声优年龄排名图（基准日 2026-11-19）",
     "birthday": "02-24",
     "agency": "81プロデュース",
+    "height": 155.5,
+    "heightSource": "https://shop.gekirock.com/products/detail.php?product_id=76572",
     "profileSources": [
       "https://www.81produce.co.jp/dcms_plusdb/index.php/item?id=395"
     ],
@@ -1079,6 +1277,8 @@
     "birthDate": "2004-01-22",
     "birthday": "01-22",
     "agency": "ステイラック",
+    "height": 157,
+    "heightSource": "https://stay-luck.com/talent/sakikawa-hinano/",
     "profileSources": [
       "https://stay-luck.com/talent/sakikawa-hinano/",
       "https://zh.wikipedia.org/wiki/%E5%92%B2%E5%B7%9D%E9%9B%8F%E4%B9%83"
@@ -1088,6 +1288,9 @@
   {
     "id": "voice-raika",
     "roleId": "raika",
+    "instruments": [
+      "vocals"
+    ],
     "band": "ikka-dumb-rock",
     "zh": "橘めい",
     "jp": "橘めい",
@@ -1101,6 +1304,8 @@
     "castSource": "https://bang-dream.com/artist/ikka-dumb-rock/",
     "birthday": "11-19",
     "agency": "アミューズクリエイティブスタジオ",
+    "height": 168,
+    "heightSource": "https://www.amuse.co.jp/artist/A9019/index.html",
     "profileSources": [
       "https://www.amuse.co.jp/artist/A9019/index.html",
       "https://wikiwiki.jp/on_database/%E3%82%AD%E3%83%A3%E3%83%A9%E3%82%AF%E3%82%BF%E3%83%BC%E3%83%BB%E5%A3%B0%E5%84%AA%20%E8%AA%95%E7%94%9F%E6%97%A5%E4%B8%80%E8%A6%A7"
@@ -1111,6 +1316,9 @@
   {
     "id": "voice-miku",
     "roleId": "miku",
+    "instruments": [
+      "vocals"
+    ],
     "band": "ikka-dumb-rock",
     "zh": "凉泉樱花",
     "jp": "涼泉桜花",
@@ -1125,6 +1333,8 @@
     "birthDate": "2004-03-05",
     "birthday": "03-05",
     "agency": "ソニー・ミュージックアーティスツ",
+    "height": 157,
+    "heightSource": "https://www.sma.co.jp/s/sma/artist/657",
     "profileSources": [
       "https://www.sma.co.jp/s/sma/artist/657"
     ],
@@ -1148,6 +1358,8 @@
     "birthDateSource": "用户提供的声优年龄排名图（基准日 2026-11-19）",
     "birthday": "10-24",
     "agency": "青二プロダクション",
+    "height": 162,
+    "heightSource": "https://www.animatetimes.com/news/details.php?id=1679988220",
     "profileSources": [
       "https://www.aoni.co.jp/search/hanamiya-niina.html"
     ],
@@ -1168,6 +1380,8 @@
     "birthDate": "2003-05-19",
     "birthday": "05-19",
     "agency": "ラクーンドッグ",
+    "height": 160,
+    "heightSource": "https://www.raccoon-dog.co.jp/talent/r20-hishikawa.html",
     "profileSources": [
       "https://www.fashion-press.net/profiles/43437/",
       "https://www.tv-ranking.com/detail/61695/profile/",
@@ -1191,6 +1405,8 @@
     "birthDate": "1996-03-05",
     "birthday": "03-05",
     "agency": "響",
+    "height": 154.6,
+    "heightSource": "https://ja.wikipedia.org/wiki/%E9%81%A0%E9%87%8E%E3%81%B2%E3%81%8B%E3%82%8B",
     "profileSources": [
       "https://ja.wikipedia.org/wiki/%E9%81%A0%E9%87%8E%E3%81%B2%E3%81%8B%E3%82%8B"
     ],

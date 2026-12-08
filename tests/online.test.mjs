@@ -220,10 +220,12 @@ test('voice matchmaking starts a private round and records the result for both p
   const missed = roomOf(await action('guess', host, { code, roundNumber: 1, guessId: wrongId }));
   assert.equal(missed.round.myGuesses[0].feedback.correct, false);
   assert.equal(missed.round.myGuesses[0].feedback.band, 'match');
+  assert.equal(missed.round.myGuesses[0].feedback.instrument, 'miss');
   const won = roomOf(await action('guess', guest, { code, roundNumber: 1, guessId: answerId }));
   assert.equal(won.status, 'finished');
   assert.equal(won.round.answerId, answerId);
   assert.equal(won.round.myGuesses[0].feedback.correct, true);
+  assert.equal(won.round.myGuesses[0].feedback.instrument, 'match');
   const { results } = await database.prepare('SELECT outcome FROM guest_game_results WHERE quiz_mode = ? ORDER BY outcome')
     .bind('voice').all();
   assert.deepEqual(results, [{ outcome: 'loss' }, { outcome: 'win' }]);

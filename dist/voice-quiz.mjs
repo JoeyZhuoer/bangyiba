@@ -1,3 +1,5 @@
+import { instrumentComparison, numericClue } from './game.mjs';
+
 const prefecturesByRegion = [
   ['北海道'],
   ['青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県'],
@@ -31,13 +33,13 @@ function originClue(guess, answer) {
 }
 
 export function voiceComparison(guess, answer, now = Date.now()) {
-  const guessedAge = voiceAge(guess.birthDate, now);
-  const actualAge = voiceAge(answer.birthDate, now);
-  const age = guessedAge === null || actualAge === null ? 'unknown'
-    : guessedAge === actualAge ? 'match' : guessedAge < actualAge ? 'higher' : 'lower';
+  const roleClue = guess.instruments?.length && answer.instruments?.length
+    ? instrumentComparison(guess.instruments, answer.instruments) : { instrument: 'unknown' };
+  const age = numericClue(voiceAge(guess.birthDate, now), voiceAge(answer.birthDate, now));
+  const height = numericClue(guess.height, answer.height);
   const birthday = guess.birthday && answer.birthday
     ? guess.birthday === answer.birthday ? 'match' : guess.birthday < answer.birthday ? 'later' : 'earlier'
     : 'unknown';
-  return { correct: guess.id === answer.id, band: equalClue(guess.band, answer.band), age,
+  return { correct: guess.id === answer.id, band: equalClue(guess.band, answer.band), ...roleClue, age, height,
     agency: equalClue(guess.agency, answer.agency), origin: originClue(guess.origin, answer.origin), birthday };
 }
